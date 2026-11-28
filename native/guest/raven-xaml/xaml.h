@@ -66,7 +66,27 @@ struct dependency_object {
 	IUnknown *dispatcher;
 	struct slot *slots;
 	UINT32 count, capacity;
+	/* The object an inherited value comes from: an element's parent, or NULL for an object that inherits nothing. */
+	struct dependency_object *(*up)(struct dependency_object *self);
 };
+
+/* The inherited properties, in groups: an object with no value of its own of a property of a group takes the value an ancestor of it gives
+ * any property of that group, as Control.FontSize and TextBlock.FontSize share theirs in WinUI's metadata. */
+enum inherited {
+	INHERIT_NONE,
+	INHERIT_FONT_SIZE,
+	INHERIT_FONT_FAMILY,
+	INHERIT_FONT_WEIGHT,
+	INHERIT_FONT_STYLE,
+	INHERIT_FONT_STRETCH,
+	INHERIT_CHARACTER_SPACING,
+	INHERIT_FOREGROUND,
+	INHERIT_DATA_CONTEXT,
+	INHERIT_FLOW_DIRECTION,
+	INHERIT_LANGUAGE,
+};
+
+void property_inherit(IUnknown *property, enum inherited group);
 
 HRESULT dependency_open(struct dependency_object *self);
 /* The local value in the object's slot of that index, or NULL when the slot holds none: what an object holds, for its class to let go. */

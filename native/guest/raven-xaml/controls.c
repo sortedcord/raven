@@ -6,7 +6,8 @@
  * - Control's properties are dependency properties with the documented defaults: FontSize 11, FontWeight Normal, FontStyle Normal,
  *   FontStretch Normal, CharacterSpacing 0, IsTabStop and IsEnabled true, TabIndex the largest Int32, TabNavigation Local, the content
  *   alignments Center, Padding and BorderThickness 0, and no font family, brushes, template or default style key, which themes and styles
- *   give controls on Windows. IsEnabledChanged is raised when IsEnabled changes, with the arguments of the change. FocusState is
+ *   give controls on Windows. The font properties and Foreground are inherited from the control's ancestors, as WinUI's metadata marks
+ *   them. IsEnabledChanged is raised when IsEnabled changes, with the arguments of the change. FocusState is
  *   Unfocused.
  * - There are no templates yet: ApplyTemplate builds no tree and answers false, and GetTemplateChild finds nothing. Focus refuses
  *   Unfocused and answers false for a control that is not a tab stop, as documented; moving the focus itself comes with input.
@@ -451,6 +452,13 @@ static BOOL register_properties(void)
 	for (size_t index = 0; index < ARRAYSIZE(all); ++index)
 		if (!all[index])
 			return FALSE;
+	property_inherit(font_size_property, INHERIT_FONT_SIZE);
+	property_inherit(font_family_property, INHERIT_FONT_FAMILY);
+	property_inherit(font_weight_property, INHERIT_FONT_WEIGHT);
+	property_inherit(font_style_property, INHERIT_FONT_STYLE);
+	property_inherit(font_stretch_property, INHERIT_FONT_STRETCH);
+	property_inherit(character_spacing_property, INHERIT_CHARACTER_SPACING);
+	property_inherit(foreground_property, INHERIT_FOREGROUND);
 	property_hook(enabled_property, &enabled_hooks);
 	property_hook(content_property, &content_hooks);
 	property_hook(user_content_property, &user_content_hooks);

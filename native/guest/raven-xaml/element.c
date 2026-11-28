@@ -5,11 +5,12 @@
  *
  * - Their properties are dependency properties of the documented types and defaults: Opacity 1, Visibility Visible, IsHitTestVisible true;
  *   Width and Height NaN (automatic), MinWidth and MinHeight 0, MaxWidth and MaxHeight infinite, the alignments Stretch, Margin 0, Name
- *   empty, and Tag, DataContext, Language and Style unset. Their identifiers are the statics of each class.
+ *   empty, and Tag, DataContext, Language and Style unset. Their identifiers are the statics of each class. DataContext, FlowDirection and
+ *   Language are inherited from an element's ancestors, as WinUI's metadata marks them.
  * - Parent is the element an element is the child of, which a panel's Children sets; an element is the child of one element at most.
- * - Loaded and Unloaded are raised as elements enter and leave the live tree (tree.c); SizeChanged and LayoutUpdated keep their
- *   handlers and are not raised yet. Nothing is laid out or drawn yet: the sizes
- *   an element reports are 0, and the overrides of layout, which the app's classes may replace, measure nothing and arrange as given.
+ * - Loaded and Unloaded are raised as elements enter and leave the live tree (tree.c); SizeChanged and LayoutUpdated keep their handlers
+ *   and are not raised yet. Nothing is laid out or drawn yet: the sizes an element reports are 0, and the overrides of layout, which the
+ *   app's classes may replace, measure nothing and arrange as given.
  * - Elements may be composed (composable.c), as an app's controls and pages derive from them. Every element has the faces of
  *   FACE_DEPENDENCY to FACE_FRAMEWORK_OVERRIDES at those places, so one table of each serves every element class; a class adds its own
  *   interfaces after them. */
@@ -225,8 +226,16 @@ struct element *element_from(IUnknown *any)
 	return found;
 }
 
+/* An element inherits its parent's values. */
+static struct dependency_object *element_up(struct dependency_object *self)
+{
+	struct element *parent = ((struct element *)self)->parent;
+	return parent ? &parent->base : NULL;
+}
+
 HRESULT element_open(struct element *self, IInspectable *outer, IInspectable **inner, void **instance, size_t face)
 {
+	self->base.up = element_up;
 	HRESULT result = dependency_open(&self->base);
 	if (FAILED(result))
 		return result;
@@ -339,10 +348,15 @@ static BOOL register_properties(void)
 	data_context_property = builtin(L"DataContext", L"Object", 0, framework, NULL);
 	style_property = builtin(L"Style", L"Windows.UI.Xaml.Style", 1, framework, NULL);
 	flow_property = builtin(L"FlowDirection", L"Windows.UI.Xaml.FlowDirection", 1, framework, enum_value(FLOW_LEFT_TO_RIGHT));
-	return opacity_property && visibility_property && hit_test_property && tag_property && language_property && actual_width_property &&
+	if (!(opacity_property && visibility_property && hit_test_property && tag_property && language_property && actual_width_property &&
 		actual_height_property && width_property && height_property && min_width_property && max_width_property && min_height_property &&
 		max_height_property && horizontal_property && vertical_property && margin_property && name_property && data_context_property &&
-		style_property && flow_property;
+		style_property && flow_property))
+		return FALSE;
+	property_inherit(data_context_property, INHERIT_DATA_CONTEXT);
+	property_inherit(flow_property, INHERIT_FLOW_DIRECTION);
+	property_inherit(language_property, INHERIT_LANGUAGE);
+	return TRUE;
 }
 
 static BOOL make_tables(void)

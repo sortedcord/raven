@@ -10,10 +10,12 @@
  *   composed (composable.c), as apps derive from it.
  * - A DependencyObject belongs to the UI thread it was made on, which has a XAML window: made on another thread, or called from one, it
  *   answers RPC_E_WRONG_THREAD, except for Dispatcher, the dispatcher of that thread. It may be composed.
- * - GetValue is a property's effective value: its local value when it has one, else its default. A default made by the metadata's callback
- *   is made once for each object, when it is first needed. ReadLocalValue is UnsetValue for a property with no local value, and setting
- *   UnsetValue clears the local value. Styles, templates, bindings, animations and inherited values come later: GetAnimationBaseValue is
- *   the effective value.
+ * - GetValue is a property's effective value: its local value when it has one, else for an inherited property of XAML's own classes the
+ *   local value the nearest ancestor gives a property of its group (property_inherit), else its default. A default made by the metadata's
+ *   callback is made once for each object, when it is first needed. ReadLocalValue is UnsetValue for a property with no local value, and
+ *   setting UnsetValue clears the local value. Styles, templates, bindings and animations come later: GetAnimationBaseValue is the
+ *   effective value. A change of an inherited value is not yet told to the descendants' callbacks, as nothing of XAML's own listens for
+ *   one yet; apps cannot register inherited properties.
  * - SetValue refuses a value of another type than a property of a primitive type holds (Boolean, the numbers, Char16, String and Guid),
  *   with E_INVALIDARG; values of other properties are taken as given.
  * - XAML's own classes may refuse values of their properties before they are set, and hear of their changes before the callback does
@@ -202,6 +204,7 @@ struct property {
 	BOOL attached;
 	/* What XAML's own class does with the property's values, for a property of its own. */
 	const struct property_hooks *hooks;
+	enum inherited inherited;
 };
 
 static void destroy_property(struct object *base)
@@ -278,6 +281,13 @@ void property_hook(IUnknown *given, const struct property_hooks *hooks)
 	struct property *property = property_from(given);
 	if (property)
 		property->hooks = hooks;
+}
+
+void property_inherit(IUnknown *given, enum inherited group)
+{
+	struct property *property = property_from(given);
+	if (property)
+		property->inherited = group;
 }
 
 IUnknown *property_builtin(const WCHAR *name, const WCHAR *type, INT32 type_kind, const WCHAR *owner_type, IInspectable *default_value,
@@ -460,6 +470,13 @@ static HRESULT effective(struct dependency_object *self, struct property *proper
 		reference(*out = slot->local);
 		return S_OK;
 	}
+	if (property->inherited && self->up)
+		for (struct dependency_object *ancestor = self->up(self); ancestor; ancestor = ancestor->up ? ancestor->up(ancestor) : NULL)
+			for (UINT32 index = 0; index < ancestor->count; ++index)
+				if (ancestor->slots[index].has_local && ancestor->slots[index].property->inherited == property->inherited) {
+					reference(*out = ancestor->slots[index].local);
+					return S_OK;
+				}
 	struct metadata *metadata = property->metadata;
 	if (!metadata)
 		return S_OK;

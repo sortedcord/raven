@@ -2,8 +2,8 @@
 // and a Control but no ContentControl, with Control's documented defaults; a page's Content making an element its child, refusing an
 // element that already has a parent and anything that is not an element, and letting its old content go; a ContentControl the app
 // composes, whose OnContentChanged override hears of each change and whose element content becomes its child; IsEnabledChanged raised
-// once for a change; Focus refusing Unfocused and answering false for a control that is not a tab stop; no template applied. The exit
-// code names the first check that failed.
+// once for a change; Focus refusing Unfocused and answering false for a control that is not a tab stop; no template applied; FontSize,
+// DataContext and FlowDirection inherited through a grid until a control has its own. The exit code names the first check that failed.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -45,6 +45,8 @@ static const GUID dependency_object = {0x5c526665, 0xf60e, 0x4912, {0xaf, 0x59, 
 static const GUID dependency_object_factory = {0x9a03af92, 0x7d8a, 0x4937, {0x88, 0x4f, 0xec, 0xf3, 0x4f, 0xe0, 0x2a, 0xcb}};
 static const GUID ui_element = {0x676d0be9, 0xb65c, 0x41c6, {0xba, 0x40, 0x58, 0xcf, 0x87, 0xf2, 0x01, 0xc1}};
 static const GUID framework_element = {0xa391d09b, 0x4a99, 0x4b7c, {0x9d, 0x8d, 0x6f, 0xa5, 0xd0, 0x1f, 0x6f, 0xbf}};
+static const GUID panel_iid = {0xa50a4bbd, 0x8361, 0x469c, {0x90, 0xda, 0xe9, 0xa4, 0x0c, 0x74, 0x74, 0xdf}};
+static const GUID element_vector = {0xb4c1e3ac, 0x8768, 0x5b9d, {0xa6, 0x61, 0xf6, 0x33, 0x30, 0xb8, 0x50, 0x7b}};
 static const GUID control = {0xa8912263, 0x2951, 0x4f58, {0xa9, 0xc5, 0x5a, 0x13, 0x4e, 0xaa, 0x7f, 0x07}};
 static const GUID control_protected = {0x1791587a, 0x2a7c, 0x4981, {0xa2, 0xd8, 0xab, 0x99, 0xff, 0xfc, 0x65, 0xb9}};
 static const GUID control_statics = {0x473b305b, 0x877d, 0x4c35, {0x8f, 0xca, 0x46, 0xa0, 0x5f, 0x96, 0x60, 0x7a}};
@@ -277,6 +279,51 @@ static void check_page(void)
 		fail(31);
 }
 
+static double font_size_of(object *element)
+{
+	object *the_control = as(element, &control);
+	double size = -1;
+	if (!the_control || METHOD(the_control, 6, double_method)(the_control, &size) != S_OK)
+		return -1;
+	return size;
+}
+
+/* Inherited values: a content control in a grid in a page takes the page's FontSize, DataContext and FlowDirection through the grid,
+ * which is no control, until it has its own; out of the tree it has the defaults again. */
+static void check_inheritance(void)
+{
+	object *made = activate(L"Windows.UI.Xaml.Controls.Page"), *grid = activate(L"Windows.UI.Xaml.Controls.Grid");
+	object *holder = activate(L"Windows.UI.Xaml.Controls.ContentControl"), *context = activate(L"Windows.UI.Xaml.Controls.Grid");
+	object *the_page = as(made, &control), *user = as(made, &user_control), *framework = as(made, &framework_element);
+	object *inner = as(holder, &framework_element), *dependency = as(holder, &dependency_object), *panel_face = as(grid, &panel_iid);
+	object *children = NULL, *properties = class_statics(L"Windows.UI.Xaml.Controls.Control", &control_statics), *font_size = NULL;
+	object *local = NULL, *found = NULL;
+	INT32 flow = -1;
+	if (!the_page || !user || !framework || !inner || !dependency || !panel_face || !properties ||
+		METHOD(properties, 6, object_method)(properties, &font_size) != S_OK) {
+		fail(60);
+		return;
+	}
+	if (METHOD(user, 7, put_method)(user, as(grid, &ui_element)) != S_OK || METHOD(panel_face, 6, object_method)(panel_face, &children) != S_OK ||
+		METHOD(as(children, &element_vector), 13, put_method)(as(children, &element_vector), as(holder, &ui_element)) != S_OK)
+		fail(61);
+	if (METHOD(the_page, 7, HRESULT (WINAPI *)(object *, double))(the_page, 20) != S_OK || font_size_of(holder) != 20 ||
+		METHOD(dependency, 9, get_value_method)(dependency, font_size, &local) != S_OK || !local || as(local, &property_value))
+		fail(62);
+	/* Its own value wins, and clearing it inherits again. */
+	if (METHOD(as(holder, &control), 7, HRESULT (WINAPI *)(object *, double))(as(holder, &control), 30) != S_OK || font_size_of(holder) != 30 ||
+		METHOD(dependency, 8, put_method)(dependency, font_size) != S_OK || font_size_of(holder) != 20)
+		fail(63);
+	if (METHOD(framework, 37, put_method)(framework, context) != S_OK || METHOD(inner, 36, object_method)(inner, &found) != S_OK ||
+		as(found, &unknown) != as(context, &unknown) || METHOD(framework, 42, HRESULT (WINAPI *)(object *, INT32))(framework, 1) != S_OK ||
+		METHOD(inner, 41, number_method)(inner, &flow) != S_OK || flow != 1)
+		fail(64);
+	/* Out of the tree, the defaults. */
+	if (METHOD(as(children, &element_vector), 15, plain_method)(as(children, &element_vector)) != S_OK || font_size_of(holder) != 11 ||
+		METHOD(inner, 36, object_method)(inner, &found) != S_OK || found || METHOD(inner, 41, number_method)(inner, &flow) != S_OK || flow)
+		fail(65);
+}
+
 static void check_content_control(void)
 {
 	object *factory = class_statics(L"Windows.UI.Xaml.Controls.ContentControl", &content_factory), *instance = NULL;
@@ -334,6 +381,7 @@ static HRESULT WINAPI on_launched(object *self, object *arguments)
 	++launched;
 	check_page();
 	check_content_control();
+	check_inheritance();
 	if (METHOD(statics, 6, object_method)(statics, &app) == S_OK && app)
 		METHOD(app, 17, plain_method)(app);
 	return S_OK;
