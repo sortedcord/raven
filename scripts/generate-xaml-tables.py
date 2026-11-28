@@ -216,6 +216,8 @@ def iid(guid):
 def signature(model, name):
     """The signature of a type argument: a class by its default interface, an interface by its identifier, a structure by its fields and
     an enumeration by its representation."""
+    if "<" in name:
+        return instance_signature(model, name)
     name = name.split("::")[-1] if "::" in name else name
     if name in SIGNATURES:
         return SIGNATURES[name]
@@ -234,16 +236,34 @@ def signature(model, name):
     raise RuntimeError(f"no signature for {name}")
 
 
+def generic_parts(full_name):
+    """A generic instance's generic interface and its type arguments, which may be instances themselves."""
+    match = re.match(r"([\w.]+)<(.+)>$", full_name.strip())
+    return match[1], [argument.strip() for argument in split(match[2])]
+
+
+def instance_signature(model, full_name):
+    generic, arguments = generic_parts(full_name)
+    guid, _ = model.interfaces[generic]
+    return f"pinterface({{{uuid.UUID(int=int(guid, 16))}}};" + ";".join(signature(model, a) for a in arguments) + ")"
+
+
+def short_name(name):
+    """A type's name in C: its last part, and an instance's arguments after its generic's, as IIterable_IKeyValuePair_Object_Object."""
+    if "<" not in name:
+        return name.split(".")[-1]
+    generic, arguments = generic_parts(name)
+    return generic.split(".")[-1] + "_" + "_".join(short_name(a) for a in arguments)
+
+
 def instance(model, full_name):
     """A generic instance: its short name, its identifier as a hexadecimal number, its signature and its methods."""
-    match = re.match(r"([\w.]+)<(.+)>$", full_name)
-    generic, arguments = match[1], [argument.strip() for argument in match[2].split(",")]
-    guid, _ = model.interfaces[generic]
-    text = f"pinterface({{{uuid.UUID(int=int(guid, 16))}}};" + ";".join(signature(model, a) for a in arguments) + ")"
+    generic, arguments = generic_parts(full_name)
+    text = instance_signature(model, full_name)
     digest = bytearray(hashlib.sha1(PINTERFACE.bytes + text.encode()).digest()[:16])
     digest[6] = (digest[6] & 0x0F) | 0x50
     digest[8] = (digest[8] & 0x3F) | 0x80
-    short = generic.split(".")[-1] + "_" + "_".join(a.split(".")[-1] for a in arguments)
+    short = short_name(full_name)
     _, methods = model.methods(generic)
     return short, "0x" + bytes(digest).hex(), text, methods
 
