@@ -10,6 +10,7 @@
  * - Composition, by which apps derive their classes from XAML's, in composable.c.
  * - Windows.UI.Xaml.UIElement and FrameworkElement, in element.c, and Windows.UI.Xaml.Controls.Panel and Grid, in panel.c: elements, kept
  *   in a tree of parents and children.
+ * - Windows.UI.Xaml.Controls.Control, ContentControl, UserControl and Page, in controls.c.
  * - The interfaces' tables, from the stubs scripts/generate-xaml-tables.py writes (xaml_tables.h), and boxed values, in values.c.
  *
  * Nothing is laid out or drawn yet: a window's content is kept as the app gives it. A method this component does not serve, or an
@@ -34,10 +35,13 @@ HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
 }
 
 static struct object *const classes[] = {&application_class, &window_class, &dependency_object_class, &dependency_property_class,
-	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class};
+	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class, &control_class,
+	&content_control_class, &user_control_class, &page_class};
 
 /* The tables and properties of the element classes are made once, before the first class is handed out. */
-static BOOL CALLBACK start(INIT_ONCE *once, void *parameter, void **context) { return elements_start() && panels_start(); }
+static BOOL CALLBACK start(INIT_ONCE *once, void *parameter, void **context) {
+	return elements_start() && panels_start() && controls_start();
+}
 
 __declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)
 {

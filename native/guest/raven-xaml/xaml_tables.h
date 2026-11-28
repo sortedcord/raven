@@ -904,4 +904,499 @@ UNUSED static HRESULT WINAPI IReference_Thickness_stub_6(void *self, STUB_WORD a
 UNUSED static const void *const IReference_Thickness_stubs[IReference_Thickness_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
 	(const void *)IReference_Thickness_stub_6};
 
+/* Windows.UI.Xaml.Controls.IControl */
+static const IID iid_IControl UNUSED = {0xa8912263, 0x2951, 0x4f58, {0xa9, 0xc5, 0x5a, 0x13, 0x4e, 0xaa, 0x7f, 0x07}};
+enum {
+	IControl_get_FontSize = 6,
+	IControl_put_FontSize = 7,
+	IControl_get_FontFamily = 8,
+	IControl_put_FontFamily = 9,
+	IControl_get_FontWeight = 10,
+	IControl_put_FontWeight = 11,
+	IControl_get_FontStyle = 12,
+	IControl_put_FontStyle = 13,
+	IControl_get_FontStretch = 14,
+	IControl_put_FontStretch = 15,
+	IControl_get_CharacterSpacing = 16,
+	IControl_put_CharacterSpacing = 17,
+	IControl_get_Foreground = 18,
+	IControl_put_Foreground = 19,
+	IControl_get_IsTabStop = 20,
+	IControl_put_IsTabStop = 21,
+	IControl_get_IsEnabled = 22,
+	IControl_put_IsEnabled = 23,
+	IControl_get_TabIndex = 24,
+	IControl_put_TabIndex = 25,
+	IControl_get_TabNavigation = 26,
+	IControl_put_TabNavigation = 27,
+	IControl_get_Template = 28,
+	IControl_put_Template = 29,
+	IControl_get_Padding = 30,
+	IControl_put_Padding = 31,
+	IControl_get_HorizontalContentAlignment = 32,
+	IControl_put_HorizontalContentAlignment = 33,
+	IControl_get_VerticalContentAlignment = 34,
+	IControl_put_VerticalContentAlignment = 35,
+	IControl_get_Background = 36,
+	IControl_put_Background = 37,
+	IControl_get_BorderThickness = 38,
+	IControl_put_BorderThickness = 39,
+	IControl_get_BorderBrush = 40,
+	IControl_put_BorderBrush = 41,
+	IControl_get_FocusState = 42,
+	IControl_add_IsEnabledChanged = 43,
+	IControl_remove_IsEnabledChanged = 44,
+	IControl_ApplyTemplate = 45,
+	IControl_Focus = 46,
+	IControl_methods = 47
+};
+UNUSED static HRESULT WINAPI IControl_stub_6(void *self, STUB_WORD a0) { return missing("IControl.get_FontSize"); }
+UNUSED static HRESULT WINAPI IControl_stub_7(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IControl.put_FontSize"); }
+UNUSED static HRESULT WINAPI IControl_stub_8(void *self, STUB_WORD a0) { return missing("IControl.get_FontFamily"); }
+UNUSED static HRESULT WINAPI IControl_stub_9(void *self, STUB_WORD a0) { return missing("IControl.put_FontFamily"); }
+UNUSED static HRESULT WINAPI IControl_stub_10(void *self, STUB_WORD a0) { return missing("IControl.get_FontWeight"); }
+UNUSED static HRESULT WINAPI IControl_stub_11(void *self, STUB_WORD a0) { return missing("IControl.put_FontWeight"); }
+UNUSED static HRESULT WINAPI IControl_stub_12(void *self, STUB_WORD a0) { return missing("IControl.get_FontStyle"); }
+UNUSED static HRESULT WINAPI IControl_stub_13(void *self, STUB_WORD a0) { return missing("IControl.put_FontStyle"); }
+UNUSED static HRESULT WINAPI IControl_stub_14(void *self, STUB_WORD a0) { return missing("IControl.get_FontStretch"); }
+UNUSED static HRESULT WINAPI IControl_stub_15(void *self, STUB_WORD a0) { return missing("IControl.put_FontStretch"); }
+UNUSED static HRESULT WINAPI IControl_stub_16(void *self, STUB_WORD a0) { return missing("IControl.get_CharacterSpacing"); }
+UNUSED static HRESULT WINAPI IControl_stub_17(void *self, STUB_WORD a0) { return missing("IControl.put_CharacterSpacing"); }
+UNUSED static HRESULT WINAPI IControl_stub_18(void *self, STUB_WORD a0) { return missing("IControl.get_Foreground"); }
+UNUSED static HRESULT WINAPI IControl_stub_19(void *self, STUB_WORD a0) { return missing("IControl.put_Foreground"); }
+UNUSED static HRESULT WINAPI IControl_stub_20(void *self, STUB_WORD a0) { return missing("IControl.get_IsTabStop"); }
+UNUSED static HRESULT WINAPI IControl_stub_21(void *self, STUB_WORD a0) { return missing("IControl.put_IsTabStop"); }
+UNUSED static HRESULT WINAPI IControl_stub_22(void *self, STUB_WORD a0) { return missing("IControl.get_IsEnabled"); }
+UNUSED static HRESULT WINAPI IControl_stub_23(void *self, STUB_WORD a0) { return missing("IControl.put_IsEnabled"); }
+UNUSED static HRESULT WINAPI IControl_stub_24(void *self, STUB_WORD a0) { return missing("IControl.get_TabIndex"); }
+UNUSED static HRESULT WINAPI IControl_stub_25(void *self, STUB_WORD a0) { return missing("IControl.put_TabIndex"); }
+UNUSED static HRESULT WINAPI IControl_stub_26(void *self, STUB_WORD a0) { return missing("IControl.get_TabNavigation"); }
+UNUSED static HRESULT WINAPI IControl_stub_27(void *self, STUB_WORD a0) { return missing("IControl.put_TabNavigation"); }
+UNUSED static HRESULT WINAPI IControl_stub_28(void *self, STUB_WORD a0) { return missing("IControl.get_Template"); }
+UNUSED static HRESULT WINAPI IControl_stub_29(void *self, STUB_WORD a0) { return missing("IControl.put_Template"); }
+UNUSED static HRESULT WINAPI IControl_stub_30(void *self, STUB_WORD a0) { return missing("IControl.get_Padding"); }
+UNUSED static HRESULT WINAPI IControl_stub_31(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3, STUB_WORD a4, STUB_WORD a5, STUB_WORD a6, STUB_WORD a7) { return missing("IControl.put_Padding"); }
+UNUSED static HRESULT WINAPI IControl_stub_32(void *self, STUB_WORD a0) { return missing("IControl.get_HorizontalContentAlignment"); }
+UNUSED static HRESULT WINAPI IControl_stub_33(void *self, STUB_WORD a0) { return missing("IControl.put_HorizontalContentAlignment"); }
+UNUSED static HRESULT WINAPI IControl_stub_34(void *self, STUB_WORD a0) { return missing("IControl.get_VerticalContentAlignment"); }
+UNUSED static HRESULT WINAPI IControl_stub_35(void *self, STUB_WORD a0) { return missing("IControl.put_VerticalContentAlignment"); }
+UNUSED static HRESULT WINAPI IControl_stub_36(void *self, STUB_WORD a0) { return missing("IControl.get_Background"); }
+UNUSED static HRESULT WINAPI IControl_stub_37(void *self, STUB_WORD a0) { return missing("IControl.put_Background"); }
+UNUSED static HRESULT WINAPI IControl_stub_38(void *self, STUB_WORD a0) { return missing("IControl.get_BorderThickness"); }
+UNUSED static HRESULT WINAPI IControl_stub_39(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3, STUB_WORD a4, STUB_WORD a5, STUB_WORD a6, STUB_WORD a7) { return missing("IControl.put_BorderThickness"); }
+UNUSED static HRESULT WINAPI IControl_stub_40(void *self, STUB_WORD a0) { return missing("IControl.get_BorderBrush"); }
+UNUSED static HRESULT WINAPI IControl_stub_41(void *self, STUB_WORD a0) { return missing("IControl.put_BorderBrush"); }
+UNUSED static HRESULT WINAPI IControl_stub_42(void *self, STUB_WORD a0) { return missing("IControl.get_FocusState"); }
+UNUSED static HRESULT WINAPI IControl_stub_43(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IControl.add_IsEnabledChanged"); }
+UNUSED static HRESULT WINAPI IControl_stub_44(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IControl.remove_IsEnabledChanged"); }
+UNUSED static HRESULT WINAPI IControl_stub_45(void *self, STUB_WORD a0) { return missing("IControl.ApplyTemplate"); }
+UNUSED static HRESULT WINAPI IControl_stub_46(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IControl.Focus"); }
+UNUSED static const void *const IControl_stubs[IControl_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IControl_stub_6,
+	(const void *)IControl_stub_7,
+	(const void *)IControl_stub_8,
+	(const void *)IControl_stub_9,
+	(const void *)IControl_stub_10,
+	(const void *)IControl_stub_11,
+	(const void *)IControl_stub_12,
+	(const void *)IControl_stub_13,
+	(const void *)IControl_stub_14,
+	(const void *)IControl_stub_15,
+	(const void *)IControl_stub_16,
+	(const void *)IControl_stub_17,
+	(const void *)IControl_stub_18,
+	(const void *)IControl_stub_19,
+	(const void *)IControl_stub_20,
+	(const void *)IControl_stub_21,
+	(const void *)IControl_stub_22,
+	(const void *)IControl_stub_23,
+	(const void *)IControl_stub_24,
+	(const void *)IControl_stub_25,
+	(const void *)IControl_stub_26,
+	(const void *)IControl_stub_27,
+	(const void *)IControl_stub_28,
+	(const void *)IControl_stub_29,
+	(const void *)IControl_stub_30,
+	(const void *)IControl_stub_31,
+	(const void *)IControl_stub_32,
+	(const void *)IControl_stub_33,
+	(const void *)IControl_stub_34,
+	(const void *)IControl_stub_35,
+	(const void *)IControl_stub_36,
+	(const void *)IControl_stub_37,
+	(const void *)IControl_stub_38,
+	(const void *)IControl_stub_39,
+	(const void *)IControl_stub_40,
+	(const void *)IControl_stub_41,
+	(const void *)IControl_stub_42,
+	(const void *)IControl_stub_43,
+	(const void *)IControl_stub_44,
+	(const void *)IControl_stub_45,
+	(const void *)IControl_stub_46};
+
+/* Windows.UI.Xaml.Controls.IControlOverrides */
+static const IID iid_IControlOverrides UNUSED = {0xa09691df, 0x9824, 0x41fe, {0xb5, 0x30, 0xb0, 0xd8, 0x99, 0x0e, 0x64, 0xc1}};
+enum {
+	IControlOverrides_OnPointerEntered = 6,
+	IControlOverrides_OnPointerPressed = 7,
+	IControlOverrides_OnPointerMoved = 8,
+	IControlOverrides_OnPointerReleased = 9,
+	IControlOverrides_OnPointerExited = 10,
+	IControlOverrides_OnPointerCaptureLost = 11,
+	IControlOverrides_OnPointerCanceled = 12,
+	IControlOverrides_OnPointerWheelChanged = 13,
+	IControlOverrides_OnTapped = 14,
+	IControlOverrides_OnDoubleTapped = 15,
+	IControlOverrides_OnHolding = 16,
+	IControlOverrides_OnRightTapped = 17,
+	IControlOverrides_OnManipulationStarting = 18,
+	IControlOverrides_OnManipulationInertiaStarting = 19,
+	IControlOverrides_OnManipulationStarted = 20,
+	IControlOverrides_OnManipulationDelta = 21,
+	IControlOverrides_OnManipulationCompleted = 22,
+	IControlOverrides_OnKeyUp = 23,
+	IControlOverrides_OnKeyDown = 24,
+	IControlOverrides_OnGotFocus = 25,
+	IControlOverrides_OnLostFocus = 26,
+	IControlOverrides_OnDragEnter = 27,
+	IControlOverrides_OnDragLeave = 28,
+	IControlOverrides_OnDragOver = 29,
+	IControlOverrides_OnDrop = 30,
+	IControlOverrides_methods = 31
+};
+UNUSED static HRESULT WINAPI IControlOverrides_stub_6(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerEntered"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_7(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerPressed"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_8(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerMoved"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_9(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerReleased"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_10(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerExited"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_11(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerCaptureLost"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_12(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerCanceled"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_13(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnPointerWheelChanged"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_14(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnTapped"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_15(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnDoubleTapped"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_16(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnHolding"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_17(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnRightTapped"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_18(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnManipulationStarting"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_19(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnManipulationInertiaStarting"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_20(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnManipulationStarted"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_21(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnManipulationDelta"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_22(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnManipulationCompleted"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_23(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnKeyUp"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_24(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnKeyDown"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_25(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnGotFocus"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_26(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnLostFocus"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_27(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnDragEnter"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_28(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnDragLeave"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_29(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnDragOver"); }
+UNUSED static HRESULT WINAPI IControlOverrides_stub_30(void *self, STUB_WORD a0) { return missing("IControlOverrides.OnDrop"); }
+UNUSED static const void *const IControlOverrides_stubs[IControlOverrides_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IControlOverrides_stub_6,
+	(const void *)IControlOverrides_stub_7,
+	(const void *)IControlOverrides_stub_8,
+	(const void *)IControlOverrides_stub_9,
+	(const void *)IControlOverrides_stub_10,
+	(const void *)IControlOverrides_stub_11,
+	(const void *)IControlOverrides_stub_12,
+	(const void *)IControlOverrides_stub_13,
+	(const void *)IControlOverrides_stub_14,
+	(const void *)IControlOverrides_stub_15,
+	(const void *)IControlOverrides_stub_16,
+	(const void *)IControlOverrides_stub_17,
+	(const void *)IControlOverrides_stub_18,
+	(const void *)IControlOverrides_stub_19,
+	(const void *)IControlOverrides_stub_20,
+	(const void *)IControlOverrides_stub_21,
+	(const void *)IControlOverrides_stub_22,
+	(const void *)IControlOverrides_stub_23,
+	(const void *)IControlOverrides_stub_24,
+	(const void *)IControlOverrides_stub_25,
+	(const void *)IControlOverrides_stub_26,
+	(const void *)IControlOverrides_stub_27,
+	(const void *)IControlOverrides_stub_28,
+	(const void *)IControlOverrides_stub_29,
+	(const void *)IControlOverrides_stub_30};
+
+/* Windows.UI.Xaml.Controls.IControlProtected */
+static const IID iid_IControlProtected UNUSED = {0x1791587a, 0x2a7c, 0x4981, {0xa2, 0xd8, 0xab, 0x99, 0xff, 0xfc, 0x65, 0xb9}};
+enum {
+	IControlProtected_get_DefaultStyleKey = 6,
+	IControlProtected_put_DefaultStyleKey = 7,
+	IControlProtected_GetTemplateChild = 8,
+	IControlProtected_methods = 9
+};
+UNUSED static HRESULT WINAPI IControlProtected_stub_6(void *self, STUB_WORD a0) { return missing("IControlProtected.get_DefaultStyleKey"); }
+UNUSED static HRESULT WINAPI IControlProtected_stub_7(void *self, STUB_WORD a0) { return missing("IControlProtected.put_DefaultStyleKey"); }
+UNUSED static HRESULT WINAPI IControlProtected_stub_8(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IControlProtected.GetTemplateChild"); }
+UNUSED static const void *const IControlProtected_stubs[IControlProtected_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IControlProtected_stub_6,
+	(const void *)IControlProtected_stub_7,
+	(const void *)IControlProtected_stub_8};
+
+/* Windows.UI.Xaml.Controls.IControlStatics */
+static const IID iid_IControlStatics UNUSED = {0x473b305b, 0x877d, 0x4c35, {0x8f, 0xca, 0x46, 0xa0, 0x5f, 0x96, 0x60, 0x7a}};
+enum {
+	IControlStatics_get_FontSizeProperty = 6,
+	IControlStatics_get_FontFamilyProperty = 7,
+	IControlStatics_get_FontWeightProperty = 8,
+	IControlStatics_get_FontStyleProperty = 9,
+	IControlStatics_get_FontStretchProperty = 10,
+	IControlStatics_get_CharacterSpacingProperty = 11,
+	IControlStatics_get_ForegroundProperty = 12,
+	IControlStatics_get_IsTabStopProperty = 13,
+	IControlStatics_get_IsEnabledProperty = 14,
+	IControlStatics_get_TabIndexProperty = 15,
+	IControlStatics_get_TabNavigationProperty = 16,
+	IControlStatics_get_TemplateProperty = 17,
+	IControlStatics_get_PaddingProperty = 18,
+	IControlStatics_get_HorizontalContentAlignmentProperty = 19,
+	IControlStatics_get_VerticalContentAlignmentProperty = 20,
+	IControlStatics_get_BackgroundProperty = 21,
+	IControlStatics_get_BorderThicknessProperty = 22,
+	IControlStatics_get_BorderBrushProperty = 23,
+	IControlStatics_get_DefaultStyleKeyProperty = 24,
+	IControlStatics_get_FocusStateProperty = 25,
+	IControlStatics_methods = 26
+};
+UNUSED static HRESULT WINAPI IControlStatics_stub_6(void *self, STUB_WORD a0) { return missing("IControlStatics.get_FontSizeProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_7(void *self, STUB_WORD a0) { return missing("IControlStatics.get_FontFamilyProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_8(void *self, STUB_WORD a0) { return missing("IControlStatics.get_FontWeightProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_9(void *self, STUB_WORD a0) { return missing("IControlStatics.get_FontStyleProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_10(void *self, STUB_WORD a0) { return missing("IControlStatics.get_FontStretchProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_11(void *self, STUB_WORD a0) { return missing("IControlStatics.get_CharacterSpacingProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_12(void *self, STUB_WORD a0) { return missing("IControlStatics.get_ForegroundProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_13(void *self, STUB_WORD a0) { return missing("IControlStatics.get_IsTabStopProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_14(void *self, STUB_WORD a0) { return missing("IControlStatics.get_IsEnabledProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_15(void *self, STUB_WORD a0) { return missing("IControlStatics.get_TabIndexProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_16(void *self, STUB_WORD a0) { return missing("IControlStatics.get_TabNavigationProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_17(void *self, STUB_WORD a0) { return missing("IControlStatics.get_TemplateProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_18(void *self, STUB_WORD a0) { return missing("IControlStatics.get_PaddingProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_19(void *self, STUB_WORD a0) { return missing("IControlStatics.get_HorizontalContentAlignmentProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_20(void *self, STUB_WORD a0) { return missing("IControlStatics.get_VerticalContentAlignmentProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_21(void *self, STUB_WORD a0) { return missing("IControlStatics.get_BackgroundProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_22(void *self, STUB_WORD a0) { return missing("IControlStatics.get_BorderThicknessProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_23(void *self, STUB_WORD a0) { return missing("IControlStatics.get_BorderBrushProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_24(void *self, STUB_WORD a0) { return missing("IControlStatics.get_DefaultStyleKeyProperty"); }
+UNUSED static HRESULT WINAPI IControlStatics_stub_25(void *self, STUB_WORD a0) { return missing("IControlStatics.get_FocusStateProperty"); }
+UNUSED static const void *const IControlStatics_stubs[IControlStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IControlStatics_stub_6,
+	(const void *)IControlStatics_stub_7,
+	(const void *)IControlStatics_stub_8,
+	(const void *)IControlStatics_stub_9,
+	(const void *)IControlStatics_stub_10,
+	(const void *)IControlStatics_stub_11,
+	(const void *)IControlStatics_stub_12,
+	(const void *)IControlStatics_stub_13,
+	(const void *)IControlStatics_stub_14,
+	(const void *)IControlStatics_stub_15,
+	(const void *)IControlStatics_stub_16,
+	(const void *)IControlStatics_stub_17,
+	(const void *)IControlStatics_stub_18,
+	(const void *)IControlStatics_stub_19,
+	(const void *)IControlStatics_stub_20,
+	(const void *)IControlStatics_stub_21,
+	(const void *)IControlStatics_stub_22,
+	(const void *)IControlStatics_stub_23,
+	(const void *)IControlStatics_stub_24,
+	(const void *)IControlStatics_stub_25};
+
+/* Windows.UI.Xaml.Controls.IControlFactory */
+static const IID iid_IControlFactory UNUSED = {0xb12b1d5a, 0x6419, 0x4e16, {0xb2, 0x12, 0xa4, 0x53, 0x36, 0xb7, 0x57, 0x78}};
+enum {
+	IControlFactory_CreateInstance = 6,
+	IControlFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IControlFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IControlFactory.CreateInstance"); }
+UNUSED static const void *const IControlFactory_stubs[IControlFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IControlFactory_stub_6};
+
+/* Windows.UI.Xaml.Controls.IContentControl */
+static const IID iid_IContentControl UNUSED = {0xa26dd1dc, 0xcd44, 0x435c, {0xbe, 0x94, 0x01, 0xd6, 0x24, 0x1c, 0x23, 0x1c}};
+enum {
+	IContentControl_get_Content = 6,
+	IContentControl_put_Content = 7,
+	IContentControl_get_ContentTemplate = 8,
+	IContentControl_put_ContentTemplate = 9,
+	IContentControl_get_ContentTemplateSelector = 10,
+	IContentControl_put_ContentTemplateSelector = 11,
+	IContentControl_get_ContentTransitions = 12,
+	IContentControl_put_ContentTransitions = 13,
+	IContentControl_methods = 14
+};
+UNUSED static HRESULT WINAPI IContentControl_stub_6(void *self, STUB_WORD a0) { return missing("IContentControl.get_Content"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_7(void *self, STUB_WORD a0) { return missing("IContentControl.put_Content"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_8(void *self, STUB_WORD a0) { return missing("IContentControl.get_ContentTemplate"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_9(void *self, STUB_WORD a0) { return missing("IContentControl.put_ContentTemplate"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_10(void *self, STUB_WORD a0) { return missing("IContentControl.get_ContentTemplateSelector"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_11(void *self, STUB_WORD a0) { return missing("IContentControl.put_ContentTemplateSelector"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_12(void *self, STUB_WORD a0) { return missing("IContentControl.get_ContentTransitions"); }
+UNUSED static HRESULT WINAPI IContentControl_stub_13(void *self, STUB_WORD a0) { return missing("IContentControl.put_ContentTransitions"); }
+UNUSED static const void *const IContentControl_stubs[IContentControl_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IContentControl_stub_6,
+	(const void *)IContentControl_stub_7,
+	(const void *)IContentControl_stub_8,
+	(const void *)IContentControl_stub_9,
+	(const void *)IContentControl_stub_10,
+	(const void *)IContentControl_stub_11,
+	(const void *)IContentControl_stub_12,
+	(const void *)IContentControl_stub_13};
+
+/* Windows.UI.Xaml.Controls.IContentControlOverrides */
+static const IID iid_IContentControlOverrides UNUSED = {0x5f4c0b10, 0xe38e, 0x4b5d, {0xbe, 0x1a, 0x5e, 0xd0, 0x42, 0x46, 0xa6, 0x35}};
+enum {
+	IContentControlOverrides_OnContentChanged = 6,
+	IContentControlOverrides_OnContentTemplateChanged = 7,
+	IContentControlOverrides_OnContentTemplateSelectorChanged = 8,
+	IContentControlOverrides_methods = 9
+};
+UNUSED static HRESULT WINAPI IContentControlOverrides_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IContentControlOverrides.OnContentChanged"); }
+UNUSED static HRESULT WINAPI IContentControlOverrides_stub_7(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IContentControlOverrides.OnContentTemplateChanged"); }
+UNUSED static HRESULT WINAPI IContentControlOverrides_stub_8(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IContentControlOverrides.OnContentTemplateSelectorChanged"); }
+UNUSED static const void *const IContentControlOverrides_stubs[IContentControlOverrides_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IContentControlOverrides_stub_6,
+	(const void *)IContentControlOverrides_stub_7,
+	(const void *)IContentControlOverrides_stub_8};
+
+/* Windows.UI.Xaml.Controls.IContentControlStatics */
+static const IID iid_IContentControlStatics UNUSED = {0x116982a4, 0x5cf5, 0x4c05, {0xa5, 0x3f, 0x15, 0xe4, 0x87, 0x6c, 0x85, 0xec}};
+enum {
+	IContentControlStatics_get_ContentProperty = 6,
+	IContentControlStatics_get_ContentTemplateProperty = 7,
+	IContentControlStatics_get_ContentTemplateSelectorProperty = 8,
+	IContentControlStatics_get_ContentTransitionsProperty = 9,
+	IContentControlStatics_methods = 10
+};
+UNUSED static HRESULT WINAPI IContentControlStatics_stub_6(void *self, STUB_WORD a0) { return missing("IContentControlStatics.get_ContentProperty"); }
+UNUSED static HRESULT WINAPI IContentControlStatics_stub_7(void *self, STUB_WORD a0) { return missing("IContentControlStatics.get_ContentTemplateProperty"); }
+UNUSED static HRESULT WINAPI IContentControlStatics_stub_8(void *self, STUB_WORD a0) { return missing("IContentControlStatics.get_ContentTemplateSelectorProperty"); }
+UNUSED static HRESULT WINAPI IContentControlStatics_stub_9(void *self, STUB_WORD a0) { return missing("IContentControlStatics.get_ContentTransitionsProperty"); }
+UNUSED static const void *const IContentControlStatics_stubs[IContentControlStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IContentControlStatics_stub_6,
+	(const void *)IContentControlStatics_stub_7,
+	(const void *)IContentControlStatics_stub_8,
+	(const void *)IContentControlStatics_stub_9};
+
+/* Windows.UI.Xaml.Controls.IContentControlFactory */
+static const IID iid_IContentControlFactory UNUSED = {0xab017b19, 0x196e, 0x4ed5, {0xa2, 0x7f, 0x55, 0xc5, 0x8f, 0xb1, 0x67, 0x3f}};
+enum {
+	IContentControlFactory_CreateInstance = 6,
+	IContentControlFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IContentControlFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IContentControlFactory.CreateInstance"); }
+UNUSED static const void *const IContentControlFactory_stubs[IContentControlFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IContentControlFactory_stub_6};
+
+/* Windows.UI.Xaml.Controls.IUserControl */
+static const IID iid_IUserControl UNUSED = {0xa7a69ec9, 0xea35, 0x4679, {0xbf, 0x29, 0xf4, 0xf0, 0x92, 0x86, 0xd3, 0x14}};
+enum {
+	IUserControl_get_Content = 6,
+	IUserControl_put_Content = 7,
+	IUserControl_methods = 8
+};
+UNUSED static HRESULT WINAPI IUserControl_stub_6(void *self, STUB_WORD a0) { return missing("IUserControl.get_Content"); }
+UNUSED static HRESULT WINAPI IUserControl_stub_7(void *self, STUB_WORD a0) { return missing("IUserControl.put_Content"); }
+UNUSED static const void *const IUserControl_stubs[IUserControl_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IUserControl_stub_6,
+	(const void *)IUserControl_stub_7};
+
+/* Windows.UI.Xaml.Controls.IUserControlStatics */
+static const IID iid_IUserControlStatics UNUSED = {0xe8887976, 0x2c5c, 0x41cf, {0xbe, 0x6a, 0x9e, 0x44, 0xbe, 0xfd, 0xf6, 0x55}};
+enum {
+	IUserControlStatics_get_ContentProperty = 6,
+	IUserControlStatics_methods = 7
+};
+UNUSED static HRESULT WINAPI IUserControlStatics_stub_6(void *self, STUB_WORD a0) { return missing("IUserControlStatics.get_ContentProperty"); }
+UNUSED static const void *const IUserControlStatics_stubs[IUserControlStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IUserControlStatics_stub_6};
+
+/* Windows.UI.Xaml.Controls.IUserControlFactory */
+static const IID iid_IUserControlFactory UNUSED = {0x38b1ed92, 0xa28a, 0x4972, {0x93, 0xdf, 0xf4, 0xf7, 0x59, 0xb8, 0xaf, 0xd2}};
+enum {
+	IUserControlFactory_CreateInstance = 6,
+	IUserControlFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IUserControlFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IUserControlFactory.CreateInstance"); }
+UNUSED static const void *const IUserControlFactory_stubs[IUserControlFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IUserControlFactory_stub_6};
+
+/* Windows.UI.Xaml.Controls.IPage */
+static const IID iid_IPage UNUSED = {0xc4b27075, 0xe641, 0x453e, {0x82, 0x4d, 0x01, 0x2f, 0xc7, 0xcf, 0x95, 0xcf}};
+enum {
+	IPage_get_Frame = 6,
+	IPage_get_NavigationCacheMode = 7,
+	IPage_put_NavigationCacheMode = 8,
+	IPage_get_TopAppBar = 9,
+	IPage_put_TopAppBar = 10,
+	IPage_get_BottomAppBar = 11,
+	IPage_put_BottomAppBar = 12,
+	IPage_methods = 13
+};
+UNUSED static HRESULT WINAPI IPage_stub_6(void *self, STUB_WORD a0) { return missing("IPage.get_Frame"); }
+UNUSED static HRESULT WINAPI IPage_stub_7(void *self, STUB_WORD a0) { return missing("IPage.get_NavigationCacheMode"); }
+UNUSED static HRESULT WINAPI IPage_stub_8(void *self, STUB_WORD a0) { return missing("IPage.put_NavigationCacheMode"); }
+UNUSED static HRESULT WINAPI IPage_stub_9(void *self, STUB_WORD a0) { return missing("IPage.get_TopAppBar"); }
+UNUSED static HRESULT WINAPI IPage_stub_10(void *self, STUB_WORD a0) { return missing("IPage.put_TopAppBar"); }
+UNUSED static HRESULT WINAPI IPage_stub_11(void *self, STUB_WORD a0) { return missing("IPage.get_BottomAppBar"); }
+UNUSED static HRESULT WINAPI IPage_stub_12(void *self, STUB_WORD a0) { return missing("IPage.put_BottomAppBar"); }
+UNUSED static const void *const IPage_stubs[IPage_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IPage_stub_6,
+	(const void *)IPage_stub_7,
+	(const void *)IPage_stub_8,
+	(const void *)IPage_stub_9,
+	(const void *)IPage_stub_10,
+	(const void *)IPage_stub_11,
+	(const void *)IPage_stub_12};
+
+/* Windows.UI.Xaml.Controls.IPageOverrides */
+static const IID iid_IPageOverrides UNUSED = {0x230b9cb8, 0x3419, 0x4306, {0xaa, 0xbe, 0x4a, 0x8e, 0x68, 0x0d, 0x36, 0x27}};
+enum {
+	IPageOverrides_OnNavigatedFrom = 6,
+	IPageOverrides_OnNavigatedTo = 7,
+	IPageOverrides_OnNavigatingFrom = 8,
+	IPageOverrides_methods = 9
+};
+UNUSED static HRESULT WINAPI IPageOverrides_stub_6(void *self, STUB_WORD a0) { return missing("IPageOverrides.OnNavigatedFrom"); }
+UNUSED static HRESULT WINAPI IPageOverrides_stub_7(void *self, STUB_WORD a0) { return missing("IPageOverrides.OnNavigatedTo"); }
+UNUSED static HRESULT WINAPI IPageOverrides_stub_8(void *self, STUB_WORD a0) { return missing("IPageOverrides.OnNavigatingFrom"); }
+UNUSED static const void *const IPageOverrides_stubs[IPageOverrides_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IPageOverrides_stub_6,
+	(const void *)IPageOverrides_stub_7,
+	(const void *)IPageOverrides_stub_8};
+
+/* Windows.UI.Xaml.Controls.IPageStatics */
+static const IID iid_IPageStatics UNUSED = {0x376dde71, 0xf725, 0x46dd, {0x8d, 0x80, 0xee, 0xea, 0xf7, 0xda, 0x74, 0xe5}};
+enum {
+	IPageStatics_get_FrameProperty = 6,
+	IPageStatics_get_TopAppBarProperty = 7,
+	IPageStatics_get_BottomAppBarProperty = 8,
+	IPageStatics_methods = 9
+};
+UNUSED static HRESULT WINAPI IPageStatics_stub_6(void *self, STUB_WORD a0) { return missing("IPageStatics.get_FrameProperty"); }
+UNUSED static HRESULT WINAPI IPageStatics_stub_7(void *self, STUB_WORD a0) { return missing("IPageStatics.get_TopAppBarProperty"); }
+UNUSED static HRESULT WINAPI IPageStatics_stub_8(void *self, STUB_WORD a0) { return missing("IPageStatics.get_BottomAppBarProperty"); }
+UNUSED static const void *const IPageStatics_stubs[IPageStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IPageStatics_stub_6,
+	(const void *)IPageStatics_stub_7,
+	(const void *)IPageStatics_stub_8};
+
+/* Windows.UI.Xaml.Controls.IPageFactory */
+static const IID iid_IPageFactory UNUSED = {0xdfa149ac, 0x1849, 0x445e, {0x93, 0x7c, 0x40, 0xa9, 0x59, 0x0c, 0xc0, 0x76}};
+enum {
+	IPageFactory_CreateInstance = 6,
+	IPageFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IPageFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IPageFactory.CreateInstance"); }
+UNUSED static const void *const IPageFactory_stubs[IPageFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IPageFactory_stub_6};
+
+/* Windows.Foundation.IReference<Windows.UI.Text.FontWeight>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.UI.Text.FontWeight;u2)) */
+static const IID iid_IReference_FontWeight UNUSED = {0x741446b3, 0x9c81, 0x5daa, {0xb9, 0x95, 0x5b, 0xd6, 0x74, 0x73, 0x49, 0x2c}};
+enum {
+	IReference_FontWeight_get_Value = 6,
+	IReference_FontWeight_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_FontWeight_stub_6(void *self, STUB_WORD a0) { return missing("IReference_FontWeight.get_Value"); }
+UNUSED static const void *const IReference_FontWeight_stubs[IReference_FontWeight_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_FontWeight_stub_6};
+
 #endif

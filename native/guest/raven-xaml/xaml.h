@@ -69,6 +69,8 @@ struct dependency_object {
 };
 
 HRESULT dependency_open(struct dependency_object *self);
+/* The local value in the object's slot of that index, or NULL when the slot holds none: what an object holds, for its class to let go. */
+IInspectable *dependency_local(struct dependency_object *self, UINT32 index);
 void dependency_close(struct dependency_object *self);
 HRESULT WINAPI dependency_get(void *iface, IUnknown *property, IInspectable **out);
 HRESULT WINAPI dependency_set(void *iface, IUnknown *property, IInspectable *value);
@@ -83,6 +85,16 @@ HRESULT WINAPI dependency_get_dispatcher(void *iface, IUnknown **out);
 extern const IID iid_dependency_object;
 extern struct object dependency_object_class, dependency_property_class, property_metadata_class;
 
+/* What one of XAML's own classes does with the values of a property of its own: accept may refuse a value before it is set, and changed
+ * hears of every change of the effective value, before the property's changed callback. */
+struct property_hooks {
+	HRESULT (*accept)(struct dependency_object *self, IInspectable *value);
+	void (*changed)(struct dependency_object *self, IUnknown *property, IInspectable *old_value, IInspectable *new_value);
+};
+
+void property_hook(IUnknown *property, const struct property_hooks *hooks);
+/* The arguments of a property's change, as a DependencyPropertyChangedEventArgs, with a reference. */
+HRESULT changed_arguments_make(IUnknown *property, IInspectable *old_value, IInspectable *new_value, IInspectable **out);
 /* A property of XAML's own classes, registered once and held for the life of the library: its IDependencyProperty, or NULL when it could
  * not be made. type_kind is that of its TypeName (0 a primitive, 1 a type of the metadata); the default, which may be NULL, is taken. */
 IUnknown *property_builtin(const WCHAR *name, const WCHAR *type, INT32 type_kind, const WCHAR *owner, IInspectable *default_value,
@@ -103,6 +115,43 @@ HRESULT unbox_boolean(IInspectable *value, boolean *out);
 HRESULT unbox_string(IInspectable *value, HSTRING *out);
 HRESULT unbox_enum(IInspectable *value, INT32 *out);
 HRESULT unbox_struct(IInspectable *value, const IID *reference, void *out);
+
+/* Typed access to the properties of a dependency object, through any of its faces. */
+HRESULT value_get_double(void *iface, IUnknown *property, DOUBLE *out);
+HRESULT value_set_double(void *iface, IUnknown *property, DOUBLE number);
+HRESULT value_get_enum(void *iface, IUnknown *property, INT32 *out);
+HRESULT value_set_enum(void *iface, IUnknown *property, INT32 number);
+HRESULT value_get_flag(void *iface, IUnknown *property, boolean *out);
+HRESULT value_set_flag(void *iface, IUnknown *property, boolean flag);
+HRESULT value_get_text(void *iface, IUnknown *property, HSTRING *out);
+HRESULT value_set_text(void *iface, IUnknown *property, HSTRING text);
+HRESULT value_get_object(void *iface, IUnknown *property, IInspectable **out);
+HRESULT value_set_object(void *iface, IUnknown *property, IInspectable *value);
+
+/* Methods of a class's interface that get and set one of its properties, and that give a property's identifier. */
+#define DOUBLE_PROPERTY(name, property) \
+	static HRESULT WINAPI get_##name(void *iface, DOUBLE *out) { return value_get_double(iface, property, out); } \
+	static HRESULT WINAPI put_##name(void *iface, DOUBLE value) { return value_set_double(iface, property, value); }
+#define ENUM_PROPERTY(name, property) \
+	static HRESULT WINAPI get_##name(void *iface, INT32 *out) { return value_get_enum(iface, property, out); } \
+	static HRESULT WINAPI put_##name(void *iface, INT32 value) { return value_set_enum(iface, property, value); }
+#define FLAG_PROPERTY(name, property) \
+	static HRESULT WINAPI get_##name(void *iface, boolean *out) { return value_get_flag(iface, property, out); } \
+	static HRESULT WINAPI put_##name(void *iface, boolean value) { return value_set_flag(iface, property, value); }
+#define TEXT_PROPERTY(name, property) \
+	static HRESULT WINAPI get_##name(void *iface, HSTRING *out) { return value_get_text(iface, property, out); } \
+	static HRESULT WINAPI put_##name(void *iface, HSTRING value) { return value_set_text(iface, property, value); }
+#define OBJECT_PROPERTY(name, property) \
+	static HRESULT WINAPI get_##name(void *iface, IInspectable **out) { return value_get_object(iface, property, out); } \
+	static HRESULT WINAPI put_##name(void *iface, IInspectable *value) { return value_set_object(iface, property, value); }
+#define IDENTIFIER(name, property) \
+	static HRESULT WINAPI name(void *iface, IUnknown **out) \
+	{ \
+		if (!out) \
+			return E_POINTER; \
+		reference(*out = property); \
+		return S_OK; \
+	}
 
 /* The IInspectable methods of composable objects, as the six first entries table_make takes. */
 extern const void *const composed_inspectable[6];
@@ -132,6 +181,10 @@ struct element *element_from(IUnknown *any);
 /* The element's IUIElement, through the whole, with a reference. */
 IUnknown *element_face(struct element *self, REFIID iid);
 extern struct object ui_element_class, framework_element_class;
+
+/* controls.c: Control, ContentControl, UserControl and Page. */
+BOOL controls_start(void);
+extern struct object control_class, content_control_class, user_control_class, page_class;
 
 /* panel.c: Panel, its children, and Grid. */
 BOOL panels_start(void);

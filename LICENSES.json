@@ -440,6 +440,7 @@
         "native/guest/raven-uisettings/uisettings.c",
         "native/guest/raven-xaml/application.c",
         "native/guest/raven-xaml/composable.c",
+        "native/guest/raven-xaml/controls.c",
         "native/guest/raven-xaml/dependency.c",
         "native/guest/raven-xaml/element.c",
         "native/guest/raven-xaml/interfaces.txt",

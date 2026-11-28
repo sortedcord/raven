@@ -16,6 +16,8 @@
  *   the effective value.
  * - SetValue refuses a value of another type than a property of a primitive type holds (Boolean, the numbers, Char16, String and Guid),
  *   with E_INVALIDARG; values of other properties are taken as given.
+ * - XAML's own classes may refuse values of their properties before they are set, and hear of their changes before the callback does
+ *   (property_hook), as a content control does with its content.
  * - A property's changed callback is called when its effective value changes, with the old and the new value. A value of a primitive type
  *   counts as unchanged when the new box holds the same value; any other value is compared by identity, so a new box of an equal enum or
  *   structure counts as a change, as the documentation says of Windows. */
@@ -198,6 +200,8 @@ struct property {
 	INT32 checked;
 	struct metadata *metadata;
 	BOOL attached;
+	/* What XAML's own class does with the property's values, for a property of its own. */
+	const struct property_hooks *hooks;
 };
 
 static void destroy_property(struct object *base)
@@ -267,6 +271,13 @@ static HRESULT register_property(HSTRING name, struct type_name type, struct typ
 	}
 	*out = face_of(&self->base, 0);
 	return S_OK;
+}
+
+void property_hook(IUnknown *given, const struct property_hooks *hooks)
+{
+	struct property *property = property_from(given);
+	if (property)
+		property->hooks = hooks;
 }
 
 IUnknown *property_builtin(const WCHAR *name, const WCHAR *type, INT32 type_kind, const WCHAR *owner_type, IInspectable *default_value,
@@ -388,6 +399,11 @@ HRESULT dependency_open(struct dependency_object *self)
 {
 	self->thread = GetCurrentThreadId();
 	return window_dispatcher(&self->dispatcher);
+}
+
+IInspectable *dependency_local(struct dependency_object *self, UINT32 index)
+{
+	return index < self->count && self->slots[index].has_local ? self->slots[index].local : NULL;
 }
 
 void dependency_close(struct dependency_object *self)
@@ -513,14 +529,34 @@ static const struct face_iid changed_iids[] = {{&iid_changed_arguments, 0}, {NUL
 static const struct kind changed_kind = {"DependencyPropertyChangedEventArgs", L"Windows.UI.Xaml.DependencyPropertyChangedEventArgs",
 	changed_iids, destroy_changed};
 
-/* Tells the property's changed callback of a change of its effective value; takes the references of both values. */
+HRESULT changed_arguments_make(IUnknown *given, IInspectable *old_value, IInspectable *new_value, IInspectable **out)
+{
+	static const void *const *const tables[] = {changed_table.slots};
+	struct property *property = property_from(given);
+	struct changed_arguments *arguments;
+	*out = NULL;
+	if (!property)
+		return E_INVALIDARG;
+	if (!(arguments = make(sizeof *arguments, &changed_kind, tables, 1)))
+		return E_OUTOFMEMORY;
+	reference(face_of(&property->base, 0));
+	arguments->property = property;
+	reference(arguments->old_value = old_value);
+	reference(arguments->new_value = new_value);
+	*out = (IInspectable *)face_of(&arguments->base, 0);
+	return S_OK;
+}
+
+/* Tells the property's class, then its changed callback, of a change of its effective value; takes the references of both values. */
 static void notify(struct dependency_object *self, struct property *property, IInspectable *old_value, IInspectable *new_value)
 {
 	static const void *const *const tables[] = {changed_table.slots};
 	IUnknown *callback = property->metadata ? property->metadata->changed : NULL;
 	struct changed_arguments *arguments = NULL;
-	if (!callback || same_value(old_value, new_value) ||
-		!(arguments = make(sizeof *arguments, &changed_kind, tables, 1))) {
+	const BOOL changed = !same_value(old_value, new_value);
+	if (changed && property->hooks && property->hooks->changed)
+		property->hooks->changed(self, face_of(&property->base, 0), old_value, new_value);
+	if (!callback || !changed || !(arguments = make(sizeof *arguments, &changed_kind, tables, 1))) {
 		release(old_value);
 		release(new_value);
 		return;
@@ -590,6 +626,8 @@ HRESULT WINAPI dependency_set(void *iface, IUnknown *given, IInspectable *value)
 		return dependency_clear(iface, given);
 	if (!fits(property, value))
 		return E_INVALIDARG;
+	if (property->hooks && property->hooks->accept && FAILED(result = property->hooks->accept(self, value)))
+		return result;
 	effective(self, property, &old_value);
 	struct slot *slot = slot_of(self, property, TRUE);
 	if (!slot) {

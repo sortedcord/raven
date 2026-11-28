@@ -45,129 +45,6 @@ const void *const *element_tables[FACE_ELEMENT_FIRST_OWN];
 
 static struct element *element_of(void *iface) { return (struct element *)owner(iface); }
 
-/* Typed access to an element's properties, through any of its faces. */
-static HRESULT get_double(void *iface, IUnknown *property, DOUBLE *out)
-{
-	IInspectable *value = NULL;
-	if (!out)
-		return E_POINTER;
-	HRESULT result = dependency_get(iface, property, &value);
-	if (SUCCEEDED(result))
-		result = unbox_double(value, out);
-	release(value);
-	return result;
-}
-
-static HRESULT set_double(void *iface, IUnknown *property, DOUBLE number)
-{
-	IInspectable *value = NULL;
-	HRESULT result = box_double(number, &value);
-	if (SUCCEEDED(result))
-		result = dependency_set(iface, property, value);
-	release(value);
-	return result;
-}
-
-static HRESULT get_enum(void *iface, IUnknown *property, INT32 *out)
-{
-	IInspectable *value = NULL;
-	if (!out)
-		return E_POINTER;
-	HRESULT result = dependency_get(iface, property, &value);
-	if (SUCCEEDED(result))
-		result = unbox_enum(value, out);
-	release(value);
-	return result;
-}
-
-static HRESULT set_enum(void *iface, IUnknown *property, INT32 number)
-{
-	IInspectable *value = NULL;
-	HRESULT result = box_int32(number, &value);
-	if (SUCCEEDED(result))
-		result = dependency_set(iface, property, value);
-	release(value);
-	return result;
-}
-
-static HRESULT get_flag(void *iface, IUnknown *property, boolean *out)
-{
-	IInspectable *value = NULL;
-	if (!out)
-		return E_POINTER;
-	HRESULT result = dependency_get(iface, property, &value);
-	if (SUCCEEDED(result))
-		result = unbox_boolean(value, out);
-	release(value);
-	return result;
-}
-
-static HRESULT set_flag(void *iface, IUnknown *property, boolean flag)
-{
-	IInspectable *value = NULL;
-	HRESULT result = box_boolean(flag, &value);
-	if (SUCCEEDED(result))
-		result = dependency_set(iface, property, value);
-	release(value);
-	return result;
-}
-
-static HRESULT get_text(void *iface, IUnknown *property, HSTRING *out)
-{
-	IInspectable *value = NULL;
-	if (!out)
-		return E_POINTER;
-	*out = NULL;
-	HRESULT result = dependency_get(iface, property, &value);
-	if (SUCCEEDED(result))
-		result = unbox_string(value, out);
-	release(value);
-	return result;
-}
-
-static HRESULT set_text(void *iface, IUnknown *property, HSTRING text)
-{
-	IInspectable *value = NULL;
-	HRESULT result = box_string(text, &value);
-	if (SUCCEEDED(result))
-		result = dependency_set(iface, property, value);
-	release(value);
-	return result;
-}
-
-static HRESULT get_object(void *iface, IUnknown *property, IInspectable **out)
-{
-	if (!out)
-		return E_POINTER;
-	return dependency_get(iface, property, out);
-}
-
-static HRESULT set_object(void *iface, IUnknown *property, IInspectable *value) { return dependency_set(iface, property, value); }
-
-#define DOUBLE_PROPERTY(name, property) \
-	static HRESULT WINAPI get_##name(void *iface, DOUBLE *out) { return get_double(iface, property, out); } \
-	static HRESULT WINAPI put_##name(void *iface, DOUBLE value) { return set_double(iface, property, value); }
-#define ENUM_PROPERTY(name, property) \
-	static HRESULT WINAPI get_##name(void *iface, INT32 *out) { return get_enum(iface, property, out); } \
-	static HRESULT WINAPI put_##name(void *iface, INT32 value) { return set_enum(iface, property, value); }
-#define FLAG_PROPERTY(name, property) \
-	static HRESULT WINAPI get_##name(void *iface, boolean *out) { return get_flag(iface, property, out); } \
-	static HRESULT WINAPI put_##name(void *iface, boolean value) { return set_flag(iface, property, value); }
-#define TEXT_PROPERTY(name, property) \
-	static HRESULT WINAPI get_##name(void *iface, HSTRING *out) { return get_text(iface, property, out); } \
-	static HRESULT WINAPI put_##name(void *iface, HSTRING value) { return set_text(iface, property, value); }
-#define OBJECT_PROPERTY(name, property) \
-	static HRESULT WINAPI get_##name(void *iface, IInspectable **out) { return get_object(iface, property, out); } \
-	static HRESULT WINAPI put_##name(void *iface, IInspectable *value) { return set_object(iface, property, value); }
-#define IDENTIFIER(name, property) \
-	static HRESULT WINAPI name(void *iface, IUnknown **out) \
-	{ \
-		if (!out) \
-			return E_POINTER; \
-		reference(*out = property); \
-		return S_OK; \
-	}
-
 /* UIElement */
 DOUBLE_PROPERTY(opacity, opacity_property)
 ENUM_PROPERTY(visibility, visibility_property)
@@ -206,8 +83,8 @@ OBJECT_PROPERTY(data_context, data_context_property)
 OBJECT_PROPERTY(style, style_property)
 ENUM_PROPERTY(flow, flow_property)
 
-static HRESULT WINAPI get_actual_width(void *iface, DOUBLE *out) { return get_double(iface, actual_width_property, out); }
-static HRESULT WINAPI get_actual_height(void *iface, DOUBLE *out) { return get_double(iface, actual_height_property, out); }
+static HRESULT WINAPI get_actual_width(void *iface, DOUBLE *out) { return value_get_double(iface, actual_width_property, out); }
+static HRESULT WINAPI get_actual_height(void *iface, DOUBLE *out) { return value_get_double(iface, actual_height_property, out); }
 
 static HRESULT WINAPI get_margin(void *iface, struct thickness *out)
 {

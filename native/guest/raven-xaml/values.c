@@ -225,3 +225,102 @@ HRESULT unbox_struct(IInspectable *value, const IID *reference, void *out)
 	release(box);
 	return result;
 }
+
+/* Typed access to the properties of a dependency object, through any of its faces. */
+HRESULT value_get_double(void *iface, IUnknown *property, DOUBLE *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	HRESULT result = dependency_get(iface, property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_double(value, out);
+	release(value);
+	return result;
+}
+
+HRESULT value_set_double(void *iface, IUnknown *property, DOUBLE number)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_double(number, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, property, value);
+	release(value);
+	return result;
+}
+
+HRESULT value_get_enum(void *iface, IUnknown *property, INT32 *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	HRESULT result = dependency_get(iface, property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_enum(value, out);
+	release(value);
+	return result;
+}
+
+HRESULT value_set_enum(void *iface, IUnknown *property, INT32 number)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_int32(number, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, property, value);
+	release(value);
+	return result;
+}
+
+HRESULT value_get_flag(void *iface, IUnknown *property, boolean *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	HRESULT result = dependency_get(iface, property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_boolean(value, out);
+	release(value);
+	return result;
+}
+
+HRESULT value_set_flag(void *iface, IUnknown *property, boolean flag)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_boolean(flag, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, property, value);
+	release(value);
+	return result;
+}
+
+HRESULT value_get_text(void *iface, IUnknown *property, HSTRING *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	*out = NULL;
+	HRESULT result = dependency_get(iface, property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_string(value, out);
+	release(value);
+	return result;
+}
+
+HRESULT value_set_text(void *iface, IUnknown *property, HSTRING text)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_string(text, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, property, value);
+	release(value);
+	return result;
+}
+
+HRESULT value_get_object(void *iface, IUnknown *property, IInspectable **out)
+{
+	if (!out)
+		return E_POINTER;
+	return dependency_get(iface, property, out);
+}
+
+HRESULT value_set_object(void *iface, IUnknown *property, IInspectable *value) { return dependency_set(iface, property, value); }

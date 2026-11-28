@@ -55,8 +55,8 @@ POINTER = 4
 GUID_SIZE = 16
 # The namespace of the identifiers of parameterized interfaces, and the signatures of the primitive types in them.
 PINTERFACE = uuid.UUID("11f47ad5-7b73-42c0-abae-878b1e16adee")
-SIGNATURES = {"String": "string", "Object": "cinterface(IInspectable)", "bool": "b1", "i32": "i4", "u32": "u4", "i64": "i8", "u64": "u8",
-              "f32": "f4", "f64": "f8"}
+SIGNATURES = {"String": "string", "Object": "cinterface(IInspectable)", "bool": "b1", "char": "c2", "u8": "u1", "i16": "i2", "u16": "u2",
+              "i32": "i4", "u32": "u4", "i64": "i8", "u64": "u8", "f32": "f4", "f64": "f8"}
 
 
 def load(namespace, digest, cache):
