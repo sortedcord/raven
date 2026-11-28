@@ -6,7 +6,8 @@
  * - Window.Current is that window on the thread that runs the app, and null on any other thread, as on Windows. The window's methods
  *   answer RPC_E_WRONG_THREAD on another thread, as XAML's objects belong to the thread they were made on.
  * - Bounds, Visible, Dispatcher, Activate and Close are the core window's.
- * - Content is the element the app gives the window, kept as it is given: nothing is laid out or drawn yet.
+ * - Content is the element the app gives the window, the root of the live tree, whose elements hear Loaded and Unloaded (tree.c):
+ *   nothing is laid out or drawn yet.
  * - Activated, Closed, SizeChanged and VisibilityChanged are the core window's events, raised with the window as their sender and the core
  *   window's arguments, which are the types XAML's handlers of these events take. */
 #include "xaml.h"
@@ -134,9 +135,10 @@ static HRESULT WINAPI window_set_content(void *iface, IUnknown *content)
 	struct window *self = window_of(iface);
 	if (GetCurrentThreadId() != self->thread)
 		return RPC_E_WRONG_THREAD;
-	reference(content);
-	release(self->content);
-	self->content = content;
+	IUnknown *old = self->content;
+	reference(self->content = content);
+	element_root(old ? element_from(old) : NULL, content ? element_from(content) : NULL);
+	release(old);
 	return S_OK;
 }
 

@@ -167,7 +167,20 @@ struct element {
 	IUnknown *children;
 	/* The handlers of FrameworkElement's events, made when the first is added. */
 	struct element_events *events;
+	/* In the live tree (tree.c); waiting for its Loaded event; and loaded, so that leaving the tree raises Unloaded. */
+	BOOL live, loading, loaded;
 };
+
+/* FrameworkElement's events, in the order of their handler lists. */
+enum { ELEMENT_LOADED, ELEMENT_UNLOADED, ELEMENT_SIZE_CHANGED, ELEMENT_LAYOUT_UPDATED, ELEMENT_EVENTS };
+/* Calls the element's handlers of one of its events, with the whole as sender. */
+void element_raise(struct element *self, size_t event, IInspectable *arguments);
+
+/* tree.c: the live tree. An element becomes a parent's child, or stops being one, only through these, which raise Loaded and Unloaded
+ * when the child enters or leaves the live tree; element_root changes the window's content. */
+void element_adopt(struct element *parent, struct element *child);
+void element_orphan(struct element *parent, struct element *child);
+void element_root(struct element *old_root, struct element *new_root);
 
 /* Makes the tables and properties of the element classes; FALSE when they could not be made. */
 BOOL elements_start(void);
@@ -187,6 +200,7 @@ BOOL controls_start(void);
 extern struct object control_class, content_control_class, user_control_class, page_class;
 
 /* panel.c: Panel, its children, and Grid. */
+void panel_each_child(IUnknown *children, void (*visit)(struct element *child, void *context), void *context);
 BOOL panels_start(void);
 extern struct object panel_class, grid_class;
 

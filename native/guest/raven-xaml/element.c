@@ -7,7 +7,8 @@
  *   Width and Height NaN (automatic), MinWidth and MinHeight 0, MaxWidth and MaxHeight infinite, the alignments Stretch, Margin 0, Name
  *   empty, and Tag, DataContext, Language and Style unset. Their identifiers are the statics of each class.
  * - Parent is the element an element is the child of, which a panel's Children sets; an element is the child of one element at most.
- * - Loaded, Unloaded, SizeChanged and LayoutUpdated keep their handlers and are not raised yet. Nothing is laid out or drawn yet: the sizes
+ * - Loaded and Unloaded are raised as elements enter and leave the live tree (tree.c); SizeChanged and LayoutUpdated keep their
+ *   handlers and are not raised yet. Nothing is laid out or drawn yet: the sizes
  *   an element reports are 0, and the overrides of layout, which the app's classes may replace, measure nothing and arrange as given.
  * - Elements may be composed (composable.c), as an app's controls and pages derive from them. Every element has the faces of
  *   FACE_DEPENDENCY to FACE_FRAMEWORK_OVERRIDES at those places, so one table of each serves every element class; a class adds its own
@@ -128,12 +129,16 @@ static HRESULT WINAPI get_parent(void *iface, IUnknown **out)
 	return S_OK;
 }
 
-/* Loaded, Unloaded, SizeChanged and LayoutUpdated: their handlers are kept. */
-enum { EVENT_LOADED, EVENT_UNLOADED, EVENT_SIZE_CHANGED, EVENT_LAYOUT_UPDATED, ELEMENT_EVENTS };
-
+/* Loaded, Unloaded, SizeChanged and LayoutUpdated: their handlers are kept, and tree.c raises Loaded and Unloaded. */
 struct element_events {
 	struct handlers lists[ELEMENT_EVENTS];
 };
+
+void element_raise(struct element *self, size_t event, IInspectable *arguments)
+{
+	if (self->events && self->events->lists[event].count)
+		handlers_raise(&self->events->lists[event], composable_whole(&self->base.base), arguments);
+}
 
 static struct handlers *events_of(void *iface, size_t event)
 {
@@ -162,10 +167,10 @@ static HRESULT remove_event(void *iface, size_t event, INT64 token)
 #define EVENT(name, event) \
 	static HRESULT WINAPI add_##name(void *iface, void *handler, INT64 *token) { return add_event(iface, event, handler, token); } \
 	static HRESULT WINAPI remove_##name(void *iface, INT64 token) { return remove_event(iface, event, token); }
-EVENT(loaded, EVENT_LOADED)
-EVENT(unloaded, EVENT_UNLOADED)
-EVENT(size_changed, EVENT_SIZE_CHANGED)
-EVENT(layout_updated, EVENT_LAYOUT_UPDATED)
+EVENT(loaded, ELEMENT_LOADED)
+EVENT(unloaded, ELEMENT_UNLOADED)
+EVENT(size_changed, ELEMENT_SIZE_CHANGED)
+EVENT(layout_updated, ELEMENT_LAYOUT_UPDATED)
 
 /* FrameworkElementOverrides: the base class measures nothing and takes the size it is arranged in. */
 static HRESULT WINAPI measure_override(void *iface, struct size available, struct size *out)

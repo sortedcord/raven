@@ -212,10 +212,12 @@ static void adopt(struct element *self, IInspectable *old_value, IInspectable *n
 {
 	struct element *old_child = old_value ? element_from((IUnknown *)old_value) : NULL;
 	struct element *new_child = new_value ? element_from((IUnknown *)new_value) : NULL;
-	if (old_child && old_child->parent == self)
-		old_child->parent = NULL;
+	if (old_child == new_child)
+		return;
+	if (old_child)
+		element_orphan(self, old_child);
 	if (new_child)
-		new_child->parent = self;
+		element_adopt(self, new_child);
 }
 
 static void content_changed(struct dependency_object *base, IUnknown *property, IInspectable *old_value, IInspectable *new_value)
@@ -287,8 +289,8 @@ static void destroy_control(struct object *base)
 	/* The element a control holds is no one's child once the control goes. */
 	for (UINT32 index = 0; index < self->base.base.count; ++index) {
 		struct element *child = element_from((IUnknown *)dependency_local(&self->base.base, index));
-		if (child && child->parent == &self->base)
-			child->parent = NULL;
+		if (child)
+			element_orphan(&self->base, child);
 	}
 	handlers_clear(&self->enabled_changed);
 	element_close(&self->base);

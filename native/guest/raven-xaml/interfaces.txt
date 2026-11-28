@@ -35,3 +35,4 @@ Windows.UI.Xaml.Controls.IPageOverrides
 Windows.UI.Xaml.Controls.IPageStatics
 Windows.UI.Xaml.Controls.IPageFactory
 Windows.Foundation.IReference<Windows.UI.Text.FontWeight>
+Windows.UI.Xaml.IRoutedEventArgs

@@ -1399,4 +1399,14 @@ UNUSED static HRESULT WINAPI IReference_FontWeight_stub_6(void *self, STUB_WORD 
 UNUSED static const void *const IReference_FontWeight_stubs[IReference_FontWeight_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
 	(const void *)IReference_FontWeight_stub_6};
 
+/* Windows.UI.Xaml.IRoutedEventArgs */
+static const IID iid_IRoutedEventArgs UNUSED = {0x5c985ac6, 0xd802, 0x4b38, {0xa2, 0x23, 0xbf, 0x07, 0x0c, 0x43, 0xfe, 0xdf}};
+enum {
+	IRoutedEventArgs_get_OriginalSource = 6,
+	IRoutedEventArgs_methods = 7
+};
+UNUSED static HRESULT WINAPI IRoutedEventArgs_stub_6(void *self, STUB_WORD a0) { return missing("IRoutedEventArgs.get_OriginalSource"); }
+UNUSED static const void *const IRoutedEventArgs_stubs[IRoutedEventArgs_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IRoutedEventArgs_stub_6};
+
 #endif

@@ -36,8 +36,8 @@ static void destroy_children(struct object *base)
 	struct children *self = (struct children *)base;
 	for (UINT32 index = 0; index < self->count; ++index) {
 		struct element *child = element_from(self->items[index]);
-		if (child && child->parent == self->panel)
-			child->parent = NULL;
+		if (child && self->panel)
+			element_orphan(self->panel, child);
 		release(self->items[index]);
 	}
 	FREE(self->items);
@@ -65,9 +65,19 @@ static HRESULT adoptable(struct children *self, IUnknown *value, const IUnknown 
 static void let_go(struct children *self, IUnknown *item)
 {
 	struct element *child = element_from(item);
-	if (child && child->parent == self->panel)
-		child->parent = NULL;
+	if (child)
+		element_orphan(self->panel, child);
 	release(item);
+}
+
+void panel_each_child(IUnknown *children, void (*visit)(struct element *child, void *context), void *context)
+{
+	struct children *self = children_of(children);
+	for (UINT32 index = 0; index < self->count; ++index) {
+		struct element *child = element_from(self->items[index]);
+		if (child && child->parent == self->panel)
+			visit(child, context);
+	}
 }
 
 static HRESULT WINAPI children_get(void *iface, UINT32 index, IUnknown **out)
@@ -148,8 +158,13 @@ static HRESULT WINAPI children_set(void *iface, UINT32 index, IUnknown *value)
 		return result;
 	IUnknown *old = self->items[index];
 	reference(self->items[index] = value);
+	/* An element put back in its own place stays in the tree. */
+	if (element_from(old) == child) {
+		release(old);
+		return S_OK;
+	}
 	let_go(self, old);
-	child->parent = self->panel;
+	element_adopt(self->panel, child);
 	return S_OK;
 }
 
@@ -175,7 +190,7 @@ static HRESULT WINAPI children_insert(void *iface, UINT32 index, IUnknown *value
 	memmove(&self->items[index + 1], &self->items[index], (self->count - index) * sizeof *self->items);
 	reference(self->items[index] = value);
 	++self->count;
-	child->parent = self->panel;
+	element_adopt(self->panel, child);
 	return S_OK;
 }
 
@@ -272,8 +287,8 @@ static void destroy_panel(struct object *base)
 		/* The children are no one's once their panel goes. */
 		for (UINT32 index = 0; index < children->count; ++index) {
 			struct element *child = element_from(children->items[index]);
-			if (child && child->parent == self)
-				child->parent = NULL;
+			if (child)
+				element_orphan(self, child);
 		}
 		children->panel = NULL;
 		release(self->children);

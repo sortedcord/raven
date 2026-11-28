@@ -11,6 +11,7 @@
  * - Windows.UI.Xaml.UIElement and FrameworkElement, in element.c, and Windows.UI.Xaml.Controls.Panel and Grid, in panel.c: elements, kept
  *   in a tree of parents and children.
  * - Windows.UI.Xaml.Controls.Control, ContentControl, UserControl and Page, in controls.c.
+ * - The live tree under the window's content, and the Loaded and Unloaded events of its elements, in tree.c.
  * - The interfaces' tables, from the stubs scripts/generate-xaml-tables.py writes (xaml_tables.h), and boxed values, in values.c.
  *
  * Nothing is laid out or drawn yet: a window's content is kept as the app gives it. A method this component does not serve, or an
