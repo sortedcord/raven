@@ -33,8 +33,11 @@ extern const IID iid_unknown, iid_inspectable, iid_agile, iid_factory, iid_async
 extern const IID iid_initialize_with_window;
 
 /* An object answers several interfaces, each a table pointer at its own place at the start of the object. Each table is preceded by the
- * number of its place, so a method finds the object from the interface it was called through. */
+ * number of its place, so a method finds the object from the interface it was called through. A component whose classes answer more
+ * interfaces, as XAML's elements do, compiles itself and object.c with a larger FACES. */
+#ifndef FACES
 #define FACES 8
+#endif
 
 struct face_iid {
 	const IID *iid;
