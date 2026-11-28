@@ -315,6 +315,8 @@ void NativeRegistry::register_runtime_classes()
 		{u"Windows.ApplicationModel.Resources.Core.ResourceManager", u"raven-twinapi.dll"},
 		{u"Windows.ApplicationModel.Resources.Core.ResourceContext", u"raven-twinapi.dll"},
 		{u"Windows.UI.Xaml.Application", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Window", u"raven-xaml.dll"},
+		{u"Windows.UI.Xaml.DependencyObject", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.DependencyProperty", u"raven-xaml.dll"},
+		{u"Windows.UI.Xaml.PropertyMetadata", u"raven-xaml.dll"},
 		{u"Windows.Foundation.Uri", u"raven-web.dll"}, {u"Windows.Web.Http.HttpClient", u"raven-web.dll"},
 		{u"Windows.Web.Http.HttpMethod", u"raven-web.dll"}, {u"Windows.Web.Http.HttpRequestMessage", u"raven-web.dll"},
 		{u"Windows.Web.Http.HttpResponseMessage", u"raven-web.dll"}, {u"Windows.Web.Http.Filters.HttpBaseProtocolFilter", u"raven-web.dll"},

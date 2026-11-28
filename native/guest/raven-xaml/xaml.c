@@ -6,6 +6,8 @@
  * - Windows.UI.Xaml.Application, in application.c: the app's start, its composed application object and its activation.
  * - Windows.UI.Xaml.Window, in window.c: the window of the thread that runs the app, over the core window raven-twinapi gives the app's
  *   view.
+ * - Windows.UI.Xaml.DependencyObject, DependencyProperty and PropertyMetadata, in dependency.c: the dependency property system.
+ * - Composition, by which apps derive their classes from XAML's, in composable.c.
  *
  * Nothing is laid out or drawn yet: a window's content is kept as the app gives it. A method this component does not serve, or an
  * interface it does not have, is named in Raven's trace. */
@@ -28,7 +30,8 @@ HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
 	return result;
 }
 
-static struct object *const classes[] = {&application_class, &window_class};
+static struct object *const classes[] = {&application_class, &window_class, &dependency_object_class, &dependency_property_class,
+	&property_metadata_class};
 
 __declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)
 {

@@ -6,10 +6,8 @@
  * - Application.Start runs the app as Windows.UI.Xaml.dll does, through CoreApplication.Run of raven-twinapi with a view of this
  *   component's own. The view's window becomes the XAML Window of the app's thread; Run calls the app's initialization callback on that
  *   thread, as Start's documentation says, and then processes the window's events until it closes, when Start returns.
- * - The app makes its application object in the callback by composition: the app's own object is the outer one and this component's the
- *   inner. The inner object answers QueryInterface for itself; its other interfaces pass their reference counts and queries to the outer
- *   object, which answers for the whole, so calls of the IApplicationOverrides the app overrides go to the app. Without an outer object the
- *   application stands alone. The first application made is Application.Current.
+ * - The app makes its application object in the callback by composition (composable.c), so calls of the IApplicationOverrides the app
+ *   overrides go to the app; without an outer object the application stands alone. The first application made is Application.Current.
  * - The view's Activated event calls OnLaunched for a launch and OnActivated for any other kind of activation, through the outer object.
  *   The overrides of this component, which an app reaches when it does not override one, do nothing.
  * - RequestedTheme is Dark, the theme of Windows 8 apps that ask for none, and can be changed until the app is first activated, as the
@@ -48,9 +46,7 @@ enum {
 };
 
 struct application {
-	struct object base;
-	/* The app's object when the application is composed, which is not held: it holds this one. */
-	IUnknown *outer;
+	struct composable base;
 	INT32 theme;
 	BOOL activated;
 	struct handlers unhandled, suspending, resuming;
@@ -61,89 +57,6 @@ static struct application *current;
 static IUnknown *initialization;
 
 static struct application *application_of(void *iface) { return (struct application *)owner(iface); }
-
-/* The object that answers for the application: the app's when it is composed, the application's own inner one when not. */
-static IUnknown *controlling(struct application *self) { return self->outer ? self->outer : (IUnknown *)face_of(&self->base, 0); }
-
-static HRESULT WINAPI outer_query(void *iface, REFIID iid, void **out)
-{
-	IUnknown *whole = controlling(application_of(iface));
-	return whole->lpVtbl->QueryInterface(whole, iid, out);
-}
-
-static ULONG WINAPI outer_reference(void *iface)
-{
-	IUnknown *whole = controlling(application_of(iface));
-	return whole->lpVtbl->AddRef(whole);
-}
-
-static ULONG WINAPI outer_release(void *iface)
-{
-	IUnknown *whole = controlling(application_of(iface));
-	return whole->lpVtbl->Release(whole);
-}
-
-/* The IInspectable methods of the whole, which the outer object answers: the app's class is its own. */
-static HRESULT inspect_whole(void *iface, IInspectable **out)
-{
-	IUnknown *whole = controlling(application_of(iface));
-	return whole->lpVtbl->QueryInterface(whole, &iid_inspectable, (void **)out);
-}
-
-static HRESULT WINAPI outer_iids(void *iface, ULONG *count, IID **iids)
-{
-	IInspectable *whole = NULL;
-	if (!application_of(iface)->outer)
-		return object_iids(iface, count, iids);
-	HRESULT result = inspect_whole(iface, &whole);
-	if (SUCCEEDED(result)) {
-		result = whole->lpVtbl->GetIids(whole, count, iids);
-		whole->lpVtbl->Release(whole);
-	}
-	return result;
-}
-
-static HRESULT WINAPI outer_name(void *iface, HSTRING *name)
-{
-	IInspectable *whole = NULL;
-	if (!application_of(iface)->outer)
-		return object_name(iface, name);
-	HRESULT result = inspect_whole(iface, &whole);
-	if (SUCCEEDED(result)) {
-		result = whole->lpVtbl->GetRuntimeClassName(whole, name);
-		whole->lpVtbl->Release(whole);
-	}
-	return result;
-}
-
-static HRESULT WINAPI outer_trust(void *iface, TrustLevel *level)
-{
-	IInspectable *whole = NULL;
-	if (!application_of(iface)->outer)
-		return object_trust(iface, level);
-	HRESULT result = inspect_whole(iface, &whole);
-	if (SUCCEEDED(result)) {
-		result = whole->lpVtbl->GetTrustLevel(whole, level);
-		whole->lpVtbl->Release(whole);
-	}
-	return result;
-}
-
-#define COMPOSED (const void *)outer_query, (const void *)outer_reference, (const void *)outer_release, (const void *)outer_iids, \
-	(const void *)outer_name, (const void *)outer_trust
-
-/* QueryInterface of the inner object, which answers for itself: an interface other than its own is counted on the outer object, as each of
- * those interfaces counts its references there. */
-static HRESULT WINAPI inner_query(void *iface, REFIID iid, void **out)
-{
-	struct application *self = application_of(iface);
-	HRESULT result = object_query(iface, iid, out);
-	if (SUCCEEDED(result) && self->outer && *out != face_of(&self->base, 0)) {
-		InterlockedDecrement(&self->base.refs);
-		self->outer->lpVtbl->AddRef(self->outer);
-	}
-	return result;
-}
 
 static void destroy_application(struct object *base)
 {
@@ -217,8 +130,7 @@ static HRESULT WINAPI application_end(void *iface)
  * OnShareTargetActivated, OnFileOpenPickerActivated, OnFileSavePickerActivated, OnCachedFileUpdaterActivated and OnWindowCreated. */
 static HRESULT WINAPI application_override(void *iface, IInspectable *arguments) { return S_OK; }
 
-TABLE(application_inner_table, 0, (const void *)inner_query, (const void *)object_reference, (const void *)object_release,
-	(const void *)object_iids, (const void *)object_name, (const void *)object_trust);
+TABLE(application_inner_table, 0, COMPOSED_INNER);
 TABLE(application_table, 1, COMPOSED, (const void *)application_resources, (const void *)application_set_resources,
 	(const void *)application_debug_settings, (const void *)application_theme, (const void *)application_set_theme,
 	(const void *)application_add_unhandled, (const void *)application_remove_unhandled, (const void *)application_add_suspending,
@@ -244,17 +156,11 @@ static HRESULT WINAPI application_create(void *iface, IInspectable *outer, IInsp
 	struct application *self = make(sizeof *self, &application_kind, tables, 3);
 	if (!self)
 		return E_OUTOFMEMORY;
-	self->outer = (IUnknown *)outer;
 	self->theme = THEME_DARK;
-	if (outer) {
-		*inner = (IInspectable *)face_of(&self->base, 0);
-		outer->lpVtbl->AddRef(outer);
-	}
-	/* Alone, the one reference make gave is the instance's. */
-	*instance = face_of(&self->base, 1);
+	composable_hand_out(&self->base, outer, inner, instance, 1);
 	if (!current) {
 		current = self;
-		reference(face_of(&self->base, 1));
+		reference(face_of(&self->base.base, 1));
 	}
 	return S_OK;
 }
@@ -285,7 +191,7 @@ static HRESULT WINAPI activation_invoke(void *iface, IInspectable *view, IInspec
 		return E_INVALIDARG;
 	((HRESULT (WINAPI *)(void *, INT32 *))method(activated, ACTIVATED_KIND))(activated, &kind);
 	app->activated = TRUE;
-	IUnknown *whole = controlling(app);
+	IUnknown *whole = composable_whole(&app->base);
 	HRESULT result = whole->lpVtbl->QueryInterface(whole, &iid_application_overrides, (void **)&overrides);
 	if (SUCCEEDED(result) && kind == ACTIVATION_LAUNCH &&
 		SUCCEEDED(result = activated->lpVtbl->QueryInterface(activated, &iid_launch_arguments, (void **)&launch)))
@@ -415,7 +321,7 @@ static HRESULT WINAPI application_current(void *iface, void **out)
 		return E_POINTER;
 	*out = NULL;
 	if (current)
-		reference(*out = face_of(&current->base, 1));
+		reference(*out = face_of(&current->base.base, 1));
 	return S_OK;
 }
 

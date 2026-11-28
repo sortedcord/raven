@@ -152,7 +152,7 @@ static HRESULT WINAPI window_core_window(void *iface, IUnknown **out)
 	return S_OK;
 }
 
-static HRESULT WINAPI window_dispatcher(void *iface, void **out)
+static HRESULT WINAPI window_dispatcher_method(void *iface, void **out)
 {
 	struct window *self = window_of(iface);
 	if (GetCurrentThreadId() != self->thread)
@@ -208,7 +208,7 @@ static HRESULT WINAPI window_close_method(void *iface)
 }
 
 TABLE(window_table, 0, INSPECTABLE, (const void *)window_bounds, (const void *)window_visible, (const void *)window_content,
-	(const void *)window_set_content, (const void *)window_core_window, (const void *)window_dispatcher, (const void *)window_add_activated,
+	(const void *)window_set_content, (const void *)window_core_window, (const void *)window_dispatcher_method, (const void *)window_add_activated,
 	(const void *)window_remove_activated, (const void *)window_add_closed, (const void *)window_remove_closed,
 	(const void *)window_add_size_changed, (const void *)window_remove_size_changed, (const void *)window_add_visibility_changed,
 	(const void *)window_remove_visibility_changed, (const void *)window_activate, (const void *)window_close_method);
@@ -267,6 +267,14 @@ void window_close(void)
 		release(face_of(&forwarder->base, 0));
 	}
 	release(face_of(&self->base, 0));
+}
+
+HRESULT window_dispatcher(IUnknown **out)
+{
+	*out = NULL;
+	if (!current_window || GetCurrentThreadId() != current_window->thread)
+		return RPC_E_WRONG_THREAD;
+	return ((HRESULT (WINAPI *)(void *, IUnknown **))method(current_window->core, CORE_DISPATCHER))(current_window->core, out);
 }
 
 /* Window.Current */
