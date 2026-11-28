@@ -36,3 +36,15 @@ Windows.UI.Xaml.Controls.IPageStatics
 Windows.UI.Xaml.Controls.IPageFactory
 Windows.Foundation.IReference<Windows.UI.Text.FontWeight>
 Windows.UI.Xaml.IRoutedEventArgs
+Windows.UI.Xaml.IResourceDictionary
+Windows.UI.Xaml.IResourceDictionaryFactory
+Windows.Foundation.Collections.IMap<Object, Object>
+Windows.Foundation.Collections.IMapView<Object, Object>
+Windows.Foundation.Collections.IKeyValuePair<Object, Object>
+Windows.Foundation.Collections.IIterable<Windows.Foundation.Collections.IKeyValuePair<Object, Object>>
+Windows.Foundation.Collections.IIterator<Windows.Foundation.Collections.IKeyValuePair<Object, Object>>
+Windows.Foundation.Collections.IVector<Windows.UI.Xaml.ResourceDictionary>
+Windows.Foundation.Collections.IVectorView<Windows.UI.Xaml.ResourceDictionary>
+Windows.Foundation.Collections.IIterable<Windows.UI.Xaml.ResourceDictionary>
+Windows.Foundation.Collections.IIterator<Windows.UI.Xaml.ResourceDictionary>
+Windows.Foundation.IReference<Windows.UI.Xaml.Interop.TypeName>

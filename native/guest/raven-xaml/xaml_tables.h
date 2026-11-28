@@ -1409,4 +1409,233 @@ UNUSED static HRESULT WINAPI IRoutedEventArgs_stub_6(void *self, STUB_WORD a0) {
 UNUSED static const void *const IRoutedEventArgs_stubs[IRoutedEventArgs_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
 	(const void *)IRoutedEventArgs_stub_6};
 
+/* Windows.UI.Xaml.IResourceDictionary */
+static const IID iid_IResourceDictionary UNUSED = {0xc1ea4f24, 0xd6de, 0x4191, {0x8e, 0x3a, 0xf4, 0x86, 0x01, 0xf7, 0x48, 0x9c}};
+enum {
+	IResourceDictionary_get_Source = 6,
+	IResourceDictionary_put_Source = 7,
+	IResourceDictionary_get_MergedDictionaries = 8,
+	IResourceDictionary_get_ThemeDictionaries = 9,
+	IResourceDictionary_methods = 10
+};
+UNUSED static HRESULT WINAPI IResourceDictionary_stub_6(void *self, STUB_WORD a0) { return missing("IResourceDictionary.get_Source"); }
+UNUSED static HRESULT WINAPI IResourceDictionary_stub_7(void *self, STUB_WORD a0) { return missing("IResourceDictionary.put_Source"); }
+UNUSED static HRESULT WINAPI IResourceDictionary_stub_8(void *self, STUB_WORD a0) { return missing("IResourceDictionary.get_MergedDictionaries"); }
+UNUSED static HRESULT WINAPI IResourceDictionary_stub_9(void *self, STUB_WORD a0) { return missing("IResourceDictionary.get_ThemeDictionaries"); }
+UNUSED static const void *const IResourceDictionary_stubs[IResourceDictionary_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IResourceDictionary_stub_6,
+	(const void *)IResourceDictionary_stub_7,
+	(const void *)IResourceDictionary_stub_8,
+	(const void *)IResourceDictionary_stub_9};
+
+/* Windows.UI.Xaml.IResourceDictionaryFactory */
+static const IID iid_IResourceDictionaryFactory UNUSED = {0xea3639b5, 0x31b7, 0x4271, {0x92, 0xc9, 0x7c, 0x95, 0x84, 0xa9, 0x1c, 0x22}};
+enum {
+	IResourceDictionaryFactory_CreateInstance = 6,
+	IResourceDictionaryFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IResourceDictionaryFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IResourceDictionaryFactory.CreateInstance"); }
+UNUSED static const void *const IResourceDictionaryFactory_stubs[IResourceDictionaryFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IResourceDictionaryFactory_stub_6};
+
+/* Windows.Foundation.Collections.IMap<Object, Object>
+ * pinterface({3c2925fe-8519-45c1-aa79-197b6718c1c1};cinterface(IInspectable);cinterface(IInspectable)) */
+static const IID iid_IMap_Object_Object UNUSED = {0xf5f69427, 0x55ed, 0x5512, {0x84, 0x29, 0xd4, 0xf6, 0x62, 0x6d, 0xfc, 0xdd}};
+enum {
+	IMap_Object_Object_Lookup = 6,
+	IMap_Object_Object_get_Size = 7,
+	IMap_Object_Object_HasKey = 8,
+	IMap_Object_Object_GetView = 9,
+	IMap_Object_Object_Insert = 10,
+	IMap_Object_Object_Remove = 11,
+	IMap_Object_Object_Clear = 12,
+	IMap_Object_Object_methods = 13
+};
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IMap_Object_Object.Lookup"); }
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_7(void *self, STUB_WORD a0) { return missing("IMap_Object_Object.get_Size"); }
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_8(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IMap_Object_Object.HasKey"); }
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_9(void *self, STUB_WORD a0) { return missing("IMap_Object_Object.GetView"); }
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_10(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IMap_Object_Object.Insert"); }
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_11(void *self, STUB_WORD a0) { return missing("IMap_Object_Object.Remove"); }
+UNUSED static HRESULT WINAPI IMap_Object_Object_stub_12(void *self) { return missing("IMap_Object_Object.Clear"); }
+UNUSED static const void *const IMap_Object_Object_stubs[IMap_Object_Object_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IMap_Object_Object_stub_6,
+	(const void *)IMap_Object_Object_stub_7,
+	(const void *)IMap_Object_Object_stub_8,
+	(const void *)IMap_Object_Object_stub_9,
+	(const void *)IMap_Object_Object_stub_10,
+	(const void *)IMap_Object_Object_stub_11,
+	(const void *)IMap_Object_Object_stub_12};
+
+/* Windows.Foundation.Collections.IMapView<Object, Object>
+ * pinterface({e480ce40-a338-4ada-adcf-272272e48cb9};cinterface(IInspectable);cinterface(IInspectable)) */
+static const IID iid_IMapView_Object_Object UNUSED = {0xefe76d10, 0xcb60, 0x50ad, {0x8a, 0x4f, 0x68, 0x85, 0xcd, 0x62, 0x12, 0xa1}};
+enum {
+	IMapView_Object_Object_Lookup = 6,
+	IMapView_Object_Object_get_Size = 7,
+	IMapView_Object_Object_HasKey = 8,
+	IMapView_Object_Object_Split = 9,
+	IMapView_Object_Object_methods = 10
+};
+UNUSED static HRESULT WINAPI IMapView_Object_Object_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IMapView_Object_Object.Lookup"); }
+UNUSED static HRESULT WINAPI IMapView_Object_Object_stub_7(void *self, STUB_WORD a0) { return missing("IMapView_Object_Object.get_Size"); }
+UNUSED static HRESULT WINAPI IMapView_Object_Object_stub_8(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IMapView_Object_Object.HasKey"); }
+UNUSED static HRESULT WINAPI IMapView_Object_Object_stub_9(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IMapView_Object_Object.Split"); }
+UNUSED static const void *const IMapView_Object_Object_stubs[IMapView_Object_Object_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IMapView_Object_Object_stub_6,
+	(const void *)IMapView_Object_Object_stub_7,
+	(const void *)IMapView_Object_Object_stub_8,
+	(const void *)IMapView_Object_Object_stub_9};
+
+/* Windows.Foundation.Collections.IKeyValuePair<Object, Object>
+ * pinterface({02b51929-c1c4-4a7e-8940-0312b5c18500};cinterface(IInspectable);cinterface(IInspectable)) */
+static const IID iid_IKeyValuePair_Object_Object UNUSED = {0x59e7ae0c, 0xc29d, 0x5ad6, {0xbe, 0xf5, 0xde, 0xdb, 0x52, 0xa1, 0x98, 0xe1}};
+enum {
+	IKeyValuePair_Object_Object_get_Key = 6,
+	IKeyValuePair_Object_Object_get_Value = 7,
+	IKeyValuePair_Object_Object_methods = 8
+};
+UNUSED static HRESULT WINAPI IKeyValuePair_Object_Object_stub_6(void *self, STUB_WORD a0) { return missing("IKeyValuePair_Object_Object.get_Key"); }
+UNUSED static HRESULT WINAPI IKeyValuePair_Object_Object_stub_7(void *self, STUB_WORD a0) { return missing("IKeyValuePair_Object_Object.get_Value"); }
+UNUSED static const void *const IKeyValuePair_Object_Object_stubs[IKeyValuePair_Object_Object_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IKeyValuePair_Object_Object_stub_6,
+	(const void *)IKeyValuePair_Object_Object_stub_7};
+
+/* Windows.Foundation.Collections.IIterable<Windows.Foundation.Collections.IKeyValuePair<Object, Object>>
+ * pinterface({faa585ea-6214-4217-afda-7f46de5869b3};pinterface({02b51929-c1c4-4a7e-8940-0312b5c18500};cinterface(IInspectable);cinterface(IInspectable))) */
+static const IID iid_IIterable_IKeyValuePair_Object_Object UNUSED = {0x33ac68f0, 0x1084, 0x529a, {0x8a, 0x17, 0x4e, 0x7c, 0x8a, 0xdb, 0x7a, 0x0c}};
+enum {
+	IIterable_IKeyValuePair_Object_Object_First = 6,
+	IIterable_IKeyValuePair_Object_Object_methods = 7
+};
+UNUSED static HRESULT WINAPI IIterable_IKeyValuePair_Object_Object_stub_6(void *self, STUB_WORD a0) { return missing("IIterable_IKeyValuePair_Object_Object.First"); }
+UNUSED static const void *const IIterable_IKeyValuePair_Object_Object_stubs[IIterable_IKeyValuePair_Object_Object_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IIterable_IKeyValuePair_Object_Object_stub_6};
+
+/* Windows.Foundation.Collections.IIterator<Windows.Foundation.Collections.IKeyValuePair<Object, Object>>
+ * pinterface({6a79e863-4300-459a-9966-cbb660963ee1};pinterface({02b51929-c1c4-4a7e-8940-0312b5c18500};cinterface(IInspectable);cinterface(IInspectable))) */
+static const IID iid_IIterator_IKeyValuePair_Object_Object UNUSED = {0x31e55e8a, 0x0f05, 0x52fd, {0x90, 0xd3, 0xb0, 0x4a, 0xa3, 0x31, 0xaa, 0xa4}};
+enum {
+	IIterator_IKeyValuePair_Object_Object_get_Current = 6,
+	IIterator_IKeyValuePair_Object_Object_get_HasCurrent = 7,
+	IIterator_IKeyValuePair_Object_Object_MoveNext = 8,
+	IIterator_IKeyValuePair_Object_Object_GetMany = 9,
+	IIterator_IKeyValuePair_Object_Object_methods = 10
+};
+UNUSED static HRESULT WINAPI IIterator_IKeyValuePair_Object_Object_stub_6(void *self, STUB_WORD a0) { return missing("IIterator_IKeyValuePair_Object_Object.get_Current"); }
+UNUSED static HRESULT WINAPI IIterator_IKeyValuePair_Object_Object_stub_7(void *self, STUB_WORD a0) { return missing("IIterator_IKeyValuePair_Object_Object.get_HasCurrent"); }
+UNUSED static HRESULT WINAPI IIterator_IKeyValuePair_Object_Object_stub_8(void *self, STUB_WORD a0) { return missing("IIterator_IKeyValuePair_Object_Object.MoveNext"); }
+UNUSED static HRESULT WINAPI IIterator_IKeyValuePair_Object_Object_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IIterator_IKeyValuePair_Object_Object.GetMany"); }
+UNUSED static const void *const IIterator_IKeyValuePair_Object_Object_stubs[IIterator_IKeyValuePair_Object_Object_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IIterator_IKeyValuePair_Object_Object_stub_6,
+	(const void *)IIterator_IKeyValuePair_Object_Object_stub_7,
+	(const void *)IIterator_IKeyValuePair_Object_Object_stub_8,
+	(const void *)IIterator_IKeyValuePair_Object_Object_stub_9};
+
+/* Windows.Foundation.Collections.IVector<Windows.UI.Xaml.ResourceDictionary>
+ * pinterface({913337e9-11a1-4345-a3a2-4e7f956e222d};rc(Windows.UI.Xaml.ResourceDictionary;{c1ea4f24-d6de-4191-8e3a-f48601f7489c})) */
+static const IID iid_IVector_ResourceDictionary UNUSED = {0xfe820a0c, 0x694d, 0x518b, {0x8e, 0xc5, 0x37, 0x29, 0x93, 0xf6, 0xce, 0xaf}};
+enum {
+	IVector_ResourceDictionary_GetAt = 6,
+	IVector_ResourceDictionary_get_Size = 7,
+	IVector_ResourceDictionary_GetView = 8,
+	IVector_ResourceDictionary_IndexOf = 9,
+	IVector_ResourceDictionary_SetAt = 10,
+	IVector_ResourceDictionary_InsertAt = 11,
+	IVector_ResourceDictionary_RemoveAt = 12,
+	IVector_ResourceDictionary_Append = 13,
+	IVector_ResourceDictionary_RemoveAtEnd = 14,
+	IVector_ResourceDictionary_Clear = 15,
+	IVector_ResourceDictionary_GetMany = 16,
+	IVector_ResourceDictionary_ReplaceAll = 17,
+	IVector_ResourceDictionary_methods = 18
+};
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_ResourceDictionary.GetAt"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_7(void *self, STUB_WORD a0) { return missing("IVector_ResourceDictionary.get_Size"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_8(void *self, STUB_WORD a0) { return missing("IVector_ResourceDictionary.GetView"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IVector_ResourceDictionary.IndexOf"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_10(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_ResourceDictionary.SetAt"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_11(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_ResourceDictionary.InsertAt"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_12(void *self, STUB_WORD a0) { return missing("IVector_ResourceDictionary.RemoveAt"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_13(void *self, STUB_WORD a0) { return missing("IVector_ResourceDictionary.Append"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_14(void *self) { return missing("IVector_ResourceDictionary.RemoveAtEnd"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_15(void *self) { return missing("IVector_ResourceDictionary.Clear"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_16(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3) { return missing("IVector_ResourceDictionary.GetMany"); }
+UNUSED static HRESULT WINAPI IVector_ResourceDictionary_stub_17(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_ResourceDictionary.ReplaceAll"); }
+UNUSED static const void *const IVector_ResourceDictionary_stubs[IVector_ResourceDictionary_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IVector_ResourceDictionary_stub_6,
+	(const void *)IVector_ResourceDictionary_stub_7,
+	(const void *)IVector_ResourceDictionary_stub_8,
+	(const void *)IVector_ResourceDictionary_stub_9,
+	(const void *)IVector_ResourceDictionary_stub_10,
+	(const void *)IVector_ResourceDictionary_stub_11,
+	(const void *)IVector_ResourceDictionary_stub_12,
+	(const void *)IVector_ResourceDictionary_stub_13,
+	(const void *)IVector_ResourceDictionary_stub_14,
+	(const void *)IVector_ResourceDictionary_stub_15,
+	(const void *)IVector_ResourceDictionary_stub_16,
+	(const void *)IVector_ResourceDictionary_stub_17};
+
+/* Windows.Foundation.Collections.IVectorView<Windows.UI.Xaml.ResourceDictionary>
+ * pinterface({bbe1fa4c-b0e3-4583-baef-1f1b2e483e56};rc(Windows.UI.Xaml.ResourceDictionary;{c1ea4f24-d6de-4191-8e3a-f48601f7489c})) */
+static const IID iid_IVectorView_ResourceDictionary UNUSED = {0x36ce8ed8, 0xc1a9, 0x55b7, {0x86, 0xdc, 0xb4, 0x1b, 0x8e, 0xd8, 0xed, 0xf4}};
+enum {
+	IVectorView_ResourceDictionary_GetAt = 6,
+	IVectorView_ResourceDictionary_get_Size = 7,
+	IVectorView_ResourceDictionary_IndexOf = 8,
+	IVectorView_ResourceDictionary_GetMany = 9,
+	IVectorView_ResourceDictionary_methods = 10
+};
+UNUSED static HRESULT WINAPI IVectorView_ResourceDictionary_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVectorView_ResourceDictionary.GetAt"); }
+UNUSED static HRESULT WINAPI IVectorView_ResourceDictionary_stub_7(void *self, STUB_WORD a0) { return missing("IVectorView_ResourceDictionary.get_Size"); }
+UNUSED static HRESULT WINAPI IVectorView_ResourceDictionary_stub_8(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IVectorView_ResourceDictionary.IndexOf"); }
+UNUSED static HRESULT WINAPI IVectorView_ResourceDictionary_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3) { return missing("IVectorView_ResourceDictionary.GetMany"); }
+UNUSED static const void *const IVectorView_ResourceDictionary_stubs[IVectorView_ResourceDictionary_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IVectorView_ResourceDictionary_stub_6,
+	(const void *)IVectorView_ResourceDictionary_stub_7,
+	(const void *)IVectorView_ResourceDictionary_stub_8,
+	(const void *)IVectorView_ResourceDictionary_stub_9};
+
+/* Windows.Foundation.Collections.IIterable<Windows.UI.Xaml.ResourceDictionary>
+ * pinterface({faa585ea-6214-4217-afda-7f46de5869b3};rc(Windows.UI.Xaml.ResourceDictionary;{c1ea4f24-d6de-4191-8e3a-f48601f7489c})) */
+static const IID iid_IIterable_ResourceDictionary UNUSED = {0xeaf20635, 0xa462, 0x5397, {0xbe, 0xe1, 0xf7, 0xa0, 0x95, 0x04, 0x65, 0x3b}};
+enum {
+	IIterable_ResourceDictionary_First = 6,
+	IIterable_ResourceDictionary_methods = 7
+};
+UNUSED static HRESULT WINAPI IIterable_ResourceDictionary_stub_6(void *self, STUB_WORD a0) { return missing("IIterable_ResourceDictionary.First"); }
+UNUSED static const void *const IIterable_ResourceDictionary_stubs[IIterable_ResourceDictionary_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IIterable_ResourceDictionary_stub_6};
+
+/* Windows.Foundation.Collections.IIterator<Windows.UI.Xaml.ResourceDictionary>
+ * pinterface({6a79e863-4300-459a-9966-cbb660963ee1};rc(Windows.UI.Xaml.ResourceDictionary;{c1ea4f24-d6de-4191-8e3a-f48601f7489c})) */
+static const IID iid_IIterator_ResourceDictionary UNUSED = {0x849a2f3a, 0x2e5e, 0x58a8, {0xb7, 0x6e, 0x73, 0x45, 0x0e, 0xa6, 0x80, 0xc0}};
+enum {
+	IIterator_ResourceDictionary_get_Current = 6,
+	IIterator_ResourceDictionary_get_HasCurrent = 7,
+	IIterator_ResourceDictionary_MoveNext = 8,
+	IIterator_ResourceDictionary_GetMany = 9,
+	IIterator_ResourceDictionary_methods = 10
+};
+UNUSED static HRESULT WINAPI IIterator_ResourceDictionary_stub_6(void *self, STUB_WORD a0) { return missing("IIterator_ResourceDictionary.get_Current"); }
+UNUSED static HRESULT WINAPI IIterator_ResourceDictionary_stub_7(void *self, STUB_WORD a0) { return missing("IIterator_ResourceDictionary.get_HasCurrent"); }
+UNUSED static HRESULT WINAPI IIterator_ResourceDictionary_stub_8(void *self, STUB_WORD a0) { return missing("IIterator_ResourceDictionary.MoveNext"); }
+UNUSED static HRESULT WINAPI IIterator_ResourceDictionary_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IIterator_ResourceDictionary.GetMany"); }
+UNUSED static const void *const IIterator_ResourceDictionary_stubs[IIterator_ResourceDictionary_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IIterator_ResourceDictionary_stub_6,
+	(const void *)IIterator_ResourceDictionary_stub_7,
+	(const void *)IIterator_ResourceDictionary_stub_8,
+	(const void *)IIterator_ResourceDictionary_stub_9};
+
+/* Windows.Foundation.IReference<Windows.UI.Xaml.Interop.TypeName>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.UI.Xaml.Interop.TypeName;string;enum(Windows.UI.Xaml.Interop.TypeKind;i4))) */
+static const IID iid_IReference_TypeName UNUSED = {0x3830ad99, 0xd8da, 0x53f3, {0x98, 0x9b, 0xfc, 0x92, 0xad, 0x22, 0x27, 0x78}};
+enum {
+	IReference_TypeName_get_Value = 6,
+	IReference_TypeName_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_TypeName_stub_6(void *self, STUB_WORD a0) { return missing("IReference_TypeName.get_Value"); }
+UNUSED static const void *const IReference_TypeName_stubs[IReference_TypeName_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_TypeName_stub_6};
+
 #endif

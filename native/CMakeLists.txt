@@ -6893,7 +6893,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                 # on raven-twinapi's objects (object.c) and reaching its app model through the classes it serves.
                 set(xaml_source ${PROJECT_SOURCE_DIR}/native/guest/raven-xaml)
                 set(xaml_sources ${xaml_source}/xaml.c ${xaml_source}/composable.c ${xaml_source}/application.c ${xaml_source}/window.c
-                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c
+                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c ${xaml_source}/resources.c
                     ${twinapi_source}/object.c
                     ${PROJECT_SOURCE_DIR}/native/guest/raven-winrt/winrt.c)
                 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll
@@ -6970,6 +6970,17 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_test(NAME native_xaml_tree_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000
                         ${xaml_tree_client})
                     set_tests_properties(native_xaml_tree_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    # Resource dictionaries: entries, keys, merged and theme dictionaries, and the Resources of an element and of the app.
+                    set(xaml_resources_client ${CMAKE_CURRENT_BINARY_DIR}/xaml-resources-client${width}.exe)
+                    add_custom_command(OUTPUT ${xaml_resources_client}
+                        COMMAND ${xaml_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${xaml_entry},--no-insert-timestamp
+                            -o ${xaml_resources_client} ${LOADER_SOURCES}/xaml_resources_client.c ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
+                            -lruntimeobject -luser32 -lkernel32 -lgcc
+                        DEPENDS ${LOADER_SOURCES}/xaml_resources_client.c VERBATIM)
+                    add_custom_target(xaml_resources_fixture${width} ALL DEPENDS ${xaml_resources_client} xaml_component twinapi_component)
+                    add_test(NAME native_xaml_resources_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000
+                        ${xaml_resources_client})
+                    set_tests_properties(native_xaml_resources_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                 endforeach()
                 foreach(width 64 32)
                     set(deployment_client ${CMAKE_CURRENT_BINARY_DIR}/deployment-client${width}.exe)

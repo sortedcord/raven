@@ -130,6 +130,23 @@ static HRESULT WINAPI get_parent(void *iface, IUnknown **out)
 	return S_OK;
 }
 
+/* Resources: a resource dictionary (resources.c), made when first asked for. */
+static HRESULT WINAPI get_resources(void *iface, IUnknown **out)
+{
+	struct element *self = element_of(iface);
+	if (GetCurrentThreadId() != self->base.thread)
+		return RPC_E_WRONG_THREAD;
+	return resources_get(&self->resources, out);
+}
+
+static HRESULT WINAPI put_resources(void *iface, IUnknown *value)
+{
+	struct element *self = element_of(iface);
+	if (GetCurrentThreadId() != self->base.thread)
+		return RPC_E_WRONG_THREAD;
+	return resources_put(&self->resources, value);
+}
+
 /* Loaded, Unloaded, SizeChanged and LayoutUpdated: their handlers are kept, and tree.c raises Loaded and Unloaded. */
 struct element_events {
 	struct handlers lists[ELEMENT_EVENTS];
@@ -250,6 +267,8 @@ void element_close(struct element *self)
 		FREE(self->events);
 		self->events = NULL;
 	}
+	release(self->resources);
+	self->resources = NULL;
 	dependency_close(&self->base);
 }
 
@@ -420,6 +439,8 @@ static BOOL make_tables(void)
 	framework[IFrameworkElement_get_Style] = (const void *)get_style;
 	framework[IFrameworkElement_put_Style] = (const void *)put_style;
 	framework[IFrameworkElement_get_Parent] = (const void *)get_parent;
+	framework[IFrameworkElement_get_Resources] = (const void *)get_resources;
+	framework[IFrameworkElement_put_Resources] = (const void *)put_resources;
 	framework[IFrameworkElement_get_FlowDirection] = (const void *)get_flow;
 	framework[IFrameworkElement_put_FlowDirection] = (const void *)put_flow;
 	framework[IFrameworkElement_add_Loaded] = (const void *)add_loaded;

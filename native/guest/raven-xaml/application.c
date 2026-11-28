@@ -13,7 +13,8 @@
  * - RequestedTheme is Dark, the theme of Windows 8 apps that ask for none, and can be changed until the app is first activated, as the
  *   theme can only be set while the app starts.
  * - Exit ends the app through CoreApplication.Exit.
- * - Resources, DebugSettings and LoadComponent are not served yet. UnhandledException, Suspending and Resuming keep their handlers and are
+ * - Resources is a resource dictionary (resources.c), made when first asked for.
+ * - DebugSettings and LoadComponent are not served yet. UnhandledException, Suspending and Resuming keep their handlers and are
  *   not raised. */
 #include "xaml.h"
 
@@ -49,6 +50,7 @@ struct application {
 	struct composable base;
 	INT32 theme;
 	BOOL activated;
+	IUnknown *resources;
 	struct handlers unhandled, suspending, resuming;
 };
 
@@ -64,15 +66,17 @@ static void destroy_application(struct object *base)
 	handlers_clear(&self->unhandled);
 	handlers_clear(&self->suspending);
 	handlers_clear(&self->resuming);
+	release(self->resources);
 }
 
-static HRESULT WINAPI application_resources(void *iface, void **out)
+static HRESULT WINAPI application_resources(void *iface, IUnknown **out) { return resources_get(&application_of(iface)->resources, out); }
+
+static HRESULT WINAPI application_set_resources(void *iface, IUnknown *value)
 {
-	answer_null(out);
-	return missing("Application.Resources");
+	return resources_put(&application_of(iface)->resources, value);
 }
 
-static HRESULT WINAPI application_set_resources(void *iface, void *value) { return missing("Application.Resources"); }
+INT32 application_requested_theme(void) { return current ? current->theme : THEME_DARK; }
 
 static HRESULT WINAPI application_debug_settings(void *iface, void **out)
 {

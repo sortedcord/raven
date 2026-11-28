@@ -187,6 +187,8 @@ struct element {
 	IUnknown *children;
 	/* The handlers of FrameworkElement's events, made when the first is added. */
 	struct element_events *events;
+	/* Its Resources, made when first asked for. */
+	IUnknown *resources;
 	/* In the live tree (tree.c); waiting for its Loaded event; and loaded, so that leaving the tree raises Unloaded. */
 	BOOL live, loading, loaded;
 };
@@ -236,12 +238,27 @@ void collection_destroy(struct object *base);
 void collection_detach(IUnknown *collection);
 void collection_each(IUnknown *collection, void (*visit)(IUnknown *item, void *context), void *context);
 
+/* resources.c: ResourceDictionary. dictionary_make makes an empty one, dictionary_from finds ours behind any of its interfaces, and
+ * dictionary_find looks a key up as Lookup does, with a reference. */
+struct dictionary;
+BOOL resources_start(void);
+HRESULT dictionary_make(IUnknown **out);
+struct dictionary *dictionary_from(IUnknown *any);
+HRESULT dictionary_find(struct dictionary *self, IInspectable *key, IInspectable **out);
+extern struct object resource_dictionary_class;
+/* The Resources an element or the application holds: made when first asked for, and set only to one of our resource dictionaries, or
+ * to null, when it is made again on the next read. */
+HRESULT resources_get(IUnknown **held, IUnknown **out);
+HRESULT resources_put(IUnknown **held, IUnknown *value);
+
 /* panel.c: Panel, its children, and Grid. */
 void panel_each_child(IUnknown *children, void (*visit)(struct element *child, void *context), void *context);
 BOOL panels_start(void);
 extern struct object panel_class, grid_class;
 
-/* application.c: Windows.UI.Xaml.Application. */
+/* application.c: Windows.UI.Xaml.Application. application_requested_theme is the app's ApplicationTheme, Dark before it has an
+ * application. */
 extern struct object application_class;
+INT32 application_requested_theme(void);
 
 #endif
