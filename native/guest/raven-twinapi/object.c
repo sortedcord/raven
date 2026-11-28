@@ -7,6 +7,11 @@
 
 LONG objects, tokens;
 
+/* What the component's lines in Raven's trace start with: another component built on these objects names itself. */
+#ifndef TRACE_PREFIX
+#define TRACE_PREFIX "twinapi: "
+#endif
+
 const IID iid_unknown = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
 const IID iid_inspectable = {0xaf86e2e0, 0xb12d, 0x4c6a, {0x9c, 0x5a, 0xd7, 0xaa, 0x65, 0x10, 0x1e, 0x90}};
 const IID iid_agile = {0x94ea2b94, 0xe9cc, 0x49e0, {0xc0, 0xff, 0xee, 0x64, 0xca, 0x8f, 0x5b, 0x90}};
@@ -18,8 +23,8 @@ void trace(const char *first, const char *second)
 {
 	static void (WINAPI *raven_trace)(const char *);
 	static BOOL looked;
-	char line[200] = "twinapi: ";
-	size_t at = 9;
+	char line[200] = TRACE_PREFIX;
+	size_t at = sizeof TRACE_PREFIX - 1;
 	if (!looked) {
 		raven_trace = (void (WINAPI *)(const char *))GetProcAddress(LoadLibraryW(L"ravenhost.dll"), "RavenTrace");
 		looked = TRUE;
