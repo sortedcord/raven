@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: MIT
+ * See LICENSES/MIT.txt.
+ */
+/* Raven XAML component: Windows.UI.Xaml for apps written for Windows 8 XAML, served from one library as Windows.UI.Xaml.dll serves it.
+ *
+ * - Windows.UI.Xaml.Application, in application.c: the app's start, its composed application object and its activation.
+ * - Windows.UI.Xaml.Window, in window.c: the window of the thread that runs the app, over the core window raven-twinapi gives the app's
+ *   view.
+ *
+ * Nothing is laid out or drawn yet: a window's content is kept as the app gives it. A method this component does not serve, or an
+ * interface it does not have, is named in Raven's trace. */
+#include "xaml.h"
+#include <roapi.h>
+
+const IID iid_core_application = {0x0aacf7a4, 0x5e1d, 0x49df, {0x80, 0x34, 0xfb, 0x6a, 0x68, 0xbc, 0x5e, 0xd1}};
+const IID iid_core_application_exit = {0xcf86461d, 0x261e, 0x4b72, {0x9a, 0xcd, 0x44, 0xed, 0x2a, 0xce, 0x6a, 0x29}};
+const IID iid_core_window = {0x79b9d5f2, 0x879e, 0x4b89, {0xb7, 0x98, 0x79, 0xe4, 0x75, 0x98, 0x03, 0x0c}};
+const IID iid_activated_arguments = {0xcf651713, 0xcd08, 0x4fd8, {0xb6, 0x97, 0xa2, 0x81, 0xb6, 0x54, 0x4e, 0x2e}};
+const IID iid_launch_arguments = {0xfbc93e26, 0xa14a, 0x4b4f, {0x82, 0xb0, 0x33, 0xbe, 0xd9, 0x20, 0xaf, 0x52}};
+
+HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
+{
+	HSTRING text = NULL;
+	HRESULT result = WindowsCreateString(name, (UINT32)lstrlenW(name), &text);
+	if (SUCCEEDED(result))
+		result = RoGetActivationFactory(text, iid, out);
+	WindowsDeleteString(text);
+	return result;
+}
+
+static struct object *const classes[] = {&application_class, &window_class};
+
+__declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)
+{
+	UINT32 length = 0;
+	if (!out)
+		return E_POINTER;
+	*out = NULL;
+	const WCHAR *text = WindowsGetStringRawBuffer(name, &length);
+	for (size_t index = 0; index < ARRAYSIZE(classes); ++index)
+		if (CompareStringOrdinal(text, (int)length, classes[index]->kind->class_name, -1, FALSE) == CSTR_EQUAL) {
+			*out = (IActivationFactory *)face_of(classes[index], 0);
+			return S_OK;
+		}
+	return CLASS_E_CLASSNOTAVAILABLE;
+}
+
+__declspec(dllexport) HRESULT WINAPI DllCanUnloadNow(void) { return objects ? S_FALSE : S_OK; }
+
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
+{
+	if (reason == DLL_PROCESS_ATTACH)
+		DisableThreadLibraryCalls(instance);
+	return TRUE;
+}

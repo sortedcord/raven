@@ -6889,6 +6889,41 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_test(NAME native_core_window_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000 ${core_window_client})
                     set_tests_properties(native_core_window_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                 endforeach()
+                # raven-xaml.dll, Windows.UI.Xaml for apps written for Windows 8 XAML, for each width: Raven code on public metadata, built
+                # on raven-twinapi's objects (object.c) and reaching its app model through the classes it serves.
+                set(xaml_source ${PROJECT_SOURCE_DIR}/native/guest/raven-xaml)
+                set(xaml_sources ${xaml_source}/xaml.c ${xaml_source}/application.c ${xaml_source}/window.c ${twinapi_source}/object.c)
+                add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll
+                    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/x86
+                    COMMAND ${RAVEN_MINGW64} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -Wl,--entry,DllMain,--no-insert-timestamp
+                        -o ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${xaml_sources} ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
+                        -lruntimeobject -lole32 -luser32 -lkernel32 -lgcc
+                    COMMAND ${RAVEN_MINGW32} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -Wl,--entry,_DllMain@12,--kill-at,--no-insert-timestamp
+                        -o ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll ${xaml_sources} ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
+                        -lruntimeobject -lole32 -luser32 -lkernel32 -lgcc
+                    DEPENDS ${xaml_sources} ${xaml_source}/xaml.h ${twinapi_source}/object.h VERBATIM)
+                add_custom_target(xaml_component ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll)
+                set_property(GLOBAL APPEND PROPERTY RAVEN_RUNTIME_COMPONENTS ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll)
+                foreach(width 64 32)
+                    if(width EQUAL 64)
+                        set(xaml_compiler ${RAVEN_MINGW64})
+                        set(xaml_entry raven_entry)
+                    else()
+                        set(xaml_compiler ${RAVEN_MINGW32})
+                        set(xaml_entry _raven_entry)
+                    endif()
+                    # A XAML app started by Application.Start: its composed application, OnLaunched, Window.Current and Exit.
+                    set(xaml_application_client ${CMAKE_CURRENT_BINARY_DIR}/xaml-application-client${width}.exe)
+                    add_custom_command(OUTPUT ${xaml_application_client}
+                        COMMAND ${xaml_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${xaml_entry},--no-insert-timestamp
+                            -o ${xaml_application_client} ${LOADER_SOURCES}/xaml_application_client.c ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
+                            -lruntimeobject -luser32 -lkernel32 -lgcc
+                        DEPENDS ${LOADER_SOURCES}/xaml_application_client.c VERBATIM)
+                    add_custom_target(xaml_application_fixture${width} ALL DEPENDS ${xaml_application_client} xaml_component twinapi_component)
+                    add_test(NAME native_xaml_application_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000
+                        ${xaml_application_client})
+                    set_tests_properties(native_xaml_application_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                endforeach()
                 foreach(width 64 32)
                     set(deployment_client ${CMAKE_CURRENT_BINARY_DIR}/deployment-client${width}.exe)
                     if(width EQUAL 64)
