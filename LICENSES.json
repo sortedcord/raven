@@ -439,6 +439,7 @@
         "native/guest/raven-twinapi/twinapi.c",
         "native/guest/raven-uisettings/uisettings.c",
         "native/guest/raven-xaml/application.c",
+        "native/guest/raven-xaml/collection.c",
         "native/guest/raven-xaml/composable.c",
         "native/guest/raven-xaml/controls.c",
         "native/guest/raven-xaml/dependency.c",

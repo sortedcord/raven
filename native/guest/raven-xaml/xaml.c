@@ -41,7 +41,7 @@ static struct object *const classes[] = {&application_class, &window_class, &dep
 
 /* The tables and properties of the element classes are made once, before the first class is handed out. */
 static BOOL CALLBACK start(INIT_ONCE *once, void *parameter, void **context) {
-	return elements_start() && panels_start() && controls_start();
+	return collections_start() && elements_start() && panels_start() && controls_start();
 }
 
 __declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)

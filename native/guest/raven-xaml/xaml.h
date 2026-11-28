@@ -219,6 +219,23 @@ extern struct object ui_element_class, framework_element_class;
 BOOL controls_start(void);
 extern struct object control_class, content_control_class, user_control_class, page_class;
 
+/* collection.c: IVector<T> with IIterable<T> of an interface type T, whose owner may refuse an item and hears of each item that comes
+ * and goes. The kind's iids put IVector<T> at place 0 and IIterable<T> at place 1, and its destroy is collection_destroy. */
+struct winrt_items_kind;
+struct collection_kind {
+	struct kind kind;
+	const struct winrt_items_kind *items;
+	HRESULT (*accept)(void *owner, IUnknown *item);
+	void (*added)(void *owner, IUnknown *item);
+	void (*removed)(void *owner, IUnknown *item);
+};
+BOOL collections_start(void);
+HRESULT collection_make(const struct collection_kind *type, void *owner, DWORD thread, IUnknown **out);
+void collection_destroy(struct object *base);
+/* The owner goes: it hears of every item as taken out, and the collection serves no one from then on. */
+void collection_detach(IUnknown *collection);
+void collection_each(IUnknown *collection, void (*visit)(IUnknown *item, void *context), void *context);
+
 /* panel.c: Panel, its children, and Grid. */
 void panel_each_child(IUnknown *children, void (*visit)(struct element *child, void *context), void *context);
 BOOL panels_start(void);

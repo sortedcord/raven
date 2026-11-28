@@ -5,7 +5,8 @@
  *
  * - A panel's Children is an IVector<UIElement> that makes each element it holds the panel's child: an element is refused (E_INVALIDARG)
  *   when it is not an element, or when it is already the child of an element, and becomes no one's child once taken out. The views and
- *   iterators it hands out are snapshots (raven-winrt). The collection does not keep the panel: once the panel goes, it holds nothing.
+ *   iterators it hands out are snapshots (raven-winrt). The collection (collection.c) does not keep the panel: once the panel goes, it
+ *   serves no one.
  * - Background is a dependency property, unset by default; a panel is not an items host.
  * - Grid's attached properties Row, Column, RowSpan and ColumnSpan default to 0, 0, 1 and 1; GetRow, SetRow and the others read and set
  *   them on an element. A grid has no row or column definitions yet, and nothing is laid out. */
@@ -16,243 +17,48 @@
 enum { FACE_PANEL = FACE_ELEMENT_FIRST_OWN, FACE_GRID };
 
 static IUnknown *background_property, *items_host_property, *row_property, *column_property, *row_span_property, *column_span_property;
-static const void **panel_table, **grid_table, **children_table, **children_iterable_table;
+static const void **panel_table, **grid_table;
 
 static const struct winrt_items_kind element_list = {&iid_IVectorView_UIElement, &iid_IIterable_UIElement, &iid_IIterator_UIElement, FALSE,
 	&iid_IVector_UIElement};
 
-/* Panel.Children */
-struct children {
-	struct object base;
-	struct element *panel;
-	IUnknown **items;
-	UINT32 count, capacity;
-};
-
-static struct children *children_of(void *iface) { return (struct children *)owner(iface); }
-
-static void destroy_children(struct object *base)
+/* Panel.Children: each element in it is the panel's child. */
+static HRESULT accept_child(void *owner, IUnknown *value)
 {
-	struct children *self = (struct children *)base;
-	for (UINT32 index = 0; index < self->count; ++index) {
-		struct element *child = element_from(self->items[index]);
-		if (child && self->panel)
-			element_orphan(self->panel, child);
-		release(self->items[index]);
-	}
-	FREE(self->items);
+	struct element *panel = owner, *child = element_from(value);
+	return !child || child == panel || child->parent ? E_INVALIDARG : S_OK;
 }
 
-/* The collection, when its panel is there and it is called on the panel's thread. */
-static HRESULT usable(struct children *self)
-{
-	if (!self->panel)
-		return RPC_E_DISCONNECTED;
-	return GetCurrentThreadId() == self->panel->base.thread ? S_OK : RPC_E_WRONG_THREAD;
-}
+static void child_added(void *owner, IUnknown *item) { element_adopt(owner, element_from(item)); }
 
-/* An element that may become the panel's child, other than the one at the place it is to take. */
-static HRESULT adoptable(struct children *self, IUnknown *value, const IUnknown *replaced, struct element **child)
-{
-	*child = element_from(value);
-	if (!*child || *child == self->panel)
-		return E_INVALIDARG;
-	if ((*child)->parent && !(replaced && element_from((IUnknown *)replaced) == *child))
-		return E_INVALIDARG;
-	return S_OK;
-}
-
-static void let_go(struct children *self, IUnknown *item)
+static void child_removed(void *owner, IUnknown *item)
 {
 	struct element *child = element_from(item);
 	if (child)
-		element_orphan(self->panel, child);
-	release(item);
+		element_orphan(owner, child);
+}
+
+static const struct face_iid children_iids[] = {{&iid_IVector_UIElement, 0}, {&iid_IIterable_UIElement, 1}, {NULL, 0}};
+static const struct collection_kind children_kind = {
+	{"UIElementCollection", L"Windows.UI.Xaml.Controls.UIElementCollection", children_iids, collection_destroy}, &element_list,
+	accept_child, child_added, child_removed};
+
+struct visit {
+	void (*visit)(struct element *child, void *context);
+	void *context;
+};
+
+static void visit_child(IUnknown *item, void *context)
+{
+	struct visit *visit = context;
+	visit->visit(element_from(item), visit->context);
 }
 
 void panel_each_child(IUnknown *children, void (*visit)(struct element *child, void *context), void *context)
 {
-	struct children *self = children_of(children);
-	for (UINT32 index = 0; index < self->count; ++index) {
-		struct element *child = element_from(self->items[index]);
-		if (child && child->parent == self->panel)
-			visit(child, context);
-	}
+	struct visit each = {visit, context};
+	collection_each(children, visit_child, &each);
 }
-
-static HRESULT WINAPI children_get(void *iface, UINT32 index, IUnknown **out)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (!out)
-		return E_POINTER;
-	*out = NULL;
-	if (FAILED(result))
-		return result;
-	if (index >= self->count)
-		return E_BOUNDS;
-	reference(*out = self->items[index]);
-	return S_OK;
-}
-
-static HRESULT WINAPI children_size(void *iface, UINT32 *out)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (!out)
-		return E_POINTER;
-	*out = SUCCEEDED(result) ? self->count : 0;
-	return result;
-}
-
-static HRESULT WINAPI children_view(void *iface, void **out)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (!out)
-		return E_POINTER;
-	*out = NULL;
-	return FAILED(result) ? result : winrt_items(&element_list, (IInspectable **)self->items, self->count, FALSE, out);
-}
-
-static HRESULT WINAPI children_first(void *iface, void **out)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (!out)
-		return E_POINTER;
-	*out = NULL;
-	return FAILED(result) ? result : winrt_items(&element_list, (IInspectable **)self->items, self->count, TRUE, out);
-}
-
-static HRESULT WINAPI children_index(void *iface, IUnknown *value, UINT32 *index, boolean *found)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (!index || !found)
-		return E_POINTER;
-	*index = 0;
-	*found = FALSE;
-	if (FAILED(result))
-		return result;
-	struct element *wanted = element_from(value);
-	for (UINT32 place = 0; wanted && place < self->count; ++place)
-		if (element_from(self->items[place]) == wanted) {
-			*index = place;
-			*found = TRUE;
-			break;
-		}
-	return S_OK;
-}
-
-static HRESULT WINAPI children_set(void *iface, UINT32 index, IUnknown *value)
-{
-	struct children *self = children_of(iface);
-	struct element *child;
-	HRESULT result = usable(self);
-	if (FAILED(result))
-		return result;
-	if (index >= self->count)
-		return E_BOUNDS;
-	if (FAILED(result = adoptable(self, value, self->items[index], &child)))
-		return result;
-	IUnknown *old = self->items[index];
-	reference(self->items[index] = value);
-	/* An element put back in its own place stays in the tree. */
-	if (element_from(old) == child) {
-		release(old);
-		return S_OK;
-	}
-	let_go(self, old);
-	element_adopt(self->panel, child);
-	return S_OK;
-}
-
-static HRESULT WINAPI children_insert(void *iface, UINT32 index, IUnknown *value)
-{
-	struct children *self = children_of(iface);
-	struct element *child;
-	HRESULT result = usable(self);
-	if (FAILED(result))
-		return result;
-	if (index > self->count)
-		return E_BOUNDS;
-	if (FAILED(result = adoptable(self, value, NULL, &child)))
-		return result;
-	if (self->count == self->capacity) {
-		const UINT32 capacity = self->capacity ? self->capacity * 2 : 4;
-		IUnknown **grown = self->items ? HeapReAlloc(GetProcessHeap(), 0, self->items, capacity * sizeof *grown) : ALLOC(capacity * sizeof *grown);
-		if (!grown)
-			return E_OUTOFMEMORY;
-		self->items = grown;
-		self->capacity = capacity;
-	}
-	memmove(&self->items[index + 1], &self->items[index], (self->count - index) * sizeof *self->items);
-	reference(self->items[index] = value);
-	++self->count;
-	element_adopt(self->panel, child);
-	return S_OK;
-}
-
-static HRESULT WINAPI children_remove(void *iface, UINT32 index)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (FAILED(result))
-		return result;
-	if (index >= self->count)
-		return E_BOUNDS;
-	IUnknown *old = self->items[index];
-	memmove(&self->items[index], &self->items[index + 1], (self->count - index - 1) * sizeof *self->items);
-	--self->count;
-	let_go(self, old);
-	return S_OK;
-}
-
-static HRESULT WINAPI children_append(void *iface, IUnknown *value) { return children_insert(iface, children_of(iface)->count, value); }
-
-static HRESULT WINAPI children_remove_end(void *iface)
-{
-	struct children *self = children_of(iface);
-	return self->count ? children_remove(iface, self->count - 1) : E_BOUNDS;
-}
-
-static HRESULT WINAPI children_clear(void *iface)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (FAILED(result))
-		return result;
-	while (self->count)
-		let_go(self, self->items[--self->count]);
-	return S_OK;
-}
-
-static HRESULT WINAPI children_get_many(void *iface, UINT32 start, UINT32 capacity, IUnknown **items, UINT32 *actual)
-{
-	struct children *self = children_of(iface);
-	HRESULT result = usable(self);
-	if (!actual || (capacity && !items))
-		return E_POINTER;
-	*actual = 0;
-	if (FAILED(result))
-		return result;
-	for (UINT32 place = start; place < self->count && *actual < capacity; ++place)
-		reference(items[(*actual)++] = self->items[place]);
-	return S_OK;
-}
-
-static HRESULT WINAPI children_replace(void *iface, UINT32 count, IUnknown **items)
-{
-	HRESULT result = children_clear(iface);
-	for (UINT32 index = 0; SUCCEEDED(result) && index < count; ++index)
-		result = children_append(iface, items[index]);
-	return result;
-}
-
-static const struct face_iid children_iids[] = {{&iid_IVector_UIElement, 0}, {&iid_IIterable_UIElement, 1}, {NULL, 0}};
-static const struct kind children_kind = {"UIElementCollection", L"Windows.UI.Xaml.Controls.UIElementCollection", children_iids,
-	destroy_children};
 
 /* Panel */
 static struct element *panel_of(void *iface) { return (struct element *)owner(iface); }
@@ -283,14 +89,8 @@ static void destroy_panel(struct object *base)
 {
 	struct element *self = (struct element *)base;
 	if (self->children) {
-		struct children *children = children_of(self->children);
 		/* The children are no one's once their panel goes. */
-		for (UINT32 index = 0; index < children->count; ++index) {
-			struct element *child = element_from(children->items[index]);
-			if (child)
-				element_orphan(self, child);
-		}
-		children->panel = NULL;
+		collection_detach(self->children);
 		release(self->children);
 	}
 	element_close(self);
@@ -308,7 +108,6 @@ static const struct kind grid_kind = {"Grid", L"Windows.UI.Xaml.Controls.Grid", 
 /* A new panel of a kind, with its children collection. */
 static HRESULT make_panel(const struct kind *kind, size_t faces, IInspectable *outer, IInspectable **inner, void **out, size_t face)
 {
-	static const void *const *children_tables[2];
 	const void *const *tables[FACES];
 	if (!out || (outer && !inner))
 		return E_INVALIDARG;
@@ -317,18 +116,12 @@ static HRESULT make_panel(const struct kind *kind, size_t faces, IInspectable *o
 		tables[place] = element_tables[place];
 	tables[FACE_PANEL] = panel_table;
 	tables[FACE_GRID] = grid_table;
-	children_tables[0] = children_table;
-	children_tables[1] = children_iterable_table;
 	struct element *self = make(sizeof *self, kind, tables, faces);
-	struct children *children = self ? make(sizeof *children, &children_kind, children_tables, 2) : NULL;
-	if (!children) {
-		if (self)
-			release(face_of(&self->base.base.base, 0));
+	if (!self)
 		return E_OUTOFMEMORY;
-	}
-	children->panel = self;
-	self->children = face_of(&children->base, 0);
-	HRESULT result = element_open(self, outer, inner, out, face);
+	HRESULT result = collection_make(&children_kind, self, GetCurrentThreadId(), &self->children);
+	if (SUCCEEDED(result))
+		result = element_open(self, outer, inner, out, face);
 	if (FAILED(result))
 		release(face_of(&self->base.base.base, 0));
 	return result;
@@ -435,33 +228,18 @@ BOOL panels_start(void)
 	column_span_property = property_builtin(L"ColumnSpan", L"Int32", 0, grid, number(1), TRUE);
 	panel_table = table_make(FACE_PANEL, IPanel_stubs, IPanel_methods, composed_inspectable);
 	grid_table = table_make(FACE_GRID, IGrid_stubs, IGrid_methods, composed_inspectable);
-	children_table = table_make(0, IVector_UIElement_stubs, IVector_UIElement_methods, inspectable_methods);
-	children_iterable_table = table_make(1, IIterable_UIElement_stubs, IIterable_UIElement_methods, inspectable_methods);
 	const void **panel_factory = table_make(1, IPanelFactory_stubs, IPanelFactory_methods, inspectable_methods);
 	const void **panel_statics = table_make(2, IPanelStatics_stubs, IPanelStatics_methods, inspectable_methods);
 	const void **grid_factory = table_make(1, IGridFactory_stubs, IGridFactory_methods, inspectable_methods);
 	const void **grid_statics = table_make(2, IGridStatics_stubs, IGridStatics_methods, inspectable_methods);
 	if (!background_property || !items_host_property || !row_property || !column_property || !row_span_property || !column_span_property ||
-		!panel_table || !grid_table || !children_table || !children_iterable_table || !panel_factory || !panel_statics || !grid_factory ||
+		!panel_table || !grid_table || !panel_factory || !panel_statics || !grid_factory ||
 		!grid_statics)
 		return FALSE;
 	panel_table[IPanel_get_Children] = (const void *)panel_children;
 	panel_table[IPanel_get_Background] = (const void *)panel_background;
 	panel_table[IPanel_put_Background] = (const void *)panel_set_background;
 	panel_table[IPanel_get_IsItemsHost] = (const void *)panel_items_host;
-	children_table[IVector_UIElement_GetAt] = (const void *)children_get;
-	children_table[IVector_UIElement_get_Size] = (const void *)children_size;
-	children_table[IVector_UIElement_GetView] = (const void *)children_view;
-	children_table[IVector_UIElement_IndexOf] = (const void *)children_index;
-	children_table[IVector_UIElement_SetAt] = (const void *)children_set;
-	children_table[IVector_UIElement_InsertAt] = (const void *)children_insert;
-	children_table[IVector_UIElement_RemoveAt] = (const void *)children_remove;
-	children_table[IVector_UIElement_Append] = (const void *)children_append;
-	children_table[IVector_UIElement_RemoveAtEnd] = (const void *)children_remove_end;
-	children_table[IVector_UIElement_Clear] = (const void *)children_clear;
-	children_table[IVector_UIElement_GetMany] = (const void *)children_get_many;
-	children_table[IVector_UIElement_ReplaceAll] = (const void *)children_replace;
-	children_iterable_table[IIterable_UIElement_First] = (const void *)children_first;
 	panel_factory[IPanelFactory_CreateInstance] = (const void *)panel_create;
 	panel_statics[IPanelStatics_get_BackgroundProperty] = (const void *)background_identifier;
 	panel_statics[IPanelStatics_get_IsItemsHostProperty] = (const void *)items_host_identifier;

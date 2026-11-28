@@ -6893,7 +6893,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                 # on raven-twinapi's objects (object.c) and reaching its app model through the classes it serves.
                 set(xaml_source ${PROJECT_SOURCE_DIR}/native/guest/raven-xaml)
                 set(xaml_sources ${xaml_source}/xaml.c ${xaml_source}/composable.c ${xaml_source}/application.c ${xaml_source}/window.c
-                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c
+                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c
                     ${twinapi_source}/object.c
                     ${PROJECT_SOURCE_DIR}/native/guest/raven-winrt/winrt.c)
                 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll
