@@ -8,6 +8,9 @@
  *   view.
  * - Windows.UI.Xaml.DependencyObject, DependencyProperty and PropertyMetadata, in dependency.c: the dependency property system.
  * - Composition, by which apps derive their classes from XAML's, in composable.c.
+ * - Windows.UI.Xaml.UIElement and FrameworkElement, in element.c, and Windows.UI.Xaml.Controls.Panel and Grid, in panel.c: elements, kept
+ *   in a tree of parents and children.
+ * - The interfaces' tables, from the stubs scripts/generate-xaml-tables.py writes (xaml_tables.h), and boxed values, in values.c.
  *
  * Nothing is laid out or drawn yet: a window's content is kept as the app gives it. A method this component does not serve, or an
  * interface it does not have, is named in Raven's trace. */
@@ -31,7 +34,10 @@ HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
 }
 
 static struct object *const classes[] = {&application_class, &window_class, &dependency_object_class, &dependency_property_class,
-	&property_metadata_class};
+	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class};
+
+/* The tables and properties of the element classes are made once, before the first class is handed out. */
+static BOOL CALLBACK start(INIT_ONCE *once, void *parameter, void **context) { return elements_start() && panels_start(); }
 
 __declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)
 {
@@ -39,6 +45,9 @@ __declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActi
 	if (!out)
 		return E_POINTER;
 	*out = NULL;
+	static INIT_ONCE started = INIT_ONCE_STATIC_INIT;
+	if (!InitOnceExecuteOnce(&started, start, NULL, NULL))
+		return E_OUTOFMEMORY;
 	const WCHAR *text = WindowsGetStringRawBuffer(name, &length);
 	for (size_t index = 0; index < ARRAYSIZE(classes); ++index)
 		if (CompareStringOrdinal(text, (int)length, classes[index]->kind->class_name, -1, FALSE) == CSTR_EQUAL) {

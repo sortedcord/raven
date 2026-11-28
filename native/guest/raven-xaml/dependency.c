@@ -269,6 +269,25 @@ static HRESULT register_property(HSTRING name, struct type_name type, struct typ
 	return S_OK;
 }
 
+IUnknown *property_builtin(const WCHAR *name, const WCHAR *type, INT32 type_kind, const WCHAR *owner_type, IInspectable *default_value,
+	BOOL attached)
+{
+	HSTRING text = NULL;
+	struct type_name property_type = {NULL, type_kind}, owner_name = {NULL, 1};
+	void *metadata = NULL, *made = NULL;
+	WindowsCreateString(name, (UINT32)lstrlenW(name), &text);
+	WindowsCreateString(type, (UINT32)lstrlenW(type), &property_type.name);
+	WindowsCreateString(owner_type, (UINT32)lstrlenW(owner_type), &owner_name.name);
+	if (SUCCEEDED(make_metadata(default_value, NULL, NULL, NULL, NULL, &metadata)))
+		register_property(text, property_type, owner_name, metadata, attached, &made);
+	release(metadata);
+	release(default_value);
+	WindowsDeleteString(text);
+	WindowsDeleteString(property_type.name);
+	WindowsDeleteString(owner_name.name);
+	return made;
+}
+
 static HRESULT WINAPI property_unset(void *iface, IInspectable **out)
 {
 	if (!out)

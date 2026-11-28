@@ -7,6 +7,8 @@
  * app's. Without an outer object, an object stands alone and its faces count on itself. */
 #include "xaml.h"
 
+const void *const composed_inspectable[6] = {COMPOSED};
+
 IUnknown *composable_whole(struct composable *self) { return self->outer ? self->outer : (IUnknown *)face_of(&self->base, 0); }
 
 static struct composable *composable_of(void *iface) { return (struct composable *)owner(iface); }

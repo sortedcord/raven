@@ -83,6 +83,60 @@ HRESULT WINAPI dependency_get_dispatcher(void *iface, IUnknown **out);
 extern const IID iid_dependency_object;
 extern struct object dependency_object_class, dependency_property_class, property_metadata_class;
 
+/* A property of XAML's own classes, registered once and held for the life of the library: its IDependencyProperty, or NULL when it could
+ * not be made. type_kind is that of its TypeName (0 a primitive, 1 a type of the metadata); the default, which may be NULL, is taken. */
+IUnknown *property_builtin(const WCHAR *name, const WCHAR *type, INT32 type_kind, const WCHAR *owner, IInspectable *default_value,
+	BOOL attached);
+
+/* values.c: the tables made from xaml_tables.h, and boxed values. */
+const void **table_make(size_t face, const void *const *stubs, size_t count, const void *const *inspectable);
+/* The largest structure a box holds: Matrix, of six doubles. */
+#define BOX_LIMIT 48
+HRESULT box_double(DOUBLE value, IInspectable **out);
+HRESULT box_int32(INT32 value, IInspectable **out);
+HRESULT box_uint32(UINT32 value, IInspectable **out);
+HRESULT box_boolean(boolean value, IInspectable **out);
+HRESULT box_string(HSTRING value, IInspectable **out);
+HRESULT box_struct(const IID *reference, const void *value, size_t size, IInspectable **out);
+HRESULT unbox_double(IInspectable *value, DOUBLE *out);
+HRESULT unbox_boolean(IInspectable *value, boolean *out);
+HRESULT unbox_string(IInspectable *value, HSTRING *out);
+HRESULT unbox_enum(IInspectable *value, INT32 *out);
+HRESULT unbox_struct(IInspectable *value, const IID *reference, void *out);
+
+/* The IInspectable methods of composable objects, as the six first entries table_make takes. */
+extern const void *const composed_inspectable[6];
+
+/* element.c: UIElement and FrameworkElement, which every element derives from, and their places in each element's faces. An element
+ * starts with struct element; a panel's children are its children collection. */
+enum { FACE_DEPENDENCY = 1, FACE_UI, FACE_UI_OVERRIDES, FACE_FRAMEWORK, FACE_FRAMEWORK_OVERRIDES, FACE_ELEMENT_FIRST_OWN };
+
+struct element {
+	struct dependency_object base;
+	/* The element whose child this one is, which is not held: a parent lets its children go before it goes. */
+	struct element *parent;
+	IUnknown *children;
+	/* The handlers of FrameworkElement's events, made when the first is added. */
+	struct element_events *events;
+};
+
+/* Makes the tables and properties of the element classes; FALSE when they could not be made. */
+BOOL elements_start(void);
+/* The tables of every element's faces from FACE_DEPENDENCY to FACE_FRAMEWORK_OVERRIDES, in place order. */
+extern const void *const *element_tables[FACE_ELEMENT_FIRST_OWN];
+/* Completes a new element of a kind make made with the element tables first: its dependency object, then CreateInstance's hand-out. */
+HRESULT element_open(struct element *self, IInspectable *outer, IInspectable **inner, void **instance, size_t face);
+void element_close(struct element *self);
+/* The element behind any of its interfaces, through IUIElement: NULL for anything that is not an element of this component. */
+struct element *element_from(IUnknown *any);
+/* The element's IUIElement, through the whole, with a reference. */
+IUnknown *element_face(struct element *self, REFIID iid);
+extern struct object ui_element_class, framework_element_class;
+
+/* panel.c: Panel, its children, and Grid. */
+BOOL panels_start(void);
+extern struct object panel_class, grid_class;
+
 /* application.c: Windows.UI.Xaml.Application. */
 extern struct object application_class;
 

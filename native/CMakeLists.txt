@@ -6893,16 +6893,17 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                 # on raven-twinapi's objects (object.c) and reaching its app model through the classes it serves.
                 set(xaml_source ${PROJECT_SOURCE_DIR}/native/guest/raven-xaml)
                 set(xaml_sources ${xaml_source}/xaml.c ${xaml_source}/composable.c ${xaml_source}/application.c ${xaml_source}/window.c
-                    ${xaml_source}/dependency.c ${twinapi_source}/object.c)
+                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${twinapi_source}/object.c
+                    ${PROJECT_SOURCE_DIR}/native/guest/raven-winrt/winrt.c)
                 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll
                     COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/x86
-                    COMMAND ${RAVEN_MINGW64} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -Wl,--entry,DllMain,--no-insert-timestamp
+                    COMMAND ${RAVEN_MINGW64} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -DFACES=16 -Wl,--entry,DllMain,--no-insert-timestamp
                         -o ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${xaml_sources} ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
                         -lruntimeobject -lole32 -luser32 -lkernel32 -lgcc
-                    COMMAND ${RAVEN_MINGW32} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -Wl,--entry,_DllMain@12,--kill-at,--no-insert-timestamp
+                    COMMAND ${RAVEN_MINGW32} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -DFACES=16 -Wl,--entry,_DllMain@12,--kill-at,--no-insert-timestamp
                         -o ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll ${xaml_sources} ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
                         -lruntimeobject -lole32 -luser32 -lkernel32 -lgcc
-                    DEPENDS ${xaml_sources} ${xaml_source}/xaml.h ${twinapi_source}/object.h VERBATIM)
+                    DEPENDS ${xaml_sources} ${xaml_source}/xaml.h ${xaml_source}/xaml_tables.h ${twinapi_source}/object.h VERBATIM)
                 add_custom_target(xaml_component ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll)
                 set_property(GLOBAL APPEND PROPERTY RAVEN_RUNTIME_COMPONENTS ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll)
                 foreach(width 64 32)
@@ -6935,6 +6936,17 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_test(NAME native_xaml_dependency_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000
                         ${xaml_dependency_client})
                     set_tests_properties(native_xaml_dependency_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    # The element tree: elements' properties and defaults, a panel's children and their parents, Grid's attached properties.
+                    set(xaml_element_client ${CMAKE_CURRENT_BINARY_DIR}/xaml-element-client${width}.exe)
+                    add_custom_command(OUTPUT ${xaml_element_client}
+                        COMMAND ${xaml_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${xaml_entry},--no-insert-timestamp
+                            -o ${xaml_element_client} ${LOADER_SOURCES}/xaml_element_client.c ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
+                            -lruntimeobject -luser32 -lkernel32 -lgcc
+                        DEPENDS ${LOADER_SOURCES}/xaml_element_client.c VERBATIM)
+                    add_custom_target(xaml_element_fixture${width} ALL DEPENDS ${xaml_element_client} xaml_component twinapi_component)
+                    add_test(NAME native_xaml_element_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000
+                        ${xaml_element_client})
+                    set_tests_properties(native_xaml_element_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                 endforeach()
                 foreach(width 64 32)
                     set(deployment_client ${CMAKE_CURRENT_BINARY_DIR}/deployment-client${width}.exe)
