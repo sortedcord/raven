@@ -3,7 +3,9 @@
  */
 /* Windows.UI.Xaml.UIElement and FrameworkElement, which every element derives from, as their documentation describes them.
  *
- * - Their properties are dependency properties of the documented types and defaults: Opacity 1, Visibility Visible, IsHitTestVisible true;
+ * - Their properties are dependency properties of the documented types and defaults: Opacity 1, Visibility Visible, IsHitTestVisible true,
+ *   AllowDrop false, UseLayoutRounding true, IsTapEnabled, IsDoubleTapEnabled, IsRightTapEnabled and IsHoldingEnabled true, ManipulationMode
+ *   System, RenderTransformOrigin (0, 0), and Clip, RenderTransform, Projection, Transitions and CacheMode unset;
  *   Width and Height NaN (automatic), MinWidth and MinHeight 0, MaxWidth and MaxHeight infinite, the alignments Stretch, Margin 0, Name
  *   empty, and Tag, DataContext, Language and Style unset. Their identifiers are the statics of each class. DataContext, FlowDirection and
  *   Language are inherited from an element's ancestors, as WinUI's metadata marks them.
@@ -20,6 +22,8 @@
 /* Windows.UI.Xaml.HorizontalAlignment and VerticalAlignment: Stretch; Visibility: Visible; FlowDirection: LeftToRight. */
 #define ALIGNMENT_STRETCH 3
 #define VISIBILITY_VISIBLE 0
+/* Windows.UI.Xaml.Input.ManipulationModes.System, ManipulationMode's documented default. */
+#define MANIPULATION_SYSTEM 0x10000
 #define FLOW_LEFT_TO_RIGHT 0
 
 struct thickness {
@@ -39,6 +43,9 @@ struct rect {
 };
 
 static IUnknown *opacity_property, *visibility_property, *hit_test_property;
+static IUnknown *allow_drop_property, *clip_property, *render_transform_property, *projection_property, *origin_property, *rounding_property,
+	*transitions_property, *cache_mode_property, *tap_property, *double_tap_property, *right_tap_property, *holding_property,
+	*manipulation_property;
 static IUnknown *tag_property, *language_property, *actual_width_property, *actual_height_property, *width_property, *height_property;
 static IUnknown *min_width_property, *max_width_property, *min_height_property, *max_height_property, *horizontal_property;
 static IUnknown *vertical_property, *margin_property, *name_property, *data_context_property, *style_property, *flow_property;
@@ -51,6 +58,45 @@ static struct element *element_of(void *iface) { return (struct element *)owner(
 DOUBLE_PROPERTY(opacity, opacity_property)
 ENUM_PROPERTY(visibility, visibility_property)
 FLAG_PROPERTY(hit_test, hit_test_property)
+FLAG_PROPERTY(allow_drop, allow_drop_property)
+OBJECT_PROPERTY(clip, clip_property)
+OBJECT_PROPERTY(render_transform, render_transform_property)
+OBJECT_PROPERTY(projection, projection_property)
+FLAG_PROPERTY(rounding, rounding_property)
+OBJECT_PROPERTY(transitions, transitions_property)
+OBJECT_PROPERTY(cache_mode, cache_mode_property)
+FLAG_PROPERTY(tap, tap_property)
+FLAG_PROPERTY(double_tap, double_tap_property)
+FLAG_PROPERTY(right_tap, right_tap_property)
+FLAG_PROPERTY(holding, holding_property)
+ENUM_PROPERTY(manipulation, manipulation_property)
+
+/* RenderTransformOrigin, a Point of two Singles, passed by value. */
+struct point {
+	FLOAT x, y;
+};
+
+static HRESULT WINAPI get_origin(void *iface, struct point *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	HRESULT result = dependency_get(iface, origin_property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_struct(value, &iid_IReference_Point, out);
+	release(value);
+	return result;
+}
+
+static HRESULT WINAPI put_origin(void *iface, struct point origin)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_struct(&iid_IReference_Point, &origin, sizeof origin, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, origin_property, value);
+	release(value);
+	return result;
+}
 
 /* DesiredSize and RenderSize: nothing is measured or arranged yet. */
 static HRESULT WINAPI zero_size(void *iface, struct size *out)
@@ -213,6 +259,19 @@ static HRESULT WINAPI apply_template(void *iface) { return S_OK; }
 IDENTIFIER(opacity_identifier, opacity_property)
 IDENTIFIER(visibility_identifier, visibility_property)
 IDENTIFIER(hit_test_identifier, hit_test_property)
+IDENTIFIER(allow_drop_identifier, allow_drop_property)
+IDENTIFIER(clip_identifier, clip_property)
+IDENTIFIER(render_transform_identifier, render_transform_property)
+IDENTIFIER(projection_identifier, projection_property)
+IDENTIFIER(origin_identifier, origin_property)
+IDENTIFIER(rounding_identifier, rounding_property)
+IDENTIFIER(transitions_identifier, transitions_property)
+IDENTIFIER(cache_mode_identifier, cache_mode_property)
+IDENTIFIER(tap_identifier, tap_property)
+IDENTIFIER(double_tap_identifier, double_tap_property)
+IDENTIFIER(right_tap_identifier, right_tap_property)
+IDENTIFIER(holding_identifier, holding_property)
+IDENTIFIER(manipulation_identifier, manipulation_property)
 IDENTIFIER(tag_identifier, tag_property)
 IDENTIFIER(language_identifier, language_property)
 IDENTIFIER(actual_width_identifier, actual_width_property)
@@ -371,6 +430,23 @@ static BOOL register_properties(void)
 	opacity_property = builtin(L"Opacity", L"Double", 0, ui, double_value(1));
 	visibility_property = builtin(L"Visibility", L"Windows.UI.Xaml.Visibility", 1, ui, enum_value(VISIBILITY_VISIBLE));
 	hit_test_property = builtin(L"IsHitTestVisible", L"Boolean", 0, ui, flag_value(TRUE));
+	static const struct point no_origin;
+	IInspectable *origin = NULL, *system_mode = NULL;
+	box_struct(&iid_IReference_Point, &no_origin, sizeof no_origin, &origin);
+	box_uint32(MANIPULATION_SYSTEM, &system_mode);
+	allow_drop_property = builtin(L"AllowDrop", L"Boolean", 0, ui, flag_value(FALSE));
+	clip_property = builtin(L"Clip", L"Windows.UI.Xaml.Media.RectangleGeometry", 1, ui, NULL);
+	render_transform_property = builtin(L"RenderTransform", L"Windows.UI.Xaml.Media.Transform", 1, ui, NULL);
+	projection_property = builtin(L"Projection", L"Windows.UI.Xaml.Media.Projection", 1, ui, NULL);
+	origin_property = builtin(L"RenderTransformOrigin", L"Windows.Foundation.Point", 1, ui, origin);
+	rounding_property = builtin(L"UseLayoutRounding", L"Boolean", 0, ui, flag_value(TRUE));
+	transitions_property = builtin(L"Transitions", L"Windows.UI.Xaml.Media.Animation.TransitionCollection", 1, ui, NULL);
+	cache_mode_property = builtin(L"CacheMode", L"Windows.UI.Xaml.Media.CacheMode", 1, ui, NULL);
+	tap_property = builtin(L"IsTapEnabled", L"Boolean", 0, ui, flag_value(TRUE));
+	double_tap_property = builtin(L"IsDoubleTapEnabled", L"Boolean", 0, ui, flag_value(TRUE));
+	right_tap_property = builtin(L"IsRightTapEnabled", L"Boolean", 0, ui, flag_value(TRUE));
+	holding_property = builtin(L"IsHoldingEnabled", L"Boolean", 0, ui, flag_value(TRUE));
+	manipulation_property = builtin(L"ManipulationMode", L"Windows.UI.Xaml.Input.ManipulationModes", 1, ui, system_mode);
 	tag_property = builtin(L"Tag", L"Object", 0, framework, NULL);
 	language_property = builtin(L"Language", L"String", 0, framework, text_value(L""));
 	actual_width_property = builtin(L"ActualWidth", L"Double", 0, framework, double_value(0));
@@ -388,7 +464,9 @@ static BOOL register_properties(void)
 	data_context_property = builtin(L"DataContext", L"Object", 0, framework, NULL);
 	style_property = builtin(L"Style", L"Windows.UI.Xaml.Style", 1, framework, NULL);
 	flow_property = builtin(L"FlowDirection", L"Windows.UI.Xaml.FlowDirection", 1, framework, enum_value(FLOW_LEFT_TO_RIGHT));
-	if (!(opacity_property && visibility_property && hit_test_property && tag_property && language_property && actual_width_property &&
+	if (!(opacity_property && visibility_property && hit_test_property && allow_drop_property && clip_property && render_transform_property &&
+		projection_property && origin_property && rounding_property && transitions_property && cache_mode_property && tap_property &&
+		double_tap_property && right_tap_property && holding_property && manipulation_property && tag_property && language_property && actual_width_property &&
 		actual_height_property && width_property && height_property && min_width_property && max_width_property && min_height_property &&
 		max_height_property && horizontal_property && vertical_property && margin_property && name_property && data_context_property &&
 		style_property && flow_property))
@@ -423,6 +501,32 @@ static BOOL make_tables(void)
 	ui[IUIElement_put_Opacity] = (const void *)put_opacity;
 	ui[IUIElement_get_IsHitTestVisible] = (const void *)get_hit_test;
 	ui[IUIElement_put_IsHitTestVisible] = (const void *)put_hit_test;
+	ui[IUIElement_get_AllowDrop] = (const void *)get_allow_drop;
+	ui[IUIElement_put_AllowDrop] = (const void *)put_allow_drop;
+	ui[IUIElement_get_Clip] = (const void *)get_clip;
+	ui[IUIElement_put_Clip] = (const void *)put_clip;
+	ui[IUIElement_get_RenderTransform] = (const void *)get_render_transform;
+	ui[IUIElement_put_RenderTransform] = (const void *)put_render_transform;
+	ui[IUIElement_get_Projection] = (const void *)get_projection;
+	ui[IUIElement_put_Projection] = (const void *)put_projection;
+	ui[IUIElement_get_RenderTransformOrigin] = (const void *)get_origin;
+	ui[IUIElement_put_RenderTransformOrigin] = (const void *)put_origin;
+	ui[IUIElement_get_UseLayoutRounding] = (const void *)get_rounding;
+	ui[IUIElement_put_UseLayoutRounding] = (const void *)put_rounding;
+	ui[IUIElement_get_Transitions] = (const void *)get_transitions;
+	ui[IUIElement_put_Transitions] = (const void *)put_transitions;
+	ui[IUIElement_get_CacheMode] = (const void *)get_cache_mode;
+	ui[IUIElement_put_CacheMode] = (const void *)put_cache_mode;
+	ui[IUIElement_get_IsTapEnabled] = (const void *)get_tap;
+	ui[IUIElement_put_IsTapEnabled] = (const void *)put_tap;
+	ui[IUIElement_get_IsDoubleTapEnabled] = (const void *)get_double_tap;
+	ui[IUIElement_put_IsDoubleTapEnabled] = (const void *)put_double_tap;
+	ui[IUIElement_get_IsRightTapEnabled] = (const void *)get_right_tap;
+	ui[IUIElement_put_IsRightTapEnabled] = (const void *)put_right_tap;
+	ui[IUIElement_get_IsHoldingEnabled] = (const void *)get_holding;
+	ui[IUIElement_put_IsHoldingEnabled] = (const void *)put_holding;
+	ui[IUIElement_get_ManipulationMode] = (const void *)get_manipulation;
+	ui[IUIElement_put_ManipulationMode] = (const void *)put_manipulation;
 	ui[IUIElement_get_Visibility] = (const void *)get_visibility;
 	ui[IUIElement_put_Visibility] = (const void *)put_visibility;
 	ui[IUIElement_get_RenderSize] = (const void *)zero_size;
@@ -481,6 +585,19 @@ static BOOL make_tables(void)
 	ui_statics[IUIElementStatics_get_OpacityProperty] = (const void *)opacity_identifier;
 	ui_statics[IUIElementStatics_get_VisibilityProperty] = (const void *)visibility_identifier;
 	ui_statics[IUIElementStatics_get_IsHitTestVisibleProperty] = (const void *)hit_test_identifier;
+	ui_statics[IUIElementStatics_get_AllowDropProperty] = (const void *)allow_drop_identifier;
+	ui_statics[IUIElementStatics_get_ClipProperty] = (const void *)clip_identifier;
+	ui_statics[IUIElementStatics_get_RenderTransformProperty] = (const void *)render_transform_identifier;
+	ui_statics[IUIElementStatics_get_ProjectionProperty] = (const void *)projection_identifier;
+	ui_statics[IUIElementStatics_get_RenderTransformOriginProperty] = (const void *)origin_identifier;
+	ui_statics[IUIElementStatics_get_UseLayoutRoundingProperty] = (const void *)rounding_identifier;
+	ui_statics[IUIElementStatics_get_TransitionsProperty] = (const void *)transitions_identifier;
+	ui_statics[IUIElementStatics_get_CacheModeProperty] = (const void *)cache_mode_identifier;
+	ui_statics[IUIElementStatics_get_IsTapEnabledProperty] = (const void *)tap_identifier;
+	ui_statics[IUIElementStatics_get_IsDoubleTapEnabledProperty] = (const void *)double_tap_identifier;
+	ui_statics[IUIElementStatics_get_IsRightTapEnabledProperty] = (const void *)right_tap_identifier;
+	ui_statics[IUIElementStatics_get_IsHoldingEnabledProperty] = (const void *)holding_identifier;
+	ui_statics[IUIElementStatics_get_ManipulationModeProperty] = (const void *)manipulation_identifier;
 	framework_statics[IFrameworkElementStatics_get_TagProperty] = (const void *)tag_identifier;
 	framework_statics[IFrameworkElementStatics_get_LanguageProperty] = (const void *)language_identifier;
 	framework_statics[IFrameworkElementStatics_get_ActualWidthProperty] = (const void *)actual_width_identifier;
