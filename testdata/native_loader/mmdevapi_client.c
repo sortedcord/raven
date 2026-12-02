@@ -105,7 +105,8 @@ static int activate_through(activate_async activate, const WCHAR *path, HRESULT 
 	return handler.references == 1 ? 0 : 5;
 }
 
-/* ActivateAudioInterfaceAsync, at ordinal 17 and by name, for the default output by its interface class, the output by its identifier,
+/* ActivateAudioInterfaceAsync, at ordinal 17 and by name, for the default output by its interface class, the output by its identifier
+ * and by its endpoint's device interface,
  * and the default input, which does not exist. */
 static int activation(IMMDevice *device)
 {
@@ -120,6 +121,13 @@ static int activation(IMMDevice *device)
 		return 91;
 	if (FAILED(IMMDevice_GetId(device, &id)) || activate_through(activate, id, S_OK))
 		return 92;
+	/* The device interface of that endpoint, as MediaDevice gives it. */
+	static WCHAR device_interface[200];
+	lstrcpyW(device_interface, L"\\\\?\\SWD#MMDEVAPI#");
+	lstrcatW(device_interface, id);
+	lstrcatW(device_interface, L"#{e6327cad-dcec-4949-ae8a-991e976a79d2}");
+	if (activate_through(activate, device_interface, S_OK))
+		return 96;
 	CoTaskMemFree(id);
 	if (activate_through(activate, L"{2EEF81BE-33FA-4800-9670-1CD474972C3F}", HRESULT_FROM_WIN32(ERROR_NOT_FOUND)))
 		return 93;

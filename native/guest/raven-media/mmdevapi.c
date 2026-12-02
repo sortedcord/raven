@@ -13,7 +13,8 @@
  * Exclusive mode is refused, as on a device whose owner does not allow it, and notifications are accepted but never raised.
  *
  * ActivateAudioInterfaceAsync, the way apps of the Windows Runtime reach these interfaces, activates an interface of the device a path
- * names: the output device by its identifier, or the default output or input device by the GUID of its device interface class
+ * names: the output device by its identifier or by its endpoint's device interface (\\?\SWD#MMDEVAPI#<identifier>#<interface class>, as
+ * MediaDevice gives it), or the default output or input device by the GUID of its device interface class
  * (DEVINTERFACE_AUDIO_RENDER, DEVINTERFACE_AUDIO_CAPTURE), as StringFromIID writes it. As its documentation says, the completion handler
  * is called from a worker thread of the multithreaded apartment once the result is known, and the operation gives that result: the
  * interface, or why there is none (E_NOT_FOUND for a device that does not exist). The handler is held until it has been called. */
@@ -1580,6 +1581,22 @@ static DWORD WINAPI complete_activation(void *parameter)
 	return 0;
 }
 
+static BOOL same_text(const WCHAR *left, const WCHAR *right);
+
+/* Whether a path is the device interface of the output endpoint: \\?\SWD#MMDEVAPI#, its identifier, # and the render interface class. */
+static BOOL render_interface(const WCHAR *path)
+{
+	static const WCHAR prefix[] = L"\\\\?\\SWD#MMDEVAPI#";
+	WCHAR expected[160];
+	if (ARRAYSIZE(prefix) + ARRAYSIZE(render_id) + ARRAYSIZE(default_render) > ARRAYSIZE(expected))
+		return FALSE;
+	lstrcpyW(expected, prefix);
+	lstrcatW(expected, render_id);
+	lstrcatW(expected, L"#");
+	lstrcatW(expected, default_render);
+	return same_text(path, expected);
+}
+
 static BOOL same_text(const WCHAR *left, const WCHAR *right)
 {
 	for (;; ++left, ++right) {
@@ -1607,7 +1624,7 @@ __declspec(dllexport) HRESULT WINAPI ActivateAudioInterfaceAsync(LPCWSTR path, R
 	InterlockedIncrement(&objects);
 	self->handler = handler;
 	IActivateAudioInterfaceCompletionHandler_AddRef(handler);
-	if (same_text(path, render_id) || same_text(path, default_render))
+	if (same_text(path, render_id) || same_text(path, default_render) || render_interface(path))
 		self->result = device_activate(&speakers.device, iid, CLSCTX_ALL, parameters, (void **)&self->activated);
 	else
 		self->result = E_NOT_FOUND;
