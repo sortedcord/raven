@@ -10,7 +10,8 @@
  * - Composition, by which apps derive their classes from XAML's, in composable.c.
  * - Windows.UI.Xaml.UIElement and FrameworkElement, in element.c, and Windows.UI.Xaml.Controls.Panel and Grid, in panel.c: elements, kept
  *   in a tree of parents and children.
- * - Windows.UI.Xaml.Controls.Control, ContentControl, UserControl and Page, in controls.c.
+ * - Windows.UI.Xaml.Controls.Control, ContentControl, UserControl and Page, in controls.c; TextBox and PasswordBox in text.c; ButtonBase
+ *   and Button in buttons.c.
  * - Windows.UI.Xaml.ResourceDictionary, in resources.c.
  * - Windows.UI.Xaml.Media.Brush, SolidColorBrush and FontFamily, in media.c.
  * - Windows.UI.Xaml.Style, Setter and SetterBaseCollection, in style.c.
@@ -44,11 +45,13 @@ HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
 
 static struct object *const classes[] = {&application_class, &window_class, &dependency_object_class, &dependency_property_class,
 	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class, &swap_chain_panel_class, &composition_target_class, &control_class,
-	&content_control_class, &user_control_class, &page_class, &resource_dictionary_class, &brush_class, &solid_color_brush_class, &font_family_class, &style_class, &setter_class, &control_template_class, &data_template_class};
+	&content_control_class, &user_control_class, &page_class, &resource_dictionary_class, &brush_class, &solid_color_brush_class, &font_family_class, &style_class, &setter_class, &control_template_class, &data_template_class,
+	&text_box_class, &password_box_class, &button_base_class, &button_class};
 
 /* The tables and properties of the element classes are made once, before the first class is handed out. */
 static BOOL CALLBACK start(INIT_ONCE *once, void *parameter, void **context) {
-	return collections_start() && elements_start() && panels_start() && controls_start() && resources_start() && media_start() && styles_start() && templates_start();
+	return collections_start() && elements_start() && panels_start() && controls_start() && resources_start() && media_start() && styles_start() && templates_start() && text_start() &&
+		buttons_start();
 }
 
 HRESULT own_factory(HSTRING name, IActivationFactory **out)

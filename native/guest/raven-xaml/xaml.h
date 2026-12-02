@@ -294,6 +294,10 @@ struct control {
 	struct element base;
 	struct handlers enabled_changed;
 };
+/* text.c: TextBox and PasswordBox; buttons.c: ButtonBase and Button. */
+BOOL text_start(void);
+BOOL buttons_start(void);
+extern struct object text_box_class, password_box_class, button_base_class, button_class;
 HRESULT control_make(const struct kind *kind, size_t size, size_t faces, size_t face, const void *const *const *own, IInspectable *outer,
 	IInspectable **inner, void **out);
 void destroy_control(struct object *base);
