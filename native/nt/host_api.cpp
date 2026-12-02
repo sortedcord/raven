@@ -139,6 +139,28 @@ std::vector<Adapter> host_adapters(uint32_t family)
 	return adapters;
 }
 
+struct GeoRegion {
+	std::u16string_view two, three, number, name, currency, symbol;
+};
+#define GEO_REGION(two, three, number, name, currency, symbol) GeoRegion{u##two, u##three, u##number, u##name, u##currency, u##symbol},
+constexpr GeoRegion geo_regions[] = {
+#include "geo_regions.inc"
+};
+#undef GEO_REGION
+
+// A region by its two-letter code, in either case, or by its three-digit number, as GetGeoInfoEx names one.
+const GeoRegion *geo_region(std::u16string_view location)
+{
+	for (const auto &region : geo_regions) {
+		if (location == region.number)
+			return &region;
+		if (location.size() == 2 && std::equal(location.begin(), location.end(), region.two.begin(),
+				[](char16_t a, char16_t b) { return (a >= u'a' && a <= u'z' ? char16_t(a - 32) : a) == b; }))
+			return &region;
+	}
+	return nullptr;
+}
+
 }
 
 // The adapter list is built from the host interfaces. The records follow the IP_ADAPTER_ADDRESSES layout of the caller's pointer width.
@@ -1316,6 +1338,51 @@ void register_host_api(ApiRegistry &registry, KernelContext &context)
 			}
 			call.ret(text.size() + 1);
 		});
+	// GetGeoInfoEx(location, type, buffer, characters): a region's codes, name and currency; the count includes the terminator, and a
+	// call without a buffer asks for it.
+	registry.add("GetGeoInfoEx", 4, [](ApiCall &call) {
+		const GeoRegion *region = call[0] ? geo_region(call.wide(call[0], 8)) : nullptr;
+		if (!region) {
+			call.fail(87, 0);
+			return;
+		}
+		std::u16string_view text;
+		switch (call.u32(1)) {
+		case 4: case 17: text = region->two; break; // GEO_ISO2, GEO_NAME
+		case 5: text = region->three; break; // GEO_ISO3
+		case 8: text = region->name; break; // GEO_FRIENDLYNAME
+		case 12: text = region->number; break; // GEO_ISO_UN_NUMBER
+		case 15: text = region->currency; break; // GEO_CURRENCYCODE
+		case 16: text = region->symbol; break; // GEO_CURRENCYSYMBOL
+		default:
+			call.fail(1004, 0);
+			return;
+		}
+		if (call[2] && call.i32(3) > 0) {
+			if (size_t(call.i32(3)) <= text.size()) {
+				call.fail(122, 0);
+				return;
+			}
+			call.put_wide(call[2], std::u16string(text), size_t(call.i32(3)));
+		}
+		call.ret(text.size() + 1);
+	});
+	// win32u's NtCreateCompositionInputSink(description, sink): the window manager's input for a composed window, which the Windows App
+	// SDK asks for by name. The description starts with its size; its other fields are not read, as input reaches the window through its
+	// messages here. The sink is a handle of its own that nothing signals, which the program closes.
+	registry.add("NtCreateCompositionInputSink", 2, [&context](ApiCall &call) {
+		if (!call[0] || !call[1] || call.load<uint32_t>(call[0]) < 16) {
+			call.ret(0xc000000dU);
+			return;
+		}
+		const auto made = context.objects.create_event(0x1f0003, 0, false);
+		if (made.status) {
+			call.ret(made.status);
+			return;
+		}
+		call.store_pointer(call[1], made.value);
+		call.ret(0);
+	});
 	registry.add("GetKeyboardLayoutList", 2, [](ApiCall &call) {
 		if (call.i32(0) > 0 && call[1])
 			call.store_pointer(call[1], 0x04090409);
@@ -1811,6 +1878,23 @@ void register_host_api(ApiRegistry &registry, KernelContext &context)
 	registry.add("UnregisterPowerSettingNotification", 1, [&objects](ApiCall &call) {
 		objects.close(call[0]);
 		call.ret(1);
+	});
+	// The same subscription for a callback or a service: a handle the caller gives back, as no power setting changes here.
+	registry.add("PowerSettingRegisterNotification", 4, [&objects](ApiCall &call) {
+		if (!call[0] || !call[2] || !call[3]) {
+			call.ret(87);
+			return;
+		}
+		const auto made = objects.add_object(std::make_shared<DeviceInfoSet>());
+		if (made.status) {
+			call.ret(8);
+			return;
+		}
+		call.store_pointer(call[3], made.value);
+		call.ret(0);
+	});
+	registry.add("PowerSettingUnregisterNotification", 1, [&objects](ApiCall &call) {
+		call.ret(objects.object_as<DeviceInfoSet>(call[0]) && !objects.close(call[0]) ? 0 : 6);
 	});
 	// The sessions a desktop machine has: services apart in session 0, the user at the console in session 1.
 	registry.add("WTSEnumerateSessionsW", 5, [&context](ApiCall &call) {
