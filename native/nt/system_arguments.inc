@@ -491,7 +491,7 @@ static constexpr std::pair<std::string_view, uint8_t> kernel32_words[]{
 	{"ClearCommError",3},{"CloseConsoleHandle",1},{"CloseHandle",1},{"CloseIoRing",1},{"ClosePackageInfo",1},{"ClosePrivateNamespace",2},
 	{"CloseProfileUserMapping",0},{"ClosePseudoConsole",1},{"CloseState",1},{"CloseThreadpool",1},{"CloseThreadpoolCleanupGroup",1},{"CloseThreadpoolCleanupGroupMembers",3},
 	{"CloseThreadpoolIo",1},{"CloseThreadpoolTimer",1},{"CloseThreadpoolWait",1},{"CloseThreadpoolWork",1},{"CmdBatNotification",1},{"CommConfigDialogA",3},
-	{"CommConfigDialogW",3},{"CompareCalendarDates",3},{"CompareFileTime",2},{"CompareStringA",6},{"CompareStringEx",9},{"CompareStringOrdinal",5},
+	{"CommConfigDialogW",3},{"CompareCalendarDates",3},{"CompareFileTime",2},{"CompareObjectHandles",2},{"CompareStringA",6},{"CompareStringEx",9},{"CompareStringOrdinal",5},
 	{"CompareStringW",6},{"ConnectNamedPipe",2},{"ConsoleIMERoutine",1},{"ConsoleMenuControl",3},{"ContinueDebugEvent",3},{"ConvertCalDateTimeToSystemTime",2},
 	{"ConvertDefaultLocale",1},{"ConvertFiberToThread",0},{"ConvertNLSDayOfWeekToWin32DayOfWeek",1},{"ConvertSystemTimeToCalDateTime",3},{"ConvertThreadToFiber",1},{"ConvertThreadToFiberEx",2},
 	{"ConvertToGlobalHandle",1},{"CopyContext",3},{"CopyFile2",3},{"CopyFileA",3},{"CopyFileExA",6},{"CopyFileExW",6},{"CopyFileFromAppW",3},
@@ -620,7 +620,7 @@ static constexpr std::pair<std::string_view, uint8_t> kernel32_words[]{
 	{"InterlockedFlushSList",1},{"InterlockedIncrement",1},{"InterlockedOr64",3},{"InterlockedPopEntrySList",1},{"InterlockedPushEntrySList",2},{"InterlockedPushListSList",2},
 	{"InterlockedPushListSListEx",4},{"InterlockedXor64",3},{"InvalidateConsoleDIBits",2},{"IsApiSetImplemented",1},{"IsBadCodePtr",1},{"IsBadHugeReadPtr",2},{"IsBadHugeWritePtr",2},
 	{"IsBadReadPtr",2},{"IsBadStringPtrA",2},{"IsBadStringPtrW",2},{"IsBadWritePtr",2},{"IsCalendarLeapDay",5},{"IsCalendarLeapMonth",4},
-	{"IsCalendarLeapYear",3},{"IsDBCSLeadByte",1},{"IsDBCSLeadByteEx",2},{"IsDebuggerPresent",0},{"IsEnclaveTypeSupported",1},{"IsIoRingOpSupported",2},
+	{"IsCalendarLeapYear",3},{"IsDBCSLeadByte",1},{"IsDBCSLeadByteEx",2},{"IsDebuggerPresent",0},{"IsDeveloperModeEnabled",1},{"IsEnclaveTypeSupported",1},{"IsIoRingOpSupported",2},
 	{"IsNLSDefinedString",5},{"IsNativeVhdBoot",1},{"IsNormalizedString",3},{"IsProcessCritical",2},{"IsProcessInJob",3},{"IsProcessorFeaturePresent",1},
 	{"IsSystemResumeAutomatic",0},{"IsThreadAFiber",0},{"IsThreadpoolTimerSet",1},{"IsTimeZoneRedirectionEnabled",0},{"IsUserCetAvailableInEnvironment",1},{"IsValidCalDateTime",2},
 	{"IsValidCodePage",1},{"IsValidLanguageGroup",2},{"IsValidLocale",2},{"IsValidLocaleName",1},{"IsValidNLSVersion",3},{"IsWow64GuestMachineSupported",2},
@@ -647,8 +647,8 @@ static constexpr std::pair<std::string_view, uint8_t> kernel32_words[]{
 	{"OpenJobObjectW",3},{"OpenMutexA",3},{"OpenMutexW",3},{"OpenPackageInfoByFullName",3},{"OpenPrivateNamespaceA",2},{"OpenPrivateNamespaceW",2},
 	{"OpenProcess",3},{"OpenProcessToken",3},{"OpenProfileUserMapping",0},{"OpenSemaphoreA",3},{"OpenSemaphoreW",3},{"OpenState",0},{"OpenStateExplicit",2},
 	{"OpenThread",3},{"OpenThreadToken",4},{"OpenWaitableTimerA",3},{"OpenWaitableTimerW",3},{"OutputDebugStringA",1},{"OutputDebugStringW",1},{"PackageFamilyNameFromFullName",3},
-	{"PackageFamilyNameFromId",3},{"PackageFullNameFromId",3},{"PackageIdFromFullName",4},{"PackageNameAndPublisherIdFromFamilyName",5},{"ParseApplicationUserModelId",5},{"PathCchAppend",3},
-	{"PathCchCombine",4},{"PathCchRemoveFileSpec",2},{"PeekConsoleInputA",4},
+	{"PackageFamilyNameFromId",3},{"PackageFullNameFromId",3},{"PackageIdFromFullName",4},{"PackageNameAndPublisherIdFromFamilyName",5},{"ParseApplicationUserModelId",5},{"PathCchAddExtension",3},{"PathCchAppend",3},
+	{"PathCchCombine",4},{"PathCchFindExtension",3},{"PathCchRemoveExtension",2},{"PathCchRemoveFileSpec",2},{"PathCchRenameExtension",3},{"PeekConsoleInputA",4},
 	{"PeekConsoleInputW",4},{"PeekNamedPipe",6},{"PopIoRingCompletion",2},{"PostQueuedCompletionStatus",4},{"PowerClearRequest",2},{"PowerCreateRequest",1},
 	{"PowerSetRequest",2},{"PrefetchVirtualMemory",4},{"PrepareTape",3},{"PrivCopyFileExW",6},{"PrivMoveFileIdentityW",3},{"Process32First",2},
 	{"Process32FirstW",2},{"Process32Next",2},{"Process32NextW",2},{"ProcessIdToSessionId",2},{"PssCaptureSnapshot",4},{"PssDuplicateSnapshot",5},
@@ -705,7 +705,7 @@ static constexpr std::pair<std::string_view, uint8_t> kernel32_words[]{
 	{"SetWaitableTimerEx",7},{"SetXStateFeaturesMask",3},{"SetupComm",3},{"ShowConsoleCursor",2},{"SignalObjectAndWait",4},{"SizeofResource",2},
 	{"Sleep",1},{"SleepConditionVariableCS",3},{"SleepConditionVariableSRW",4},{"SleepEx",2},{"SortCloseHandle",1},{"SortGetHandle",3},
 	{"StartThreadpoolIo",1},{"SubmitIoRing",4},{"SubmitThreadpoolWork",1},{"SuspendThread",1},{"SwitchToFiber",1},{"SwitchToThread",0},
-	{"SystemTimeToFileTime",2},{"SystemTimeToTzSpecificLocalTime",3},{"SystemTimeToTzSpecificLocalTimeEx",3},{"TerminateJobObject",2},{"TerminateProcess",2},{"TerminateThread",2},
+	{"SystemTimeToFileTime",2},{"SystemTimeToTzSpecificLocalTime",3},{"SystemTimeToTzSpecificLocalTimeEx",3},{"TerminateJobObject",2},{"TerminateProcess",2},{"TerminateProcessOnMemoryExhaustion",1},{"TerminateThread",2},
 	{"TermsrvAppInstallMode",0},{"TermsrvConvertSysRootToUserDir",2},{"TermsrvCreateRegEntry",5},{"TermsrvDeleteKey",1},{"TermsrvDeleteValue",2},{"TermsrvGetPreSetValue",4},
 	{"TermsrvGetWindowsDirectoryA",2},{"TermsrvGetWindowsDirectoryW",2},{"TermsrvOpenRegEntry",3},{"TermsrvOpenUserClasses",2},{"TermsrvRestoreKey",3},{"TermsrvSetKeySecurity",3},
 	{"TermsrvSetValueKey",6},{"TermsrvSyncUserIniFileExt",1},{"Thread32First",2},{"Thread32Next",2},{"TlsAlloc",0},{"TlsFree",1},
@@ -1251,7 +1251,7 @@ static constexpr std::pair<std::string_view, uint8_t> user32_words[]{
 	{"MonitorFromRect",2},{"MonitorFromWindow",2},{"MoveWindow",6},{"MsgWaitForMultipleObjects",5},{"MsgWaitForMultipleObjectsEx",5},{"NotifyOverlayWindow",2},
 	{"NotifyWinEvent",4},{"OemKeyScan",1},{"OemToCharA",2},{"OemToCharBuffA",3},{"OemToCharBuffW",3},{"OemToCharW",2},
 	{"OffsetRect",3},{"OpenClipboard",1},{"OpenDesktopA",4},{"OpenDesktopW",4},{"OpenIcon",1},{"OpenInputDesktop",3},
-	{"OpenThreadDesktop",4},{"OpenWindowStationA",3},{"OpenWindowStationW",3},{"PackDDElParam",3},{"PackTouchHitTestingProximityEvaluation",2},{"PaintDesktop",1},
+	{"OpenThreadDesktop",4},{"OpenWindowStationA",3},{"OpenWindowStationW",3},{"Ordinal2503",6},{"Ordinal2505",2},{"Ordinal2546",1},{"Ordinal2561",1},{"Ordinal2582",1},{"PackDDElParam",3},{"PackTouchHitTestingProximityEvaluation",2},{"PaintDesktop",1},
 	{"PaintMenuBar",6},{"PaintMonitor",3},{"PeekMessageA",5},{"PeekMessageW",5},{"PhysicalToLogicalPoint",2},{"PhysicalToLogicalPointForPerMonitorDPI",2},
 	{"PostMessageA",4},{"PostMessageW",4},{"PostQuitMessage",1},{"PostThreadMessageA",4},{"PostThreadMessageW",4},{"PrintWindow",3},
 	{"PrivateExtractIconExA",5},{"PrivateExtractIconExW",5},{"PrivateExtractIconsA",8},{"PrivateExtractIconsW",8},{"PrivateRegisterICSProc",1},{"PrivateSetDbgTag",2},
@@ -2752,6 +2752,9 @@ static constexpr std::pair<std::string_view, uint8_t> xinputuap_words[]{
 	{"XInputEnable",1},{"XInputGetAudioDeviceIds",5},{"XInputGetBatteryInformation",3},{"XInputGetCapabilities",3},{"XInputGetKeystroke",3},{"XInputGetState",2},
 	{"XInputSetState",2},
 };
+static constexpr std::pair<std::string_view, uint8_t> win32u_words[]{
+	{"NtCreateCompositionInputSink",2},
+};
 static constexpr std::pair<std::string_view, std::span<const std::pair<std::string_view, uint8_t>>> argument_tables[]{
 	{"advapi32.dll", advapi32_words},
 	{"bcrypt.dll", bcrypt_words},
@@ -2837,4 +2840,5 @@ static constexpr std::pair<std::string_view, std::span<const std::pair<std::stri
 	{"xinput1_4.dll", xinput1_4_words},
 	{"xinput9_1_0.dll", xinput9_1_0_words},
 	{"xinputuap.dll", xinputuap_words},
+	{"win32u.dll", win32u_words},
 };

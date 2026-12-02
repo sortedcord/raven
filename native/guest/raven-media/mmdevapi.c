@@ -5,9 +5,9 @@
 /* Raven audio endpoint component: mmdevapi.dll, the device enumerator programs find the speakers through and the audio clients
  * (WASAPI) they play sound with.
  *
- * There is one output device, the default one, and no input device while the runtime has no wave input. A stream plays through the
- * runtime's wave output, which takes any PCM or floating point format, so every such format is supported in shared mode and none is
- * converted here. A stream hands each buffer the program releases to the wave output at once, paused until the program starts the
+ * There is one output device and one input device, each the default one of its flow. A stream plays through the runtime's wave
+ * output, or records through its wave input, which take any PCM or floating point format, so every such format is supported in shared
+ * mode and none is converted here. A stream hands each buffer the program releases to the wave output at once, paused until the program starts the
  * stream; the padding is what was released and not played yet, and the clock stands where the wave output says the speaker is. The
  * volumes of the session, the stream and the endpoint scale the samples as they are handed over.
  * Exclusive mode is refused, as on a device whose owner does not allow it, and notifications are accepted but never raised.
@@ -54,6 +54,7 @@
 #define E_EVENTHANDLE_NOT_SET ((HRESULT)0x88890014L)
 #define E_INVALID_DEVICE_PERIOD ((HRESULT)0x88890020L)
 #define E_NOT_FOUND ((HRESULT)0x80070490L)
+#define S_BUFFER_EMPTY ((HRESULT)0x08890001L)
 #define STREAM_EVENTS 0x00040000
 #define STREAM_LOOPBACK 0x00020000
 
@@ -68,9 +69,9 @@
 DEFINE_GUID(CLSID_RavenMMDeviceEnumerator, 0xbcde0395, 0xe52f, 0x467c, 0x8e, 0x3d, 0xc4, 0x57, 0x92, 0x91, 0x69, 0x2e);
 DEFINE_GUID(SUBTYPE_PCM, 0x00000001, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);
 DEFINE_GUID(SUBTYPE_FLOAT, 0x00000003, 0x0000, 0x0010, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71);
-DEFINE_GUID(ENDPOINT_GUID, 0x52415645, 0x4e00, 0x4155, 0x44, 0x49, 0x4f, 0x00, 0x00, 0x00, 0x00, 0x01);
 
 static const WCHAR render_id[] = L"{0.0.0.00000000}.{52415645-4e00-4155-4449-4f0000000001}";
+static const WCHAR capture_id[] = L"{0.0.1.00000000}.{52415645-4e00-4155-4449-4f0000000002}";
 
 static LONG objects;
 
@@ -163,7 +164,16 @@ static UINT32 format_size(const WAVEFORMATEX *format)
 static float session_level = 1.0f, endpoint_level = 1.0f;
 static BOOL session_muted, endpoint_muted;
 
-/* ---- Property store of the output device. ---- */
+/* ---- The devices: the speakers and the microphone, each with its property store. ---- */
+
+struct device {
+	IMMDevice device;
+	IMMEndpoint endpoint;
+	IPropertyStore store;
+	EDataFlow flow;
+	const WCHAR *id, *name, *description;
+	EndpointFormFactor form;
+};
 
 static const PROPERTYKEY *const device_keys[] = {&PKEY_Device_FriendlyName, &PKEY_Device_DeviceDesc, &PKEY_DeviceInterface_FriendlyName,
 	&PKEY_AudioEndpoint_FormFactor, &PKEY_AudioEndpoint_PhysicalSpeakers, &PKEY_AudioEndpoint_GUID, &PKEY_AudioEngine_DeviceFormat};
@@ -208,18 +218,19 @@ static HRESULT WINAPI store_key(IPropertyStore *iface, DWORD index, PROPERTYKEY 
 
 static HRESULT WINAPI store_value(IPropertyStore *iface, REFPROPERTYKEY key, PROPVARIANT *value)
 {
+	const struct device *device = OWNER(struct device, store, iface);
 	if (!key || !value)
 		return E_POINTER;
 	memset(value, 0, sizeof(*value));
 	const WCHAR *text = NULL;
 	if (same_key(key, &PKEY_Device_FriendlyName))
-		text = L"Speakers (Raven)";
+		text = device->name;
 	else if (same_key(key, &PKEY_Device_DeviceDesc))
-		text = L"Speakers";
+		text = device->description;
 	else if (same_key(key, &PKEY_DeviceInterface_FriendlyName))
 		text = L"Raven";
 	else if (same_key(key, &PKEY_AudioEndpoint_GUID))
-		text = render_id + 17;
+		text = device->id + 17;
 	if (text) {
 		value->vt = VT_LPWSTR;
 		value->pwszVal = task_text(text);
@@ -227,8 +238,8 @@ static HRESULT WINAPI store_value(IPropertyStore *iface, REFPROPERTYKEY key, PRO
 	}
 	if (same_key(key, &PKEY_AudioEndpoint_FormFactor)) {
 		value->vt = VT_UI4;
-		value->ulVal = Speakers;
-	} else if (same_key(key, &PKEY_AudioEndpoint_PhysicalSpeakers)) {
+		value->ulVal = device->form;
+	} else if (same_key(key, &PKEY_AudioEndpoint_PhysicalSpeakers) && device->flow == eRender) {
 		value->vt = VT_UI4;
 		value->ulVal = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
 	} else if (same_key(key, &PKEY_AudioEngine_DeviceFormat)) {
@@ -246,9 +257,8 @@ static HRESULT WINAPI store_value(IPropertyStore *iface, REFPROPERTYKEY key, PRO
 static HRESULT WINAPI store_set(IPropertyStore *iface, REFPROPERTYKEY key, REFPROPVARIANT value) { return STG_E_ACCESSDENIED; }
 static HRESULT WINAPI store_commit(IPropertyStore *iface) { return STG_E_ACCESSDENIED; }
 
-static IPropertyStoreVtbl store_table = {store_query, (void *)static_reference, (void *)static_release, store_count, store_key, store_value,
+static const IPropertyStoreVtbl store_table = {store_query, (void *)static_reference, (void *)static_release, store_count, store_key, store_value,
 	store_set, store_commit};
-static IPropertyStore device_store = {&store_table};
 
 /* ---- The session every stream of the process plays in, and its volume. ---- */
 
@@ -606,6 +616,7 @@ struct block {
 struct stream {
 	IAudioClient3 client;
 	IAudioRenderClient render;
+	IAudioCaptureClient capture;
 	IAudioClock clock;
 	IAudioStreamVolume volume;
 	LONG references;
@@ -622,7 +633,18 @@ struct stream {
 	float channel_levels[8];
 	HANDLE event, wave_event, worker;
 	HWAVEOUT wave;
+	/* A stream of the microphone: its wave input, the packets of one period it records into, in the order they fill, the one the
+	 * program holds from head, and the frames the program released. */
+	BOOL input;
+	HWAVEIN wave_in;
+	WAVEHDR *packets;
+	UINT32 packet_count, packet_frames, head;
+	UINT64 released;
 };
+
+static HRESULT capture_open(struct stream *self);
+static void capture_close(struct stream *self);
+static UINT32 capture_ready(struct stream *self);
 
 static void stream_reap(struct stream *self)
 {
@@ -662,6 +684,17 @@ static UINT64 stream_taken(struct stream *self)
 static DWORD WINAPI stream_worker(void *parameter)
 {
 	struct stream *self = parameter;
+	/* A microphone's stream tells the program each time a packet is filled. */
+	while (self->input) {
+		WaitForSingleObject(self->wave_event, INFINITE);
+		EnterCriticalSection(&self->lock);
+		const BOOL closing = self->closing;
+		if (self->started && self->event && capture_ready(self))
+			SetEvent(self->event);
+		LeaveCriticalSection(&self->lock);
+		if (closing)
+			return 0;
+	}
 	/* The wave output's event can come just before or after a period ends: the program is told once for each period, not for both. */
 	DWORD due = GetTickCount() + PERIOD / 10000;
 	for (;;) {
@@ -744,6 +777,7 @@ static void stream_close(struct stream *self)
 		stream_reap(self);
 		waveOutClose(self->wave);
 	}
+	capture_close(self);
 	if (self->wave_event)
 		CloseHandle(self->wave_event);
 	FREE(self->staging);
@@ -807,9 +841,21 @@ static HRESULT open_stream(struct stream *self, DWORD flags, REFERENCE_TIME dura
 	if (duration < 2 * PERIOD)
 		duration = 2 * PERIOD;
 	self->frames = (UINT32)((duration * format->nSamplesPerSec + 9999999) / 10000000);
-	self->staging = ALLOC((SIZE_T)self->frames * format->nBlockAlign);
 	self->wave_event = CreateEventW(NULL, FALSE, FALSE, NULL);
-	if (!self->staging || !self->wave_event)
+	if (!self->wave_event)
+		return E_OUTOFMEMORY;
+	if (self->input) {
+		const HRESULT opened = capture_open(self);
+		if (FAILED(opened))
+			return opened;
+		self->worker = CreateThread(NULL, 0, stream_worker, self, 0, NULL);
+		if (!self->worker)
+			return E_OUTOFMEMORY;
+		self->initialized = TRUE;
+		return S_OK;
+	}
+	self->staging = ALLOC((SIZE_T)self->frames * format->nBlockAlign);
+	if (!self->staging)
 		return E_OUTOFMEMORY;
 	/* The wave output takes what the format describes; an extensible format is handed over as it is. */
 	if (waveOutOpen(&self->wave, WAVE_MAPPER, format, (DWORD_PTR)self->wave_event, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
@@ -839,7 +885,8 @@ static HRESULT WINAPI client_initialize(IAudioClient3 *iface, AUDCLNT_SHAREMODE 
 	if (!self->initialized) {
 		result = open_stream(self, flags, duration, format);
 		if (FAILED(result))
-			stream_close(self), self->worker = NULL, self->wave = NULL, self->wave_event = NULL, self->staging = NULL, self->format = NULL;
+			stream_close(self), self->worker = NULL, self->wave = NULL, self->wave_event = NULL, self->staging = NULL, self->format = NULL,
+				self->wave_in = NULL, self->packets = NULL;
 	}
 	LeaveCriticalSection(&self->lock);
 	return result;
@@ -876,7 +923,7 @@ static HRESULT WINAPI client_padding(IAudioClient3 *iface, UINT32 *padding)
 	if (!self->initialized)
 		return E_NOT_INITIALIZED;
 	EnterCriticalSection(&self->lock);
-	*padding = (UINT32)(self->written - stream_taken(self));
+	*padding = self->input ? capture_ready(self) : (UINT32)(self->written - stream_taken(self));
 	LeaveCriticalSection(&self->lock);
 	return S_OK;
 }
@@ -939,7 +986,10 @@ static HRESULT WINAPI client_start(IAudioClient3 *iface)
 	else {
 		self->started = TRUE;
 		InterlockedIncrement(&streams_started);
-		waveOutRestart(self->wave);
+		if (self->input)
+			waveInStart(self->wave_in);
+		else
+			waveOutRestart(self->wave);
 		if (self->event)
 			SetEvent(self->event);
 	}
@@ -959,7 +1009,10 @@ static HRESULT WINAPI client_stop(IAudioClient3 *iface)
 	else {
 		self->started = FALSE;
 		InterlockedDecrement(&streams_started);
-		waveOutPause(self->wave);
+		if (self->input)
+			waveInStop(self->wave_in);
+		else
+			waveOutPause(self->wave);
 	}
 	LeaveCriticalSection(&self->lock);
 	return result;
@@ -977,7 +1030,14 @@ static HRESULT WINAPI client_reset(IAudioClient3 *iface)
 		result = E_NOT_STOPPED;
 	else if (self->pending)
 		result = E_BUFFER_PENDING;
-	else {
+	else if (self->input) {
+		/* What was recorded and not read goes, and every packet waits to be filled again. */
+		waveInReset(self->wave_in);
+		for (UINT32 index = 0; index < self->packet_count; ++index)
+			waveInAddBuffer(self->wave_in, self->packets + index, sizeof(WAVEHDR));
+		self->head = 0;
+		self->released = 0;
+	} else {
 		++self->generation;
 		waveOutReset(self->wave);
 		waveOutPause(self->wave);
@@ -1011,10 +1071,12 @@ static HRESULT WINAPI client_service(IAudioClient3 *iface, REFIID iid, void **ou
 	*out = NULL;
 	if (!self->initialized)
 		return E_NOT_INITIALIZED;
-	if (same(iid, &IID_IAudioCaptureClient))
+	if (same(iid, self->input ? &IID_IAudioRenderClient : &IID_IAudioCaptureClient))
 		return E_WRONG_ENDPOINT_TYPE;
 	if (same(iid, &IID_IAudioRenderClient))
 		*out = &self->render;
+	else if (same(iid, &IID_IAudioCaptureClient))
+		*out = &self->capture;
 	else if (same(iid, &IID_IAudioClock))
 		*out = &self->clock;
 	else if (same(iid, &IID_IAudioStreamVolume))
@@ -1107,6 +1169,7 @@ static IAudioClient3Vtbl client_table = {client_query, client_reference, client_
 STREAM_UNKNOWN(render, render, IAudioRenderClient)
 STREAM_UNKNOWN(clock, clock, IAudioClock)
 STREAM_UNKNOWN(levels, volume, IAudioStreamVolume)
+STREAM_UNKNOWN(capture, capture, IAudioCaptureClient)
 
 static HRESULT WINAPI render_buffer(IAudioRenderClient *iface, UINT32 frames, BYTE **data)
 {
@@ -1172,6 +1235,137 @@ static HRESULT WINAPI render_commit(IAudioRenderClient *iface, UINT32 frames, DW
 
 static IAudioRenderClientVtbl render_table = {render_query, render_reference, render_release, render_buffer, render_commit};
 
+/* ---- What a microphone's stream records: packets of one period, filled by the wave input in turn and read in the same order. ---- */
+
+static HRESULT capture_open(struct stream *self)
+{
+	const WAVEFORMATEX *format = self->format;
+	self->packet_frames = format->nSamplesPerSec / (10000000 / PERIOD);
+	self->packet_count = self->frames / self->packet_frames;
+	if (self->packet_count < 2)
+		self->packet_count = 2;
+	self->frames = self->packet_count * self->packet_frames;
+	const UINT32 size = self->packet_frames * format->nBlockAlign;
+	self->packets = ALLOC((SIZE_T)self->packet_count * (sizeof(WAVEHDR) + size));
+	if (!self->packets)
+		return E_OUTOFMEMORY;
+	if (waveInOpen(&self->wave_in, WAVE_MAPPER, format, (DWORD_PTR)self->wave_event, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
+		self->wave_in = NULL;
+		return E_UNSUPPORTED_FORMAT;
+	}
+	BYTE *samples = (BYTE *)(self->packets + self->packet_count);
+	for (UINT32 index = 0; index < self->packet_count; ++index) {
+		WAVEHDR *packet = self->packets + index;
+		packet->lpData = (LPSTR)(samples + (SIZE_T)index * size);
+		packet->dwBufferLength = size;
+		if (waveInPrepareHeader(self->wave_in, packet, sizeof(*packet)) != MMSYSERR_NOERROR ||
+			waveInAddBuffer(self->wave_in, packet, sizeof(*packet)) != MMSYSERR_NOERROR)
+			return E_OUTOFMEMORY;
+	}
+	return S_OK;
+}
+
+static void capture_close(struct stream *self)
+{
+	if (self->wave_in) {
+		waveInReset(self->wave_in);
+		for (UINT32 index = 0; index < self->packet_count; ++index)
+			waveInUnprepareHeader(self->wave_in, self->packets + index, sizeof(WAVEHDR));
+		waveInClose(self->wave_in);
+	}
+	FREE(self->packets);
+}
+
+/* The frames of a packet the wave input has handed back, or none while it is still being filled. */
+static UINT32 capture_frames(struct stream *self, UINT32 index)
+{
+	const volatile WAVEHDR *packet = self->packets + index;
+	if (!(packet->dwFlags & WHDR_DONE))
+		return 0;
+	return packet->dwBytesRecorded / self->format->nBlockAlign;
+}
+
+/* The frames recorded and not yet released: the packets handed back, from the one the program reads next. */
+static UINT32 capture_ready(struct stream *self)
+{
+	UINT32 ready = 0;
+	for (UINT32 step = 0; step < self->packet_count; ++step) {
+		const UINT32 index = (self->head + step) % self->packet_count;
+		if (!(((volatile WAVEHDR *)self->packets + index)->dwFlags & WHDR_DONE))
+			break;
+		ready += capture_frames(self, index);
+	}
+	return ready;
+}
+
+static HRESULT WINAPI capture_buffer(IAudioCaptureClient *iface, BYTE **data, UINT32 *frames, DWORD *flags, UINT64 *position,
+	UINT64 *counter)
+{
+	struct stream *self = OWNER(struct stream, capture, iface);
+	if (!data || !frames || !flags)
+		return E_POINTER;
+	*data = NULL;
+	*frames = 0;
+	*flags = 0;
+	EnterCriticalSection(&self->lock);
+	HRESULT result = S_OK;
+	if (self->pending)
+		result = E_OUT_OF_ORDER;
+	else if (!(*frames = capture_frames(self, self->head)))
+		result = S_BUFFER_EMPTY;
+	else {
+		*data = (BYTE *)self->packets[self->head].lpData;
+		self->pending = *frames;
+		if (position)
+			*position = self->released;
+		if (counter) {
+			LARGE_INTEGER now, frequency;
+			QueryPerformanceCounter(&now);
+			QueryPerformanceFrequency(&frequency);
+			*counter = (UINT64)((double)now.QuadPart * 10000000.0 / (double)frequency.QuadPart);
+		}
+	}
+	LeaveCriticalSection(&self->lock);
+	return result;
+}
+
+/* A packet released whole goes back to the wave input to be filled again; none released leaves it to be read once more. */
+static HRESULT WINAPI capture_done(IAudioCaptureClient *iface, UINT32 frames)
+{
+	struct stream *self = OWNER(struct stream, capture, iface);
+	EnterCriticalSection(&self->lock);
+	HRESULT result = S_OK;
+	if (!self->pending)
+		result = frames ? E_OUT_OF_ORDER : S_OK;
+	else if (frames && frames != self->pending)
+		result = E_INVALID_SIZE;
+	else {
+		if (frames) {
+			WAVEHDR *packet = self->packets + self->head;
+			waveInAddBuffer(self->wave_in, packet, sizeof(*packet));
+			self->head = (self->head + 1) % self->packet_count;
+			self->released += frames;
+		}
+		self->pending = 0;
+	}
+	LeaveCriticalSection(&self->lock);
+	return result;
+}
+
+static HRESULT WINAPI capture_packet_size(IAudioCaptureClient *iface, UINT32 *frames)
+{
+	struct stream *self = OWNER(struct stream, capture, iface);
+	if (!frames)
+		return E_POINTER;
+	EnterCriticalSection(&self->lock);
+	*frames = capture_frames(self, self->head);
+	LeaveCriticalSection(&self->lock);
+	return S_OK;
+}
+
+static IAudioCaptureClientVtbl capture_table = {capture_query, capture_reference, capture_release, capture_buffer,
+	capture_done, capture_packet_size};
+
 /* The clock counts bytes of the stream's format, and stands where the wave output says the speaker is. */
 static HRESULT WINAPI clock_frequency(IAudioClock *iface, UINT64 *frequency)
 {
@@ -1188,8 +1382,12 @@ static HRESULT WINAPI clock_position(IAudioClock *iface, UINT64 *position, UINT6
 	if (!position)
 		return E_POINTER;
 	EnterCriticalSection(&self->lock);
-	stream_taken(self);
-	*position = self->speaker * self->format->nBlockAlign;
+	if (self->input)
+		*position = (self->released + capture_ready(self)) * self->format->nBlockAlign;
+	else {
+		stream_taken(self);
+		*position = self->speaker * self->format->nBlockAlign;
+	}
 	LeaveCriticalSection(&self->lock);
 	if (counter) {
 		LARGE_INTEGER now, frequency;
@@ -1269,13 +1467,15 @@ static HRESULT WINAPI levels_get_all(IAudioStreamVolume *iface, UINT32 count, fl
 static IAudioStreamVolumeVtbl levels_table = {levels_query, levels_reference, levels_release, levels_count, levels_set, levels_get,
 	levels_set_all, levels_get_all};
 
-static HRESULT new_stream(void **out)
+static HRESULT new_stream(BOOL input, void **out)
 {
 	struct stream *self = ALLOC(sizeof(*self));
 	if (!self)
 		return E_OUTOFMEMORY;
+	self->input = input;
 	self->client.lpVtbl = &client_table;
 	self->render.lpVtbl = &render_table;
+	self->capture.lpVtbl = &capture_table;
 	self->clock.lpVtbl = &clock_table;
 	self->volume.lpVtbl = &levels_table;
 	self->references = 1;
@@ -1287,11 +1487,10 @@ static HRESULT new_stream(void **out)
 	return S_OK;
 }
 
-/* ---- The output device. ---- */
-
-static HRESULT WINAPI endpoint_flow_query(IMMEndpoint *iface, REFIID iid, void **out);
+/* ---- The two devices. ---- */
 
 static HRESULT WINAPI device_query(IMMDevice *iface, REFIID iid, void **out);
+static HRESULT WINAPI endpoint_flow_query(IMMEndpoint *iface, REFIID iid, void **out);
 
 static HRESULT WINAPI device_activate(IMMDevice *iface, REFIID iid, DWORD context, PROPVARIANT *parameters, void **out)
 {
@@ -1299,7 +1498,7 @@ static HRESULT WINAPI device_activate(IMMDevice *iface, REFIID iid, DWORD contex
 		return E_POINTER;
 	*out = NULL;
 	if (same(iid, &IID_IAudioClient) || same(iid, &IID_IAudioClient2) || same(iid, &IID_IAudioClient3))
-		return new_stream(out);
+		return new_stream(OWNER(struct device, device, iface)->flow == eCapture, out);
 	if (same(iid, &IID_IAudioSessionManager) || same(iid, &IID_IAudioSessionManager2)) {
 		*out = &session_manager;
 		return S_OK;
@@ -1315,11 +1514,11 @@ static HRESULT WINAPI device_properties(IMMDevice *iface, DWORD access, IPropert
 {
 	if (!out)
 		return E_POINTER;
-	*out = &device_store;
+	*out = &OWNER(struct device, device, iface)->store;
 	return S_OK;
 }
 
-static HRESULT WINAPI device_id(IMMDevice *iface, LPWSTR *id) { return text_out(render_id, id); }
+static HRESULT WINAPI device_id(IMMDevice *iface, LPWSTR *id) { return text_out(OWNER(struct device, device, iface)->id, id); }
 
 static HRESULT WINAPI device_state(IMMDevice *iface, DWORD *state)
 {
@@ -1329,32 +1528,33 @@ static HRESULT WINAPI device_state(IMMDevice *iface, DWORD *state)
 	return S_OK;
 }
 
-static IMMDeviceVtbl device_table = {device_query, (void *)static_reference, (void *)static_release, device_activate, device_properties,
-	device_id, device_state};
+static const IMMDeviceVtbl device_table = {device_query, (void *)static_reference, (void *)static_release, device_activate,
+	device_properties, device_id, device_state};
 
 static HRESULT WINAPI endpoint_flow(IMMEndpoint *iface, EDataFlow *flow)
 {
 	if (!flow)
 		return E_POINTER;
-	*flow = eRender;
+	*flow = OWNER(struct device, endpoint, iface)->flow;
 	return S_OK;
 }
 
-static IMMEndpointVtbl endpoint_flow_table = {endpoint_flow_query, (void *)static_reference, (void *)static_release, endpoint_flow};
+static const IMMEndpointVtbl endpoint_flow_table = {endpoint_flow_query, (void *)static_reference, (void *)static_release, endpoint_flow};
 
-static struct {
-	IMMDevice device;
-	IMMEndpoint endpoint;
-} speakers = {{&device_table}, {&endpoint_flow_table}};
+static struct device speakers = {{(IMMDeviceVtbl *)&device_table}, {(IMMEndpointVtbl *)&endpoint_flow_table},
+	{(IPropertyStoreVtbl *)&store_table}, eRender, render_id, L"Speakers (Raven)", L"Speakers", Speakers};
+static struct device microphone = {{(IMMDeviceVtbl *)&device_table}, {(IMMEndpointVtbl *)&endpoint_flow_table},
+	{(IPropertyStoreVtbl *)&store_table}, eCapture, capture_id, L"Microphone (Raven Audio)", L"Microphone", Microphone};
 
 static HRESULT WINAPI device_query(IMMDevice *iface, REFIID iid, void **out)
 {
+	struct device *self = OWNER(struct device, device, iface);
 	if (!out)
 		return E_POINTER;
 	if (same(iid, &IID_IUnknown) || same(iid, &IID_IMMDevice))
-		*out = &speakers.device;
+		*out = &self->device;
 	else if (same(iid, &IID_IMMEndpoint))
-		*out = &speakers.endpoint;
+		*out = &self->endpoint;
 	else {
 		*out = NULL;
 		return E_NOINTERFACE;
@@ -1364,14 +1564,15 @@ static HRESULT WINAPI device_query(IMMDevice *iface, REFIID iid, void **out)
 
 static HRESULT WINAPI endpoint_flow_query(IMMEndpoint *iface, REFIID iid, void **out)
 {
-	return device_query(&speakers.device, iid, out);
+	return device_query(&OWNER(struct device, endpoint, iface)->device, iid, out);
 }
 
-/* ---- The list of output devices, the default one alone, or of input devices, none. ---- */
+/* ---- The lists of devices: of one flow, of both, or none when no active device is asked for. ---- */
 
 struct list {
 	IMMDeviceCollection iface;
-	BOOL holds_speakers;
+	UINT count;
+	struct device *items[2];
 };
 
 static HRESULT WINAPI list_query(IMMDeviceCollection *iface, REFIID iid, void **out)
@@ -1390,23 +1591,26 @@ static HRESULT WINAPI list_count(IMMDeviceCollection *iface, UINT *count)
 {
 	if (!count)
 		return E_POINTER;
-	*count = OWNER(struct list, iface, iface)->holds_speakers ? 1 : 0;
+	*count = OWNER(struct list, iface, iface)->count;
 	return S_OK;
 }
 
 static HRESULT WINAPI list_item(IMMDeviceCollection *iface, UINT index, IMMDevice **device)
 {
+	const struct list *self = OWNER(struct list, iface, iface);
 	if (!device)
 		return E_POINTER;
 	*device = NULL;
-	if (index || !OWNER(struct list, iface, iface)->holds_speakers)
+	if (index >= self->count)
 		return E_INVALIDARG;
-	*device = &speakers.device;
+	*device = &self->items[index]->device;
 	return S_OK;
 }
 
-static IMMDeviceCollectionVtbl list_table = {list_query, (void *)static_reference, (void *)static_release, list_count, list_item};
-static struct list outputs = {{&list_table}, TRUE}, nothing = {{&list_table}, FALSE};
+static const IMMDeviceCollectionVtbl list_table = {list_query, (void *)static_reference, (void *)static_release, list_count, list_item};
+static struct list outputs = {{(IMMDeviceCollectionVtbl *)&list_table}, 1, {&speakers}},
+	inputs = {{(IMMDeviceCollectionVtbl *)&list_table}, 1, {&microphone}},
+	both = {{(IMMDeviceCollectionVtbl *)&list_table}, 2, {&speakers, &microphone}}, nothing = {{(IMMDeviceCollectionVtbl *)&list_table}};
 
 /* ---- The enumerator. ---- */
 
@@ -1428,7 +1632,7 @@ static HRESULT WINAPI enumerator_list(IMMDeviceEnumerator *iface, EDataFlow flow
 		return E_POINTER;
 	if ((flow != eRender && flow != eCapture && flow != eAll) || (mask & ~DEVICE_STATEMASK_ALL))
 		return E_INVALIDARG;
-	*out = flow != eCapture && (mask & DEVICE_STATE_ACTIVE) ? &outputs.iface : &nothing.iface;
+	*out = !(mask & DEVICE_STATE_ACTIVE) ? &nothing.iface : flow == eRender ? &outputs.iface : flow == eCapture ? &inputs.iface : &both.iface;
 	return S_OK;
 }
 
@@ -1439,9 +1643,7 @@ static HRESULT WINAPI enumerator_default(IMMDeviceEnumerator *iface, EDataFlow f
 	*out = NULL;
 	if ((flow != eRender && flow != eCapture) || (unsigned)role > eCommunications)
 		return E_INVALIDARG;
-	if (flow == eCapture)
-		return E_NOT_FOUND;
-	*out = &speakers.device;
+	*out = flow == eCapture ? &microphone.device : &speakers.device;
 	return S_OK;
 }
 
@@ -1450,13 +1652,12 @@ static HRESULT WINAPI enumerator_device(IMMDeviceEnumerator *iface, LPCWSTR id, 
 	if (!id || !out)
 		return E_POINTER;
 	*out = NULL;
-	for (UINT32 index = 0;; ++index) {
-		if (id[index] != render_id[index])
-			return E_NOT_FOUND;
-		if (!id[index])
-			break;
-	}
-	*out = &speakers.device;
+	if (!lstrcmpW(id, render_id))
+		*out = &speakers.device;
+	else if (!lstrcmpW(id, capture_id))
+		*out = &microphone.device;
+	else
+		return E_NOT_FOUND;
 	return S_OK;
 }
 
