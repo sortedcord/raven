@@ -166,7 +166,7 @@ def main():
                    "OpenRegStream", "SHOpenRegStreamW", "SHOpenRegStreamA", "SHOpenRegStream2W", "SHOpenRegStream2A", "InitNetworkAddressControl",
                    "RoGetActivationFactory", "RoActivateInstance", "RoGetAgileReference", "RoFailFastWithErrorContext", "RoFailFastWithErrorContextInternal2", "CoCreateFreeThreadedMarshaler",
                    "SHGetDesktopFolder", "SHCreateItemFromIDList", "SHCreateShellItem", "CreateFileMoniker", "SHLoadIndirectString", "SHGetPropertyStoreFromParsingName", "ILGetSize", "ILGetNext", "ILFindLastID", "ILClone", "ILCloneFirst", "ILCombine", "ILFree", "ILCreateFromPathW", "SHILCreateFromPath", "SHParseDisplayName", "SHBindToParent", "SHGetDataFromIDListW", "ILIsEqual",
-                   "CreateErrorInfo", "SetErrorInfo", "GetErrorInfo", "CoWaitForMultipleHandles", "OleGetClipboard", "OleSetClipboard", "ReleaseStgMedium", "OleRun",
+                   "CreateErrorInfo", "SetErrorInfo", "GetErrorInfo", "RoOriginateError", "RoOriginateErrorW", "RoOriginateLanguageException", "RoTransformError", "RoTransformErrorW", "GetRestrictedErrorInfo", "SetRestrictedErrorInfo", "RoGetMatchingRestrictedErrorInfo", "RoCaptureErrorContext", "RoClearError", "CoWaitForMultipleHandles", "OleGetClipboard", "OleSetClipboard", "ReleaseStgMedium", "OleRun",
                    "CoRegisterClassObject", "CoRevokeClassObject", "CoResumeClassObjects", "CoSuspendClassObjects", "CoAddRefServerProcess", "CoReleaseServerProcess",
                    "SHGetFileInfoW", "SHGetFileInfoA", "wnsprintfW", "wnsprintfA", "wvnsprintfW", "wvnsprintfA",
                    "RegisterDragDrop", "RevokeDragDrop", "DoDragDrop", "OleDuplicateData")
