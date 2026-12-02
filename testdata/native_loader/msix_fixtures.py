@@ -57,6 +57,7 @@ TYPES = b"""<?xml version="1.0" encoding="utf-8"?>
   <Default Extension="exe" ContentType="application/octet-stream"/>
   <Default Extension="dll" ContentType="application/x-msdownload"/>
   <Default Extension="png" ContentType="image/png"/>
+  <Default Extension="xaml" ContentType="application/xml"/>
   <Override PartName="/AppxManifest.xml" ContentType="application/vnd.ms-appx.manifest+xml"/>
   <Override PartName="/AppxBlockMap.xml" ContentType="application/vnd.ms-appx.blockmap+xml"/>
   <Override PartName="/AppxSignature.p7x" ContentType="application/vnd.ms-appx.signature"/>
@@ -202,10 +203,11 @@ def contents(entries, **form):
     return writer, records, files, hashes
 
 
-def package(executable, view, arch, directory, openssl, library):
+def package(executable, view, arch, directory, openssl, library, markup=()):
     manifest = MANIFEST.format(publisher=PUBLISHER, arch=arch).encode()
     writer, records, files, hashes = contents((("app.exe", executable), ("view.exe", view), ("Store.png", png(50)),
-                                               ("Tile.png", png(150)), ("Small.png", png(44)), ("AppxManifest.xml", manifest)))
+                                               ("Tile.png", png(150)), ("Small.png", png(44)), ("AppxManifest.xml", manifest),
+                                               *((p.name, p.read_bytes()) for p in markup)))
     # A framework package, as the Windows App SDK runtime is one: no application, only files other packages use.
     # Its block map has the hashes of whole files, which the signature covers too: one that does not match its file is refused.
     framework_files = (("Store.png", png(50)), ("raven-framework.dll", library), ("AppxManifest.xml", FRAMEWORK.format(publisher=PUBLISHER, arch=arch).encode()))
@@ -264,7 +266,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "--run":
         raven, client, directory = sys.argv[2:]
         sys.exit(run_test(raven, client, Path(directory)))
-    executable, view, architecture, output, openssl, library = sys.argv[1:]
+    executable, view, architecture, output, openssl, library, *markup = sys.argv[1:]
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
-    package(Path(executable).read_bytes(), Path(view).read_bytes(), architecture, output, openssl, Path(library).read_bytes())
+    package(Path(executable).read_bytes(), Path(view).read_bytes(), architecture, output, openssl, Path(library).read_bytes(),
+            tuple(map(Path, markup)))

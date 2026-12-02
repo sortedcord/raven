@@ -256,6 +256,9 @@ void panel_each_child(IUnknown *children, void (*visit)(struct element *child, v
 BOOL panels_start(void);
 extern struct object panel_class, grid_class;
 
+/* markup.c: populate the given component from loose packaged markup. */
+HRESULT markup_load(IInspectable *component, IInspectable *locator);
+
 /* application.c: Windows.UI.Xaml.Application. application_requested_theme is the app's ApplicationTheme, Dark before it has an
  * application. */
 extern struct object application_class;

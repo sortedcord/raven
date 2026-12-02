@@ -14,7 +14,7 @@
  *   theme can only be set while the app starts.
  * - Exit ends the app through CoreApplication.Exit.
  * - Resources is a resource dictionary (resources.c), made when first asked for.
- * - DebugSettings and LoadComponent are not served yet. UnhandledException, Suspending and Resuming keep their handlers and are
+ * - DebugSettings is not served yet. LoadComponent reads loose packaged markup (markup.c). UnhandledException, Suspending and Resuming keep their handlers and are
  *   not raised. */
 #include "xaml.h"
 
@@ -357,12 +357,13 @@ static HRESULT WINAPI application_start(void *iface, IUnknown *callback)
 
 static HRESULT WINAPI application_load_component(void *iface, IInspectable *component, IInspectable *locator)
 {
-	return missing("Application.LoadComponent");
+	return markup_load(component, locator);
 }
 
 static HRESULT WINAPI application_load_component_at(void *iface, IInspectable *component, IInspectable *locator, INT32 location)
 {
-	return missing("Application.LoadComponent");
+	if (location == 1) return missing("LoadComponent with a nested resource location");
+	return location == 0 ? markup_load(component, locator) : E_INVALIDARG;
 }
 
 TABLE(application_factory_table, 0, INSPECTABLE, (const void *)application_activate);

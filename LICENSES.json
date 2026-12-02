@@ -445,6 +445,7 @@
         "native/guest/raven-xaml/dependency.c",
         "native/guest/raven-xaml/element.c",
         "native/guest/raven-xaml/interfaces.txt",
+        "native/guest/raven-xaml/markup.c",
         "native/guest/raven-xaml/panel.c",
         "native/guest/raven-xaml/resources.c",
         "native/guest/raven-xaml/tree.c",
