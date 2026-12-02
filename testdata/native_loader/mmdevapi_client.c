@@ -94,12 +94,14 @@ static int activate_through(activate_async activate, const WCHAR *path, HRESULT 
 	IAudioClient *client = NULL;
 	if (handler.activated && FAILED(IUnknown_QueryInterface(handler.activated, &IID_IAudioClient, (void **)&client)))
 		return 4;
+	int failure = 0;
 	if (capture) {
 		IAudioCaptureClient *input = NULL;
 		if (IAudioClient_Initialize(client, AUDCLNT_SHAREMODE_SHARED, 0, 0, 0, &stereo, NULL) != S_OK ||
 			IAudioClient_GetService(client, &IID_IAudioCaptureClient, (void **)&input) != S_OK || !input)
-			return 6;
-		IAudioCaptureClient_Release(input);
+			failure = 6;
+		if (input)
+			IAudioCaptureClient_Release(input);
 	}
 	if (client)
 		IAudioClient_Release(client);
@@ -110,7 +112,7 @@ static int activate_through(activate_async activate, const WCHAR *path, HRESULT 
 	for (int wait = 0; wait < 100 && handler.references != 1; ++wait)
 		Sleep(10);
 	CloseHandle(handler.done);
-	return handler.references == 1 ? 0 : 5;
+	return handler.references == 1 ? failure : 5;
 }
 
 static const WCHAR render_class[] = L"{e6327cad-dcec-4949-ae8a-991e976a79d2}";
@@ -123,7 +125,8 @@ static int activate_endpoint(activate_async activate, IMMDevice *device, BOOL ca
 	if (activate_through(activate, interface_class, S_OK, capture))
 		return 1;
 	LPWSTR id = NULL;
-	WCHAR path[160] = L"\\\\?\\SWD#MMDEVAPI#";
+	WCHAR path[160];
+	lstrcpyW(path, L"\\\\?\\SWD#MMDEVAPI#");
 	if (FAILED(IMMDevice_GetId(device, &id)) || !id)
 		return 2;
 	if (activate_through(activate, id, S_OK, capture))
