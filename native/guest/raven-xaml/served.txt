@@ -1,0 +1,8 @@
+# The classes whose dependency properties scripts/generate-xaml-types.py writes the accessors of (xaml_served.h), with every property's
+# default as its documentation states it: a value in the text XAML takes, "" for an empty string, or null.
+Windows.UI.Xaml.Controls.TextBox Text="" MaxLength=0 IsReadOnly=False AcceptsReturn=False TextAlignment=Left TextWrapping=NoWrap IsSpellCheckEnabled=True IsTextPredictionEnabled=True InputScope=null
+# PasswordChar's documentation gives a bullet (U+25CF) as the default.
+Windows.UI.Xaml.Controls.PasswordBox Password="" PasswordChar=● IsPasswordRevealButtonEnabled=False MaxLength=0
+# ClickMode's documentation gives no default; WinUI leaves it at the enumeration's zero, Release.
+Windows.UI.Xaml.Controls.Primitives.ButtonBase ClickMode=Release IsPointerOver=False IsPressed=False Command=null CommandParameter=null
+Windows.UI.Xaml.Controls.Button

@@ -4,7 +4,7 @@
 /* Converting the text of a XAML attribute into a value of the type a member holds, as XAML's type converters do, after the XAML
  * documentation of each type's attribute syntax.
  *
- * - String and Object take the text as a string.
+ * - String and Object take the text as a string; Char16 a single character.
  * - Double and Single take a number, or "Auto" (NaN, as FrameworkElement.Width's documentation says of it), "NaN", "Infinity" and
  *   "-Infinity"; the integers take a decimal number; Boolean takes "True" or "False". Letter case does not matter in names.
  * - An enumeration takes the name of one of its values, or its number; a set of flags takes names separated by commas.
@@ -294,6 +294,11 @@ HRESULT convert_text(const WCHAR *type, const WCHAR *given, IInspectable **out)
 		if (FAILED(result))
 			return result;
 		return is_signed ? box_int32((INT32)value, out) : box_uint32((UINT32)value, out);
+	}
+	if (!lstrcmpW(type, L"Char16")) {
+		if (length != 1)
+			return E_INVALIDARG;
+		return box_char16(text[0], out);
 	}
 	if (!lstrcmpW(type, L"Boolean")) {
 		if (same_name(text, length, L"True"))

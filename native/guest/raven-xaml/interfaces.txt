@@ -81,3 +81,13 @@ Windows.UI.Xaml.Media.IFontFamilyFactory
 Windows.UI.Xaml.Controls.ISwapChainBackgroundPanel
 Windows.UI.Xaml.Controls.ISwapChainBackgroundPanelFactory
 Windows.UI.Xaml.Media.ICompositionTargetStatics
+Windows.UI.Xaml.Controls.ITextBox
+Windows.UI.Xaml.Controls.ITextBoxStatics
+Windows.UI.Xaml.Controls.ITextBoxFactory
+Windows.UI.Xaml.Controls.IPasswordBox
+Windows.UI.Xaml.Controls.IPasswordBoxStatics
+Windows.UI.Xaml.Controls.Primitives.IButtonBase
+Windows.UI.Xaml.Controls.Primitives.IButtonBaseStatics
+Windows.UI.Xaml.Controls.Primitives.IButtonBaseFactory
+Windows.UI.Xaml.Controls.IButton
+Windows.UI.Xaml.Controls.IButtonFactory
