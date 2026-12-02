@@ -3,7 +3,9 @@
 // element that already has a parent and anything that is not an element, and letting its old content go; a ContentControl the app
 // composes, whose OnContentChanged override hears of each change and whose element content becomes its child; IsEnabledChanged raised
 // once for a change; Focus refusing Unfocused and answering false for a control that is not a tab stop; no template applied; FontSize,
-// DataContext and FlowDirection inherited through a grid until a control has its own. The exit code names the first check that failed.
+// DataContext and FlowDirection inherited through a grid until a control has its own; TextBox and PasswordBox with their documented
+// defaults and TextBox's selection; a Button that is a ButtonBase and a ContentControl, keeping its Click handlers. The exit code names
+// the first check that failed.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -12,6 +14,7 @@ __declspec(dllimport) HRESULT WINAPI RoGetActivationFactory(void *name, const GU
 __declspec(dllimport) HRESULT WINAPI RoActivateInstance(void *name, void **instance);
 __declspec(dllimport) HRESULT WINAPI WindowsCreateString(const WCHAR *text, UINT32 length, void **string);
 __declspec(dllimport) HRESULT WINAPI WindowsDeleteString(void *string);
+__declspec(dllimport) const WCHAR *WINAPI WindowsGetStringRawBuffer(void *string, UINT32 *length);
 
 typedef struct {
 	void **table;
@@ -359,6 +362,109 @@ struct app {
 static struct app the_app;
 static int launched;
 
+static const GUID text_box_iid = {0xe48f5a8b, 0x1dff, 0x4352, {0xa1, 0xf4, 0xe5, 0x16, 0x51, 0x4e, 0xc8, 0x82}};
+static const GUID password_box_iid = {0x02b9aa11, 0x0b47, 0x4e7d, {0xad, 0x91, 0x3a, 0x41, 0x68, 0xed, 0x23, 0x0d}};
+static const GUID button_base_iid = {0xfa002c1a, 0x494e, 0x46cf, {0x91, 0xd4, 0xe1, 0x4a, 0x8d, 0x79, 0x86, 0x74}};
+static const GUID button_iid = {0x280335ae, 0x5570, 0x46c7, {0x8e, 0x0b, 0x60, 0x2b, 0xe7, 0x12, 0x29, 0xa2}};
+static const GUID content_control_iid = {0xa26dd1dc, 0xcd44, 0x435c, {0xbe, 0x94, 0x01, 0xd6, 0x24, 0x1c, 0x23, 0x1c}};
+
+typedef HRESULT (WINAPI *text_method)(object *, void **);
+typedef HRESULT (WINAPI *set_text_method)(object *, void *);
+typedef HRESULT (WINAPI *set_number_method)(object *, INT32);
+typedef HRESULT (WINAPI *select_method)(object *, INT32, INT32);
+
+static BOOL text_is(object *self, int slot, const WCHAR *expected)
+{
+	void *text = NULL;
+	if (METHOD(self, slot, text_method)(self, &text) != S_OK)
+		return FALSE;
+	const WCHAR *raw = WindowsGetStringRawBuffer(text, NULL);
+	BOOL same_text = !lstrcmpW(raw ? raw : L"", expected);
+	WindowsDeleteString(text);
+	return same_text;
+}
+
+static BOOL number_is(object *self, int slot, INT32 expected)
+{
+	INT32 value = -12345;
+	return METHOD(self, slot, number_method)(self, &value) == S_OK && value == expected;
+}
+
+static BOOL flag_is(object *self, int slot, BYTE expected)
+{
+	BYTE value = 2;
+	return METHOD(self, slot, flag_method)(self, &value) == S_OK && value == expected;
+}
+
+static BOOL set_text(object *self, int slot, const WCHAR *text)
+{
+	void *string_value = string(text);
+	HRESULT result = METHOD(self, slot, set_text_method)(self, string_value);
+	WindowsDeleteString(string_value);
+	return result == S_OK;
+}
+
+/* TextBox's documented defaults, and its selection over its text. */
+static void check_text_box(void)
+{
+	object *box = as(activate(L"Windows.UI.Xaml.Controls.TextBox"), &text_box_iid);
+	if (!box || !as(box, &control)) {
+		fail(60);
+		return;
+	}
+	/* Text "", MaxLength 0, IsReadOnly false, TextWrapping NoWrap (1), IsSpellCheckEnabled true. */
+	if (!text_is(box, 6, L"") || !number_is(box, 14, 0) || !flag_is(box, 16, 0) || !number_is(box, 22, 1) || !flag_is(box, 24, 1))
+		fail(61);
+	if (!set_text(box, 7, L"hello world") || METHOD(box, 36, select_method)(box, 6, 5) != S_OK || !text_is(box, 8, L"world") ||
+		!number_is(box, 12, 6) || !number_is(box, 10, 5))
+		fail(62);
+	/* SelectedText replaces the selection and leaves the caret after it. */
+	if (!set_text(box, 9, L"there") || !text_is(box, 6, L"hello there") || !number_is(box, 12, 11) || !number_is(box, 10, 0))
+		fail(63);
+	/* A selection past the text stays within it, and a negative one is refused. */
+	if (METHOD(box, 36, select_method)(box, 8, 50) != S_OK || !number_is(box, 12, 8) || !number_is(box, 10, 3) ||
+		METHOD(box, 36, select_method)(box, -1, 2) != E_INVALIDARG || METHOD(box, 13, set_number_method)(box, -3) != E_INVALIDARG)
+		fail(64);
+	if (!set_text(box, 7, L"hi") || !number_is(box, 12, 2) || !number_is(box, 10, 0) || METHOD(box, 37, plain_method)(box) != S_OK ||
+		!number_is(box, 12, 0) || !number_is(box, 10, 2) || !text_is(box, 8, L"hi"))
+		fail(65);
+}
+
+/* PasswordBox's documented defaults. */
+static void check_password_box(void)
+{
+	object *box = as(activate(L"Windows.UI.Xaml.Controls.PasswordBox"), &password_box_iid);
+	if (!box) {
+		fail(66);
+		return;
+	}
+	if (!text_is(box, 6, L"") || !text_is(box, 8, L"\x25cf") || !flag_is(box, 10, 0) || !number_is(box, 12, 0) ||
+		!set_text(box, 7, L"secret") || !text_is(box, 6, L"secret") || METHOD(box, 18, plain_method)(box) != S_OK)
+		fail(67);
+}
+
+static HRESULT WINAPI on_click(struct delegate *self, object *sender, object *arguments) { return S_OK; }
+static void *click_table[] = {delegate_query, delegate_add, delegate_release, on_click};
+static struct delegate click_handler = {click_table, 1};
+
+/* A Button is a ButtonBase and a ContentControl with ButtonBase's documented defaults, and keeps its Click handlers. */
+static void check_button(void)
+{
+	object *button = activate(L"Windows.UI.Xaml.Controls.Button"), *base = as(button, &button_base_iid), *command = (object *)1;
+	INT64 token = 0;
+	if (!button || !as(button, &button_iid) || !base || !as(button, &content_control_iid)) {
+		fail(68);
+		return;
+	}
+	/* ClickMode Release (0), IsPointerOver and IsPressed false, no Command. */
+	if (!number_is(base, 6, 0) || !flag_is(base, 8, 0) || !flag_is(base, 9, 0) || METHOD(base, 10, object_method)(base, &command) != S_OK ||
+		command)
+		fail(69);
+	if (METHOD(base, 14, event_method)(base, (object *)&click_handler, &token) != S_OK || click_handler.refs != 2 ||
+		METHOD(base, 15, HRESULT (WINAPI *)(object *, INT64))(base, token) != S_OK || click_handler.refs != 1)
+		fail(70);
+}
+
 static HRESULT WINAPI app_query(object *self, const GUID *iid, void **out)
 {
 	if (same(iid, &unknown) || same(iid, &inspectable))
@@ -382,6 +488,9 @@ static HRESULT WINAPI on_launched(object *self, object *arguments)
 	check_page();
 	check_content_control();
 	check_inheritance();
+	check_text_box();
+	check_password_box();
+	check_button();
 	if (METHOD(statics, 6, object_method)(statics, &app) == S_OK && app)
 		METHOD(app, 17, plain_method)(app);
 	return S_OK;

@@ -6902,7 +6902,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                 # on raven-twinapi's objects (object.c) and reaching its app model through the classes it serves.
                 set(xaml_source ${PROJECT_SOURCE_DIR}/native/guest/raven-xaml)
                 set(xaml_sources ${xaml_source}/xaml.c ${xaml_source}/composable.c ${xaml_source}/application.c ${xaml_source}/window.c
-                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c ${xaml_source}/resources.c ${xaml_source}/markup.c ${xaml_source}/namescope.c ${xaml_source}/types.c ${xaml_source}/convert.c ${xaml_source}/media.c ${xaml_source}/style.c ${xaml_source}/template.c ${xaml_source}/theme.c ${xaml_source}/present.c ${xaml_source}/served.c
+                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c ${xaml_source}/resources.c ${xaml_source}/markup.c ${xaml_source}/namescope.c ${xaml_source}/types.c ${xaml_source}/convert.c ${xaml_source}/media.c ${xaml_source}/style.c ${xaml_source}/template.c ${xaml_source}/theme.c ${xaml_source}/present.c ${xaml_source}/served.c ${xaml_source}/text.c ${xaml_source}/buttons.c
                     ${twinapi_source}/object.c
                     ${PROJECT_SOURCE_DIR}/native/guest/raven-winrt/winrt.c)
                 # The theme resources raven-xaml carries (native/upstream/winui), as a header of their bytes.
