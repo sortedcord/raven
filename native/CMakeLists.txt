@@ -6902,7 +6902,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                 # on raven-twinapi's objects (object.c) and reaching its app model through the classes it serves.
                 set(xaml_source ${PROJECT_SOURCE_DIR}/native/guest/raven-xaml)
                 set(xaml_sources ${xaml_source}/xaml.c ${xaml_source}/composable.c ${xaml_source}/application.c ${xaml_source}/window.c
-                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c ${xaml_source}/resources.c ${xaml_source}/markup.c ${xaml_source}/namescope.c ${xaml_source}/types.c ${xaml_source}/convert.c ${xaml_source}/media.c ${xaml_source}/style.c ${xaml_source}/template.c ${xaml_source}/theme.c
+                    ${xaml_source}/dependency.c ${xaml_source}/values.c ${xaml_source}/element.c ${xaml_source}/panel.c ${xaml_source}/controls.c ${xaml_source}/tree.c ${xaml_source}/collection.c ${xaml_source}/resources.c ${xaml_source}/markup.c ${xaml_source}/namescope.c ${xaml_source}/types.c ${xaml_source}/convert.c ${xaml_source}/media.c ${xaml_source}/style.c ${xaml_source}/template.c ${xaml_source}/theme.c ${xaml_source}/present.c
                     ${twinapi_source}/object.c
                     ${PROJECT_SOURCE_DIR}/native/guest/raven-winrt/winrt.c)
                 # The theme resources raven-xaml carries (native/upstream/winui), as a header of their bytes.
@@ -6920,7 +6920,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     COMMAND ${RAVEN_MINGW32} ${accprop_flags} "-DTRACE_PREFIX=\"xaml: \"" -DFACES=16 -I${xaml_generated} -Wl,--entry,_DllMain@12,--kill-at,--no-insert-timestamp
                         -o ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll ${xaml_sources} ${PROJECT_SOURCE_DIR}/native/guest/raven-dwrite/crt.c
                         -lxmllite -lshlwapi -luuid -lruntimeobject -lole32 -luser32 -lkernel32 -lgcc
-                    DEPENDS ${xaml_sources} ${xaml_source}/xaml.h ${xaml_source}/xaml_tables.h ${xaml_source}/xaml_types.h ${twinapi_source}/object.h
+                    DEPENDS ${xaml_sources} ${xaml_source}/xaml.h ${xaml_source}/xaml_tables.h ${xaml_source}/xaml_types.h ${xaml_source}/present.h ${twinapi_source}/object.h
                         ${xaml_generated}/theme_resources.h VERBATIM)
                 add_custom_target(xaml_component ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll)
                 set_property(GLOBAL APPEND PROPERTY RAVEN_RUNTIME_COMPONENTS ${CMAKE_CURRENT_BINARY_DIR}/raven-xaml.dll ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-xaml.dll)

@@ -3,7 +3,9 @@
 // arguments of a launch on the thread of the app's view, and finds Window.Current there, over the view's core window: it sets the window's
 // content, listens to its SizeChanged, activates it, resizes it and ends the app with Application.Exit, after which Start returns.
 // Window.Current is null on other threads, and the window's members refuse them. The theme is Dark until the app is activated, and fixed
-// from then on. The exit code names the first check that failed.
+// from then on. A SwapChainBackgroundPanel is the window's content, with its native interface, which refuses other threads; the app
+// ends from the third frame of CompositionTarget.Rendering, whose arguments' RenderingTime moves on. The exit code names the first check
+// that failed.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -11,6 +13,7 @@ __declspec(dllimport) HRESULT WINAPI RoInitialize(int type);
 __declspec(dllimport) HRESULT WINAPI RoGetActivationFactory(void *name, const GUID *iid, void **factory);
 __declspec(dllimport) HRESULT WINAPI WindowsCreateString(const WCHAR *text, UINT32 length, void **string);
 __declspec(dllimport) HRESULT WINAPI WindowsDeleteString(void *string);
+__declspec(dllimport) HRESULT WINAPI RoActivateInstance(void *name, void *out);
 
 /* An interface pointer seen as its table of methods; the first six are IInspectable's. */
 typedef struct {
@@ -45,7 +48,14 @@ static const GUID launch_arguments = {0xfbc93e26, 0xa14a, 0x4b4f, {0x82, 0xb0, 0
 #define LIGHT 0
 #define DARK 1
 
-static int failed, initialized, launched, sized;
+static const GUID composition_target_statics = {0x2b1af03d, 0x1ed2, 0x4b59, {0xbd, 0x00, 0x75, 0x94, 0xee, 0x92, 0x83, 0x2b}};
+static const GUID rendering_arguments = {0x5bf7d30d, 0x9748, 0x4aed, {0x83, 0x80, 0xd7, 0x89, 0x0e, 0xb7, 0x76, 0xa0}};
+static const GUID swap_chain_native = {0x43bebd4e, 0xadd5, 0x4035, {0x8f, 0x85, 0x56, 0x08, 0xd0, 0x8e, 0x9d, 0xc9}};
+static const GUID ui_element = {0x676d0be9, 0xb65c, 0x41c6, {0xba, 0x40, 0x58, 0xcf, 0x87, 0xf2, 0x01, 0xc1}};
+
+static int failed, initialized, launched, sized, frames;
+static INT64 last_time = -1, rendering_token;
+static object *targets;
 static DWORD view_thread;
 static object *statics, *windows, *window_seen;
 
@@ -162,6 +172,35 @@ static HRESULT WINAPI on_size(object *self, object *sender, object *arguments)
 	return S_OK;
 }
 
+static HRESULT WINAPI on_rendering(object *self, object *sender, object *arguments);
+static void *rendering_table[] = {delegate_query, delegate_add, delegate_release, on_rendering};
+static struct delegate rendering_handler = {rendering_table, 1};
+static void end_app(void);
+
+/* Each frame comes on the view's thread, with a null sender and a later RenderingTime; the third ends the app. */
+static HRESULT WINAPI on_rendering(object *self, object *sender, object *arguments)
+{
+	object *rendering = NULL;
+	INT64 time = -1;
+	if (GetCurrentThreadId() != view_thread || sender || !arguments ||
+		METHOD(arguments, 0, query_method)(arguments, &rendering_arguments, (void **)&rendering) != S_OK ||
+		METHOD(rendering, 6, HRESULT (WINAPI *)(object *, INT64 *))(rendering, &time) != S_OK || time < 0 || time <= last_time)
+		fail(50);
+	last_time = time;
+	if (++frames == 3) {
+		if (METHOD(targets, 7, HRESULT (WINAPI *)(object *, INT64))(targets, rendering_token) != S_OK)
+			fail(51);
+		end_app();
+	}
+	return S_OK;
+}
+
+/* The native interface of a swap chain panel belongs to its thread. */
+static DWORD WINAPI native_thread(void *native)
+{
+	return METHOD(native, 3, HRESULT (WINAPI *)(object *, object *))((object *)native, NULL) == RPC_E_WRONG_THREAD ? 0 : 1;
+}
+
 /* Window.Current on another thread is null, and the window's content is refused there. */
 static DWORD WINAPI other_thread(void *window)
 {
@@ -232,9 +271,25 @@ static HRESULT WINAPI on_launched(object *self, object *arguments)
 		METHOD(interop, 3, HRESULT (WINAPI *)(object *, HWND *))(interop, &handle);
 	if (!handle || !SetWindowPos(handle, NULL, 0, 0, 500, 400, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE))
 		fail(29);
-	/* Application.Exit ends the app's loop. */
-	if (METHOD(app, 17, plain_method)(app) != S_OK)
-		fail(32);
+	/* A swap chain panel as the window's content: its native interface takes a swap chain, or none, on this thread only. */
+	void *panel_name = NULL;
+	object *panel = NULL, *panel_ui = NULL, *native = NULL;
+	WindowsCreateString(L"Windows.UI.Xaml.Controls.SwapChainBackgroundPanel", 49, &panel_name);
+	if (RoActivateInstance(panel_name, &panel) != S_OK || !panel || METHOD(panel, 0, query_method)(panel, &ui_element, (void **)&panel_ui) != S_OK ||
+		METHOD(window, 9, put_method)(window, panel_ui) != S_OK || METHOD(panel, 0, query_method)(panel, &swap_chain_native, (void **)&native) != S_OK ||
+		METHOD(native, 3, HRESULT (WINAPI *)(object *, object *))(native, NULL) != S_OK)
+		fail(52);
+	thread = native ? CreateThread(NULL, 0, native_thread, native, 0, NULL) : NULL;
+	code = 99;
+	if (!thread || WaitForSingleObject(thread, 5000) != WAIT_OBJECT_0 || !GetExitCodeThread(thread, &code) || code)
+		fail(53);
+	/* The frames end the app, through Application.Exit. */
+	targets = class_statics(L"Windows.UI.Xaml.Media.CompositionTarget", &composition_target_statics);
+	if (!targets || METHOD(targets, 6, event_method)(targets, (object *)&rendering_handler, &rendering_token) != S_OK) {
+		fail(54);
+		if (METHOD(app, 17, plain_method)(app) != S_OK)
+			fail(32);
+	}
 	return S_OK;
 }
 
@@ -309,6 +364,8 @@ int raven_entry(void)
 		return 6;
 	if (!sized)
 		return 7;
+	if (frames != 3)
+		return 55;
 	/* The window went with the view; the application stays. */
 	window = (object *)1;
 	if (METHOD(windows, 6, object_method)(windows, &window) != S_OK || window)

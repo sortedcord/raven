@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * See LICENSES/MIT.txt.
  */
-/* Windows.UI.Xaml.Controls.Panel and Grid, as their documentation describes them.
+/* Windows.UI.Xaml.Controls.Panel, Grid and SwapChainBackgroundPanel, as their documentation describes them.
  *
  * - A panel's Children is an IVector<UIElement> that makes each element it holds the panel's child: an element is refused (E_INVALIDARG)
  *   when it is not an element, or when it is already the child of an element, and becomes no one's child once taken out. The views and
@@ -9,15 +9,28 @@
  *   serves no one.
  * - Background is a dependency property, unset by default; a panel is not an items host.
  * - Grid's attached properties Row, Column, RowSpan and ColumnSpan default to 0, 0, 1 and 1; GetRow, SetRow and the others read and set
- *   them on an element. A grid has no row or column definitions yet, and nothing is laid out. */
+ *   them on an element. A grid has no row or column definitions yet, and nothing is laid out.
+ * - A SwapChainBackgroundPanel is a Grid that shows the swap chain its ISwapChainBackgroundPanelNative.SetSwapChain is given over its
+ *   window (present.c), as the documentation of DirectX and XAML interop describes it: one swap chain per window, behind the rest, filling
+ *   the client area whatever the layout. SetSwapChain is called on the panel's UI thread (RPC_E_WRONG_THREAD otherwise); a null swap chain
+ *   stops showing one. The panel may be composed. */
 #include "xaml.h"
 #include "xaml_tables.h"
 #include "../raven-winrt/winrt.h"
+#include "present.h"
 
-enum { FACE_PANEL = FACE_ELEMENT_FIRST_OWN, FACE_GRID };
+enum { FACE_PANEL = FACE_ELEMENT_FIRST_OWN, FACE_GRID, FACE_SWAP_CHAIN_PANEL, FACE_SWAP_CHAIN_NATIVE };
+
+/* ISwapChainBackgroundPanelNative of windows.ui.xaml.media.dxinterop.h. */
+static const IID iid_swap_chain_native = {0x43bebd4e, 0xadd5, 0x4035, {0x8f, 0x85, 0x56, 0x08, 0xd0, 0x8e, 0x9d, 0xc9}};
+
+struct swap_chain_panel {
+	struct element base;
+	IUnknown *swap_chain;
+};
 
 static IUnknown *background_property, *items_host_property, *row_property, *column_property, *row_span_property, *column_span_property;
-static const void **panel_table, **grid_table;
+static const void **panel_table, **grid_table, **swap_chain_panel_table;
 
 static const struct winrt_items_kind element_list = {&iid_IVectorView_UIElement, &iid_IIterable_UIElement, &iid_IIterator_UIElement, FALSE,
 	&iid_IVector_UIElement};
@@ -105,8 +118,46 @@ static const struct face_iid grid_iids[] = {{&iid_dependency_object, FACE_DEPEND
 	{&iid_IFrameworkElementOverrides, FACE_FRAMEWORK_OVERRIDES}, {&iid_IPanel, FACE_PANEL}, {&iid_IGrid, FACE_GRID}, {NULL, 0}};
 static const struct kind grid_kind = {"Grid", L"Windows.UI.Xaml.Controls.Grid", grid_iids, destroy_panel};
 
+static void destroy_swap_chain_panel(struct object *base)
+{
+	struct swap_chain_panel *self = (struct swap_chain_panel *)base;
+	if (self->swap_chain) {
+		HWND window = window_handle();
+		if (window)
+			present_swap_chain(window, NULL);
+		release(self->swap_chain);
+	}
+	destroy_panel(base);
+}
+
+static const struct face_iid swap_chain_panel_iids[] = {{&iid_dependency_object, FACE_DEPENDENCY}, {&iid_IUIElement, FACE_UI},
+	{&iid_IUIElementOverrides, FACE_UI_OVERRIDES}, {&iid_IFrameworkElement, FACE_FRAMEWORK},
+	{&iid_IFrameworkElementOverrides, FACE_FRAMEWORK_OVERRIDES}, {&iid_IPanel, FACE_PANEL}, {&iid_IGrid, FACE_GRID},
+	{&iid_ISwapChainBackgroundPanel, FACE_SWAP_CHAIN_PANEL}, {&iid_swap_chain_native, FACE_SWAP_CHAIN_NATIVE}, {NULL, 0}};
+static const struct kind swap_chain_panel_kind = {"SwapChainBackgroundPanel", L"Windows.UI.Xaml.Controls.SwapChainBackgroundPanel",
+	swap_chain_panel_iids, destroy_swap_chain_panel};
+
+static HRESULT WINAPI set_swap_chain(void *iface, IUnknown *swap_chain)
+{
+	struct swap_chain_panel *self = (struct swap_chain_panel *)owner(iface);
+	if (GetCurrentThreadId() != self->base.base.thread)
+		return RPC_E_WRONG_THREAD;
+	HWND window = window_handle();
+	HRESULT result = window ? present_swap_chain(window, swap_chain) : E_UNEXPECTED;
+	if (FAILED(result))
+		return result;
+	reference(swap_chain);
+	release(self->swap_chain);
+	self->swap_chain = swap_chain;
+	return S_OK;
+}
+
+static const void *const swap_chain_native_table[] = {(const void *)(size_t)FACE_SWAP_CHAIN_NATIVE, (const void *)composable_query,
+	(const void *)composable_reference, (const void *)composable_release, (const void *)set_swap_chain};
+
 /* A new panel of a kind, with its children collection. */
-static HRESULT make_panel(const struct kind *kind, size_t faces, IInspectable *outer, IInspectable **inner, void **out, size_t face)
+static HRESULT make_panel(const struct kind *kind, size_t size, size_t faces, IInspectable *outer, IInspectable **inner, void **out,
+	size_t face)
 {
 	const void *const *tables[FACES];
 	if (!out || (outer && !inner))
@@ -116,7 +167,9 @@ static HRESULT make_panel(const struct kind *kind, size_t faces, IInspectable *o
 		tables[place] = element_tables[place];
 	tables[FACE_PANEL] = panel_table;
 	tables[FACE_GRID] = grid_table;
-	struct element *self = make(sizeof *self, kind, tables, faces);
+	tables[FACE_SWAP_CHAIN_PANEL] = swap_chain_panel_table;
+	tables[FACE_SWAP_CHAIN_NATIVE] = swap_chain_native_table + 1;
+	struct element *self = make(size, kind, tables, faces);
 	if (!self)
 		return E_OUTOFMEMORY;
 	HRESULT result = collection_make(&children_kind, self, GetCurrentThreadId(), &self->children);
@@ -129,12 +182,23 @@ static HRESULT make_panel(const struct kind *kind, size_t faces, IInspectable *o
 
 static HRESULT WINAPI panel_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
 {
-	return make_panel(&panel_kind, FACE_PANEL + 1, outer, inner, out, FACE_PANEL);
+	return make_panel(&panel_kind, sizeof(struct element), FACE_PANEL + 1, outer, inner, out, FACE_PANEL);
 }
 
 static HRESULT WINAPI grid_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
 {
-	return make_panel(&grid_kind, FACE_GRID + 1, outer, inner, out, FACE_GRID);
+	return make_panel(&grid_kind, sizeof(struct element), FACE_GRID + 1, outer, inner, out, FACE_GRID);
+}
+
+static HRESULT WINAPI swap_chain_panel_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
+{
+	return make_panel(&swap_chain_panel_kind, sizeof(struct swap_chain_panel), FACE_SWAP_CHAIN_NATIVE + 1, outer, inner, out,
+		FACE_SWAP_CHAIN_PANEL);
+}
+
+static HRESULT WINAPI swap_chain_panel_activate(void *iface, IInspectable **out)
+{
+	return swap_chain_panel_create(iface, NULL, NULL, (void **)out);
 }
 
 static HRESULT WINAPI grid_activate(void *iface, IInspectable **out) { return grid_create(iface, NULL, NULL, (void **)out); }
@@ -199,7 +263,11 @@ static HRESULT WINAPI items_host_identifier(void *iface, IUnknown **out)
 	return S_OK;
 }
 
-struct object panel_class, grid_class;
+struct object panel_class, grid_class, swap_chain_panel_class;
+static const struct face_iid swap_chain_panel_class_iids[] = {{&iid_factory, 0}, {&iid_ISwapChainBackgroundPanelFactory, 1}, {NULL, 0}};
+static const struct kind swap_chain_panel_class_kind = {"SwapChainBackgroundPanel", L"Windows.UI.Xaml.Controls.SwapChainBackgroundPanel",
+	swap_chain_panel_class_iids, NULL};
+TABLE(swap_chain_panel_factory_table, 0, INSPECTABLE, (const void *)swap_chain_panel_activate);
 static const struct face_iid panel_class_iids[] = {{&iid_factory, 0}, {&iid_IPanelFactory, 1}, {&iid_IPanelStatics, 2}, {NULL, 0}};
 static const struct kind panel_class_kind = {"Panel", L"Windows.UI.Xaml.Controls.Panel", panel_class_iids, NULL};
 static const struct face_iid grid_class_iids[] = {{&iid_factory, 0}, {&iid_IGridFactory, 1}, {&iid_IGridStatics, 2}, {NULL, 0}};
@@ -228,6 +296,14 @@ BOOL panels_start(void)
 	column_span_property = property_builtin(L"ColumnSpan", L"Int32", 0, grid, number(1), TRUE);
 	panel_table = table_make(FACE_PANEL, IPanel_stubs, IPanel_methods, composed_inspectable);
 	grid_table = table_make(FACE_GRID, IGrid_stubs, IGrid_methods, composed_inspectable);
+	swap_chain_panel_table = table_make(FACE_SWAP_CHAIN_PANEL, ISwapChainBackgroundPanel_stubs, ISwapChainBackgroundPanel_methods,
+		composed_inspectable);
+	const void **swap_chain_panel_factory = table_make(1, ISwapChainBackgroundPanelFactory_stubs, ISwapChainBackgroundPanelFactory_methods,
+		inspectable_methods);
+	if (!swap_chain_panel_table || !swap_chain_panel_factory)
+		return FALSE;
+	swap_chain_panel_factory[ISwapChainBackgroundPanelFactory_CreateInstance] = (const void *)swap_chain_panel_create;
+	swap_chain_panel_class = (struct object){{swap_chain_panel_factory_table.slots, swap_chain_panel_factory}, &swap_chain_panel_class_kind, 1};
 	const void **panel_factory = table_make(1, IPanelFactory_stubs, IPanelFactory_methods, inspectable_methods);
 	const void **panel_statics = table_make(2, IPanelStatics_stubs, IPanelStatics_methods, inspectable_methods);
 	const void **grid_factory = table_make(1, IGridFactory_stubs, IGridFactory_methods, inspectable_methods);

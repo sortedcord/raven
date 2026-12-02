@@ -2051,4 +2051,41 @@ UNUSED static HRESULT WINAPI IFontFamilyFactory_stub_6(void *self, STUB_WORD a0,
 UNUSED static const void *const IFontFamilyFactory_stubs[IFontFamilyFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
 	(const void *)IFontFamilyFactory_stub_6};
 
+/* Windows.UI.Xaml.Controls.ISwapChainBackgroundPanel */
+static const IID iid_ISwapChainBackgroundPanel UNUSED = {0x1c59db48, 0x8233, 0x4c0c, {0xbc, 0xf5, 0x02, 0xa5, 0xfb, 0x35, 0xae, 0x00}};
+enum {
+	ISwapChainBackgroundPanel_methods = 6
+};
+UNUSED static const void *const ISwapChainBackgroundPanel_stubs[ISwapChainBackgroundPanel_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+};
+
+/* Windows.UI.Xaml.Controls.ISwapChainBackgroundPanelFactory */
+static const IID iid_ISwapChainBackgroundPanelFactory UNUSED = {0x198289d4, 0xc89b, 0x49b2, {0x89, 0x6c, 0x59, 0x17, 0xbf, 0x8a, 0xdc, 0xae}};
+enum {
+	ISwapChainBackgroundPanelFactory_CreateInstance = 6,
+	ISwapChainBackgroundPanelFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI ISwapChainBackgroundPanelFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("ISwapChainBackgroundPanelFactory.CreateInstance"); }
+UNUSED static const void *const ISwapChainBackgroundPanelFactory_stubs[ISwapChainBackgroundPanelFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISwapChainBackgroundPanelFactory_stub_6};
+
+/* Windows.UI.Xaml.Media.ICompositionTargetStatics */
+static const IID iid_ICompositionTargetStatics UNUSED = {0x2b1af03d, 0x1ed2, 0x4b59, {0xbd, 0x00, 0x75, 0x94, 0xee, 0x92, 0x83, 0x2b}};
+enum {
+	ICompositionTargetStatics_add_Rendering = 6,
+	ICompositionTargetStatics_remove_Rendering = 7,
+	ICompositionTargetStatics_add_SurfaceContentsLost = 8,
+	ICompositionTargetStatics_remove_SurfaceContentsLost = 9,
+	ICompositionTargetStatics_methods = 10
+};
+UNUSED static HRESULT WINAPI ICompositionTargetStatics_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ICompositionTargetStatics.add_Rendering"); }
+UNUSED static HRESULT WINAPI ICompositionTargetStatics_stub_7(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ICompositionTargetStatics.remove_Rendering"); }
+UNUSED static HRESULT WINAPI ICompositionTargetStatics_stub_8(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ICompositionTargetStatics.add_SurfaceContentsLost"); }
+UNUSED static HRESULT WINAPI ICompositionTargetStatics_stub_9(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ICompositionTargetStatics.remove_SurfaceContentsLost"); }
+UNUSED static const void *const ICompositionTargetStatics_stubs[ICompositionTargetStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ICompositionTargetStatics_stub_6,
+	(const void *)ICompositionTargetStatics_stub_7,
+	(const void *)ICompositionTargetStatics_stub_8,
+	(const void *)ICompositionTargetStatics_stub_9};
+
 #endif

@@ -9,8 +9,12 @@
  * - Content is the element the app gives the window, the root of the live tree, whose elements hear Loaded and Unloaded (tree.c):
  *   nothing is laid out or drawn yet.
  * - Activated, Closed, SizeChanged and VisibilityChanged are the core window's events, raised with the window as their sender and the core
- *   window's arguments, which are the types XAML's handlers of these events take. */
+ *   window's arguments, which are the types XAML's handlers of these events take.
+ * - Media.CompositionTarget.Rendering is raised once a frame on the UI thread while it has handlers, as its documentation says, with a
+ *   null sender and a RenderingEventArgs whose RenderingTime is the time since the frames began (frame_render, which the view's run loop
+ *   calls, application.c). SurfaceContentsLost keeps its handlers and is never raised: nothing of the device is lost here. */
 #include "xaml.h"
+#include "xaml_tables.h"
 
 static const IID iid_window = {0x3276167d, 0xc9f6, 0x462d, {0x9d, 0xe2, 0xae, 0x4c, 0x1f, 0xd8, 0xc2, 0xe5}};
 static const IID iid_window_statics = {0x93328409, 0x4ea1, 0x4afa, {0x83, 0xdc, 0x0c, 0x4e, 0x73, 0xe8, 0x8b, 0xb1}};
@@ -278,6 +282,69 @@ HRESULT window_dispatcher(IUnknown **out)
 		return RPC_E_WRONG_THREAD;
 	return ((HRESULT (WINAPI *)(void *, IUnknown **))method(current_window->core, CORE_DISPATCHER))(current_window->core, out);
 }
+
+HWND window_handle(void)
+{
+	static const IID iid_core_window_interop = {0x45d64a29, 0xa63e, 0x4cb6, {0xb4, 0x98, 0x57, 0x81, 0xd2, 0x98, 0xcb, 0x4f}};
+	IUnknown *interop = NULL;
+	HWND handle = NULL;
+	if (!current_window || GetCurrentThreadId() != current_window->thread ||
+		FAILED(current_window->core->lpVtbl->QueryInterface(current_window->core, &iid_core_window_interop, (void **)&interop)))
+		return NULL;
+	/* ICoreWindowInterop.get_WindowHandle, its first method after IUnknown's. */
+	((HRESULT (WINAPI *)(void *, HWND *))method(interop, 3))(interop, &handle);
+	release(interop);
+	return handle;
+}
+
+/* CompositionTarget */
+static struct handlers rendering, contents_lost;
+static const IID iid_rendering_arguments = {0x5bf7d30d, 0x9748, 0x4aed, {0x83, 0x80, 0xd7, 0x89, 0x0e, 0xb7, 0x76, 0xa0}};
+
+static HRESULT WINAPI add_rendering(void *iface, void *handler, INT64 *token) { return handlers_add(&rendering, handler, token); }
+static HRESULT WINAPI remove_rendering(void *iface, INT64 token) { return handlers_remove(&rendering, token); }
+static HRESULT WINAPI add_contents_lost(void *iface, void *handler, INT64 *token) { return handlers_add(&contents_lost, handler, token); }
+static HRESULT WINAPI remove_contents_lost(void *iface, INT64 token) { return handlers_remove(&contents_lost, token); }
+
+struct rendering_arguments {
+	struct object base;
+	INT64 time;
+};
+
+static HRESULT WINAPI rendering_time(void *iface, INT64 *out)
+{
+	if (!out)
+		return E_POINTER;
+	*out = ((struct rendering_arguments *)owner(iface))->time;
+	return S_OK;
+}
+
+static void destroy_rendering_arguments(struct object *base) {}
+
+TABLE(rendering_arguments_table, 0, INSPECTABLE, (const void *)rendering_time);
+static const struct face_iid rendering_arguments_iids[] = {{&iid_rendering_arguments, 0}, {NULL, 0}};
+static const struct kind rendering_arguments_kind = {"RenderingEventArgs", L"Windows.UI.Xaml.Media.RenderingEventArgs",
+	rendering_arguments_iids, destroy_rendering_arguments};
+
+BOOL frame_wanted(void) { return rendering.count != 0; }
+
+void frame_render(INT64 time)
+{
+	static const void *const *const tables[] = {rendering_arguments_table.slots};
+	struct rendering_arguments *arguments = make(sizeof *arguments, &rendering_arguments_kind, tables, 1);
+	if (!arguments)
+		return;
+	arguments->time = time;
+	handlers_raise(&rendering, NULL, face_of(&arguments->base, 0));
+	release(face_of(&arguments->base, 0));
+}
+
+TABLE(target_factory_table, 0, FACTORY);
+TABLE(target_statics_table, 1, INSPECTABLE, (const void *)add_rendering, (const void *)remove_rendering, (const void *)add_contents_lost,
+	(const void *)remove_contents_lost);
+static const struct face_iid target_class_iids[] = {{&iid_factory, 0}, {&iid_ICompositionTargetStatics, 1}, {NULL, 0}};
+static const struct kind target_class_kind = {"CompositionTarget", L"Windows.UI.Xaml.Media.CompositionTarget", target_class_iids, NULL};
+struct object composition_target_class = {{target_factory_table.slots, target_statics_table.slots}, &target_class_kind, 1};
 
 /* Window.Current */
 static HRESULT WINAPI window_current(void *iface, void **out)

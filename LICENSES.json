@@ -453,6 +453,8 @@
         "native/guest/raven-xaml/media.c",
         "native/guest/raven-xaml/namescope.c",
         "native/guest/raven-xaml/panel.c",
+        "native/guest/raven-xaml/present.c",
+        "native/guest/raven-xaml/present.h",
         "native/guest/raven-xaml/resources.c",
         "native/guest/raven-xaml/style.c",
         "native/guest/raven-xaml/template.c",
