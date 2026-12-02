@@ -20,7 +20,7 @@
  * - Windows.ApplicationModel.DesignMode: a program never runs inside a designer, so neither design mode is on.
  * - Windows.Media.Devices.MediaDevice: the default audio devices of each role as the device interfaces of their endpoints (the
  *   \\?\SWD#MMDEVAPI#<endpoint>#{interface class} paths DeviceInformation and ActivateAudioInterfaceAsync take), from mmdevapi.dll's
- *   default endpoints, or an empty string where there is none (there is no input device); the selectors that find each kind of
+ *   default endpoints, or an empty string where there is none; the selectors that find each kind of
  *   device by its interface class; device changes keep their handlers and are never raised, as the default device never changes.
  * - Windows.Foundation.PropertyValue: boxes of values, in value.c; Windows.Foundation.Collections.PropertySet, in map.c.
  * - Windows.Storage.StorageFile, StorageFolder, FileIO, Streams.Buffer and Streams.InMemoryRandomAccessStream, in storage.c.
@@ -174,27 +174,30 @@ static HRESULT WINAPI video_selector(void *iface, HSTRING *out) { return selecto
  * 1 as eCommunications 2), or an empty string. */
 static HRESULT default_device(INT32 flow, INT32 role, const WCHAR *interface_class, HSTRING *out)
 {
+	static const WCHAR prefix[] = L"\\\\?\\SWD#MMDEVAPI#";
 	IMMDeviceEnumerator *enumerator = NULL;
 	IMMDevice *device = NULL;
 	WCHAR *id = NULL;
+	HRESULT result = S_OK;
 	if (!out)
 		return E_POINTER;
+	*out = NULL;
 	if (role != 0 && role != 1)
 		return E_INVALIDARG;
-	*out = NULL;
 	if (SUCCEEDED(CoCreateInstance(&clsid_device_enumerator, NULL, CLSCTX_ALL, &iid_device_enumerator, (void **)&enumerator)) &&
 		SUCCEEDED(enumerator->lpVtbl->GetDefaultAudioEndpoint(enumerator, (EDataFlow)flow, role ? eCommunications : eConsole, &device)) &&
 		SUCCEEDED(device->lpVtbl->GetId(device, &id)) && id) {
-		const int length = 17 + lstrlenW(id) + 1 + lstrlenW(interface_class);
+		const size_t length = ARRAYSIZE(prefix) - 1 + lstrlenW(id) + 1 + lstrlenW(interface_class);
 		WCHAR *path = ALLOC((length + 1) * sizeof *path);
 		if (path) {
-			lstrcpyW(path, L"\\\\?\\SWD#MMDEVAPI#");
+			lstrcpyW(path, prefix);
 			lstrcatW(path, id);
 			lstrcatW(path, L"#");
 			lstrcatW(path, interface_class);
-			WindowsCreateString(path, (UINT32)lstrlenW(path), out);
+			result = WindowsCreateString(path, (UINT32)length, out);
 			FREE(path);
-		}
+		} else
+			result = E_OUTOFMEMORY;
 	}
 	if (id)
 		CoTaskMemFree(id);
@@ -202,7 +205,7 @@ static HRESULT default_device(INT32 flow, INT32 role, const WCHAR *interface_cla
 		device->lpVtbl->Release(device);
 	if (enumerator)
 		enumerator->lpVtbl->Release(enumerator);
-	return S_OK;
+	return result;
 }
 
 static HRESULT WINAPI default_capture(void *iface, INT32 role, HSTRING *out) { return default_device(1, role, capture_class, out); }

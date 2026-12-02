@@ -119,7 +119,7 @@ static BOOL text_starts(void *text, const WCHAR *prefix, const WCHAR *suffix)
 	return !lstrcmpiW(raw + length - tail, suffix);
 }
 
-/* MediaDevice: the default output as the device interface of its endpoint, no default input, and the selectors by interface class. */
+/* MediaDevice gives the device interface of each default audio endpoint and selectors by interface class. */
 static int check_media_device(void)
 {
 	typedef HRESULT (WINAPI *text_method)(object *, void **);
@@ -130,12 +130,17 @@ static int check_media_device(void)
 	if (METHOD(devices, 10, role_method)(devices, 0, &text) != S_OK ||
 		!text_starts(text, L"\\\\?\\SWD#MMDEVAPI#{0.0.0.00000000}.", L"#{e6327cad-dcec-4949-ae8a-991e976a79d2}")) return 121;
 	WindowsDeleteString(text);
+	for (INT32 role = 0; role <= 1; ++role) {
+		if (METHOD(devices, 9, role_method)(devices, role, &text) != S_OK ||
+			!text_starts(text, L"\\\\?\\SWD#MMDEVAPI#{0.0.1.00000000}.", L"#{2eef81be-33fa-4800-9670-1cd474972c3f}")) return 122;
+		WindowsDeleteString(text);
+	}
 	text = (void *)1;
-	if (METHOD(devices, 9, role_method)(devices, 0, &text) != S_OK || text) return 122;
-	if (METHOD(devices, 10, role_method)(devices, 7, &text) != E_INVALIDARG) return 123;
+	if (METHOD(devices, 10, role_method)(devices, 7, &text) != E_INVALIDARG || text) return 123;
 	if (METHOD(devices, 7, text_method)(devices, &text) != S_OK ||
 		!text_starts(text, L"System.Devices.InterfaceClassGuid:=\"{e6327cad", L"#True")) return 124;
 	WindowsDeleteString(text);
+	METHOD(devices, 2, release_method)(devices);
 	return 0;
 }
 
