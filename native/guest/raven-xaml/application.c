@@ -4,8 +4,10 @@
 /* Windows.UI.Xaml.Application: the start of a XAML app and its application object.
  *
  * - Application.Start runs the app as Windows.UI.Xaml.dll does, through CoreApplication.Run of raven-twinapi with a view of this
- *   component's own. The view's window becomes the XAML Window of the app's thread; Run calls the app's initialization callback on that
- *   thread, as Start's documentation says, and then processes the window's events until it closes, when Start returns.
+ *   component's own. Initialize makes the view's core window, which CoreApplication made first, the XAML Window of the app's thread, and
+ *   for the main view calls the app's initialization callback on that thread, as WinUI's FrameworkView.Initialize does, so the app has its
+ *   application before the view's Activated, which CoreApplication raises before Run. Run processes the window's events until it closes,
+ *   when Start returns.
  * - The app makes its application object in the callback by composition (composable.c), so calls of the IApplicationOverrides the app
  *   overrides go to the app; without an outer object the application stands alone. The first application made is Application.Current.
  * - The view's Activated event calls OnLaunched for a launch and OnActivated for any other kind of activation, through the outer object.
@@ -37,6 +39,7 @@ static const IID iid_view_activated_handler = {0xcf193a96, 0xeb13, 0x5e3b, {0x8b
 enum {
 	CORE_APPLICATION_RUN = 13,
 	CORE_APPLICATION_EXIT = 6,
+	VIEW_CORE_WINDOW = 6,
 	VIEW_ADD_ACTIVATED = 7,
 	VIEW_REMOVE_ACTIVATED = 8,
 	CORE_WINDOW_DISPATCHER = 9,
@@ -236,12 +239,42 @@ static void destroy_view(struct object *base)
 	release(self->core_window);
 }
 
+/* Start's callback, once: it makes the app's application, which must exist when it returns, as in WinUI's MainASTAInitialize. */
+static HRESULT initialize_application(void)
+{
+	static const void *const *const tables[] = {parameters_table.slots};
+	if (!initialization)
+		return current ? S_OK : E_UNEXPECTED;
+	struct object *parameters = make(sizeof *parameters, &parameters_kind, tables, 1);
+	if (!parameters)
+		return E_OUTOFMEMORY;
+	IUnknown *callback = initialization;
+	initialization = NULL;
+	HRESULT result = ((HRESULT (WINAPI *)(void *, void *))method(callback, 3))(callback, face_of(parameters, 0));
+	release(face_of(parameters, 0));
+	release(callback);
+	return SUCCEEDED(result) && !current ? E_UNEXPECTED : result;
+}
+
 static HRESULT WINAPI view_initialize(void *iface, IUnknown *application_view)
 {
 	static const void *const *const tables[] = {activation_table.slots};
 	struct view *self = view_of(iface);
 	if (!application_view)
 		return E_INVALIDARG;
+	IUnknown *core_window = NULL;
+	HRESULT made = ((HRESULT (WINAPI *)(void *, IUnknown **))method(application_view, VIEW_CORE_WINDOW))(application_view, &core_window);
+	if (SUCCEEDED(made) && !core_window)
+		made = E_UNEXPECTED;
+	if (SUCCEEDED(made))
+		made = window_open(core_window);
+	if (FAILED(made)) {
+		release(core_window);
+		return made;
+	}
+	self->core_window = core_window;
+	if (FAILED(made = initialize_application()))
+		return made;
 	struct activation *handler = make(sizeof *handler, &activation_kind, tables, 1);
 	if (!handler)
 		return E_OUTOFMEMORY;
@@ -256,29 +289,19 @@ static HRESULT WINAPI view_initialize(void *iface, IUnknown *application_view)
 static HRESULT WINAPI view_set_window(void *iface, IUnknown *core_window)
 {
 	struct view *self = view_of(iface);
-	HRESULT result = window_open(core_window);
-	if (SUCCEEDED(result))
-		reference(self->core_window = core_window);
-	return result;
+	/* The window CoreApplication gives is the one its view had when Initialize opened it. */
+	return core_window && core_window == self->core_window ? S_OK : E_INVALIDARG;
 }
 
 static HRESULT WINAPI view_load(void *iface, HSTRING entry_point) { return S_OK; }
 
 static HRESULT WINAPI view_run(void *iface)
 {
-	static const void *const *const tables[] = {parameters_table.slots};
 	struct view *self = view_of(iface);
 	if (!self->core_window)
 		return E_UNEXPECTED;
-	struct object *parameters = make(sizeof *parameters, &parameters_kind, tables, 1);
-	if (!parameters)
-		return E_OUTOFMEMORY;
-	HRESULT result = ((HRESULT (WINAPI *)(void *, void *))method(initialization, 3))(initialization, face_of(parameters, 0));
-	release(face_of(parameters, 0));
-	if (FAILED(result))
-		return result;
 	IUnknown *dispatcher = NULL;
-	result = ((HRESULT (WINAPI *)(void *, IUnknown **))method(self->core_window, CORE_WINDOW_DISPATCHER))(self->core_window, &dispatcher);
+	HRESULT result = ((HRESULT (WINAPI *)(void *, IUnknown **))method(self->core_window, CORE_WINDOW_DISPATCHER))(self->core_window, &dispatcher);
 	if (FAILED(result))
 		return result;
 	result = ((HRESULT (WINAPI *)(void *, INT32))method(dispatcher, DISPATCHER_PROCESS_EVENTS))(dispatcher, PROCESS_UNTIL_QUIT);
@@ -335,7 +358,8 @@ static HRESULT WINAPI application_start(void *iface, IUnknown *callback)
 	static const void *const *const tables[] = {source_table.slots};
 	if (!callback)
 		return E_INVALIDARG;
-	if (initialization)
+	static BOOL running;
+	if (running)
 		return HRESULT_FROM_WIN32(ERROR_INVALID_STATE);
 	IUnknown *core = NULL;
 	HRESULT result = system_class(L"Windows.ApplicationModel.Core.CoreApplication", &iid_core_application, (void **)&core);
@@ -346,12 +370,14 @@ static HRESULT WINAPI application_start(void *iface, IUnknown *callback)
 		release(core);
 		return E_OUTOFMEMORY;
 	}
+	running = TRUE;
 	reference(initialization = callback);
 	result = ((HRESULT (WINAPI *)(void *, void *))method(core, CORE_APPLICATION_RUN))(core, face_of(source, 0));
 	release(face_of(source, 0));
 	release(core);
 	release(initialization);
 	initialization = NULL;
+	running = FALSE;
 	return result;
 }
 
