@@ -6371,6 +6371,14 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_custom_target(errorinfo_fixture${width} ALL DEPENDS ${errorinfo_client})
                     add_test(NAME native_error_info_x${width} COMMAND raven --run-process --execution=native ${errorinfo_client})
                     set_tests_properties(native_error_info_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    set(winrt_error_client ${CMAKE_CURRENT_BINARY_DIR}/winrt-error-client${width}.exe)
+                    add_custom_command(OUTPUT ${winrt_error_client}
+                        COMMAND ${accprop_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${accprop_entry},--no-insert-timestamp
+                            -o ${winrt_error_client} ${LOADER_SOURCES}/winrt_error_client.c -loleaut32 -luuid -lkernel32
+                        DEPENDS ${LOADER_SOURCES}/winrt_error_client.c VERBATIM)
+                    add_custom_target(winrt_error_fixture${width} ALL DEPENDS ${winrt_error_client})
+                    add_test(NAME native_winrt_error_x${width} COMMAND raven --run-process --execution=native ${winrt_error_client})
+                    set_tests_properties(native_winrt_error_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                     set(msxml6_client ${CMAKE_CURRENT_BINARY_DIR}/msxml6-client${width}.exe)
                     add_custom_command(OUTPUT ${msxml6_client}
                         COMMAND ${accprop_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${accprop_entry},--no-insert-timestamp
