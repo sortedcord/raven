@@ -513,7 +513,7 @@ static constexpr std::string_view kernel32_exports[]{
 	"CloseConsoleHandle","CloseHandle","CloseIoRing","ClosePackageInfo","ClosePrivateNamespace","CloseProfileUserMapping",
 	"ClosePseudoConsole","CloseState","CloseThreadpool","CloseThreadpoolCleanupGroup","CloseThreadpoolCleanupGroupMembers","CloseThreadpoolIo",
 	"CloseThreadpoolTimer","CloseThreadpoolWait","CloseThreadpoolWork","CmdBatNotification","CommConfigDialogA","CommConfigDialogW",
-	"CompareCalendarDates","CompareFileTime","CompareStringA","CompareStringEx","CompareStringOrdinal","CompareStringW",
+	"CompareCalendarDates","CompareFileTime","CompareObjectHandles","CompareStringA","CompareStringEx","CompareStringOrdinal","CompareStringW",
 	"ConnectNamedPipe","ConsoleIMERoutine","ConsoleMenuControl","ContinueDebugEvent","ConvertCalDateTimeToSystemTime","ConvertDefaultLocale",
 	"ConvertFiberToThread","ConvertNLSDayOfWeekToWin32DayOfWeek","ConvertSystemTimeToCalDateTime","ConvertThreadToFiber","ConvertThreadToFiberEx","CopyContext",
 	"CopyExtendedContext","CopyFile2","CopyFileA","CopyFileExA","CopyFileExW","CopyFileFromAppW","CopyFileTransactedA",
@@ -645,7 +645,7 @@ static constexpr std::string_view kernel32_exports[]{
 	"InterlockedIncrement","InterlockedOr","InterlockedOr64","InterlockedPopEntrySList","InterlockedPushEntrySList","InterlockedPushListSList",
 	"InterlockedPushListSListEx","InterlockedXor","InterlockedXor64","InvalidateConsoleDIBits","IsApiSetImplemented","IsBadCodePtr","IsBadHugeReadPtr",
 	"IsBadHugeWritePtr","IsBadReadPtr","IsBadStringPtrA","IsBadStringPtrW","IsBadWritePtr","IsCalendarLeapDay",
-	"IsCalendarLeapMonth","IsCalendarLeapYear","IsDBCSLeadByte","IsDBCSLeadByteEx","IsDebuggerPresent","IsEnclaveTypeSupported",
+	"IsCalendarLeapMonth","IsCalendarLeapYear","IsDBCSLeadByte","IsDBCSLeadByteEx","IsDebuggerPresent","IsDeveloperModeEnabled","IsEnclaveTypeSupported",
 	"IsIoRingOpSupported","IsNLSDefinedString","IsNativeVhdBoot","IsNormalizedString","IsProcessCritical","IsProcessInJob",
 	"IsProcessorFeaturePresent","IsSystemResumeAutomatic","IsThreadAFiber","IsThreadpoolTimerSet","IsTimeZoneRedirectionEnabled","IsUserCetAvailableInEnvironment",
 	"IsValidCalDateTime","IsValidCodePage","IsValidLanguageGroup","IsValidLocale","IsValidLocaleName","IsValidNLSVersion",
@@ -673,8 +673,8 @@ static constexpr std::string_view kernel32_exports[]{
 	"OpenJobObjectW","OpenMutexA","OpenMutexW","OpenPackageInfoByFullName","OpenPrivateNamespaceA","OpenPrivateNamespaceW",
 	"OpenProcess","OpenProcessToken","OpenProfileUserMapping","OpenSemaphoreA","OpenSemaphoreW","OpenState","OpenStateExplicit",
 	"OpenThread","OpenThreadToken","OpenWaitableTimerA","OpenWaitableTimerW","OutputDebugStringA","OutputDebugStringW","PackageFamilyNameFromFullName",
-	"PackageFamilyNameFromId","PackageFullNameFromId","PackageIdFromFullName","PackageNameAndPublisherIdFromFamilyName","ParseApplicationUserModelId","PathCchAppend",
-	"PathCchCombine","PathCchRemoveFileSpec","PeekConsoleInputA",
+	"PackageFamilyNameFromId","PackageFullNameFromId","PackageIdFromFullName","PackageNameAndPublisherIdFromFamilyName","ParseApplicationUserModelId","PathCchAddExtension","PathCchAppend",
+	"PathCchCombine","PathCchFindExtension","PathCchRemoveExtension","PathCchRemoveFileSpec","PathCchRenameExtension","PeekConsoleInputA",
 	"PeekConsoleInputW","PeekNamedPipe","PopIoRingCompletion","PostQueuedCompletionStatus","PowerClearRequest","PowerCreateRequest",
 	"PowerSetRequest","PrefetchVirtualMemory","PrepareTape","PrivCopyFileExW","PrivMoveFileIdentityW","Process32First",
 	"Process32FirstW","Process32Next","Process32NextW","ProcessIdToSessionId","PssCaptureSnapshot","PssDuplicateSnapshot",
@@ -733,7 +733,7 @@ static constexpr std::string_view kernel32_exports[]{
 	"SetWaitableTimer","SetWaitableTimerEx","SetXStateFeaturesMask","SetupComm","ShowConsoleCursor","SignalObjectAndWait",
 	"SizeofResource","Sleep","SleepConditionVariableCS","SleepConditionVariableSRW","SleepEx","SortCloseHandle",
 	"SortGetHandle","StartThreadpoolIo","SubmitIoRing","SubmitThreadpoolWork","SuspendThread","SwitchToFiber",
-	"SwitchToThread","SystemTimeToFileTime","SystemTimeToTzSpecificLocalTime","SystemTimeToTzSpecificLocalTimeEx","TerminateJobObject","TerminateProcess",
+	"SwitchToThread","SystemTimeToFileTime","SystemTimeToTzSpecificLocalTime","SystemTimeToTzSpecificLocalTimeEx","TerminateJobObject","TerminateProcess","TerminateProcessOnMemoryExhaustion",
 	"TerminateThread","TermsrvAppInstallMode","TermsrvConvertSysRootToUserDir","TermsrvCreateRegEntry","TermsrvDeleteKey","TermsrvDeleteValue",
 	"TermsrvGetPreSetValue","TermsrvGetWindowsDirectoryA","TermsrvGetWindowsDirectoryW","TermsrvOpenRegEntry","TermsrvOpenUserClasses","TermsrvRestoreKey",
 	"TermsrvSetKeySecurity","TermsrvSetValueKey","TermsrvSyncUserIniFileExt","Thread32First","Thread32Next","TlsAlloc",
@@ -1326,7 +1326,7 @@ static constexpr std::string_view user32_exports[]{
 	"MoveWindow","MsgWaitForMultipleObjects","MsgWaitForMultipleObjectsEx","NotifyOverlayWindow","NotifyWinEvent","OemKeyScan",
 	"OemToCharA","OemToCharBuffA","OemToCharBuffW","OemToCharW","OffsetRect","OpenClipboard",
 	"OpenDesktopA","OpenDesktopW","OpenIcon","OpenInputDesktop","OpenThreadDesktop","OpenWindowStationA",
-	"OpenWindowStationW","PackDDElParam","PackTouchHitTestingProximityEvaluation","PaintDesktop","PaintMenuBar","PaintMonitor",
+	"OpenWindowStationW","Ordinal2503","Ordinal2505","Ordinal2546","Ordinal2561","Ordinal2582","PackDDElParam","PackTouchHitTestingProximityEvaluation","PaintDesktop","PaintMenuBar","PaintMonitor",
 	"PeekMessageA","PeekMessageW","PhysicalToLogicalPoint","PhysicalToLogicalPointForPerMonitorDPI","PostMessageA","PostMessageW",
 	"PostQuitMessage","PostThreadMessageA","PostThreadMessageW","PrintWindow","PrivateExtractIconExA","PrivateExtractIconExW",
 	"PrivateExtractIconsA","PrivateExtractIconsW","PrivateRegisterICSProc","PtInRect","QueryBSDRWindow","QueryDisplayConfig",
@@ -2181,7 +2181,7 @@ static constexpr std::string_view ntdll_exports[]{
 	"ZwUnmapViewOfSection","ZwUnmapViewOfSectionEx","ZwUnsubscribeWnfStateChange","ZwUpdateWnfStateData","ZwVdmControl","ZwWaitForAlertByThreadId",
 	"ZwWaitForDebugEvent","ZwWaitForKeyedEvent","ZwWaitForMultipleObjects","ZwWaitForMultipleObjects32","ZwWaitForSingleObject","ZwWaitForWorkViaWorkerFactory",
 	"ZwWaitHighEventPair","ZwWaitLowEventPair","ZwWorkerFactoryWorkerReady","ZwWriteFile","ZwWriteFileGather","ZwWriteRequestData",
-	"ZwWriteVirtualMemory","ZwYieldExecution","vDbgPrintEx","vDbgPrintExWithPrefix",
+	"ZwWriteVirtualMemory","ZwYieldExecution","_wcsicmp","iswspace","strcpy_s","vDbgPrintEx","vDbgPrintExWithPrefix","wcslen","wcsncmp",
 };
 static constexpr std::string_view ktmw32_exports[]{
 	"CommitComplete","CommitEnlistment","CommitTransaction","CommitTransactionAsync","CreateEnlistment","CreateResourceManager",
@@ -2911,6 +2911,9 @@ static constexpr std::string_view xinputuap_exports[]{
 	"XInputEnable","XInputGetAudioDeviceIds","XInputGetBatteryInformation","XInputGetCapabilities","XInputGetKeystroke","XInputGetState",
 	"XInputSetState",
 };
+static constexpr std::string_view win32u_exports[]{
+	"NtCreateCompositionInputSink",
+};
 static constexpr std::pair<std::string_view, std::span<const std::string_view>> libraries[]{
 	{"advapi32.dll", advapi32_exports},
 	{"bcrypt.dll", bcrypt_exports},
@@ -2997,4 +3000,5 @@ static constexpr std::pair<std::string_view, std::span<const std::string_view>> 
 	{"xinput1_4.dll", xinput1_4_exports},
 	{"xinput9_1_0.dll", xinput9_1_0_exports},
 	{"xinputuap.dll", xinputuap_exports},
+	{"win32u.dll", win32u_exports},
 };

@@ -259,6 +259,14 @@ std::shared_ptr<GuestThread> NativeThreads::create(uint64_t start, uint64_t para
 		{
 			// Under the gate as well as the turn: a host thread serving its guest beside the turn looks threads up by id (find_told).
 			std::lock_guard lock(gate);
+			if (!suspended && running)
+				for (const auto &creator : threads)
+					if (creator.get() == running) {
+						thread->started_by = creator;
+						thread->started_waits = creator->waits.load(std::memory_order_acquire);
+						thread->started_at = std::chrono::steady_clock::now().time_since_epoch().count();
+						thread->starting.store(true, std::memory_order_relaxed);
+					}
 			threads.push_back(thread);
 		}
 		pthread_attr_t attributes;
@@ -294,6 +302,10 @@ std::shared_ptr<GuestThread> NativeThreads::create(uint64_t start, uint64_t para
 	makecontext(&thread->context, reinterpret_cast<void (*)()>(&NativeThreads::trampoline), 2, unsigned(address & 0xffffffffU), unsigned(address >> 32));
 	thread->state = GuestThread::State::ready;
 	threads.push_back(thread);
+	// On Windows a new thread takes a while to start, and the thread that made it goes on meanwhile: libraries count on it (DXVK's
+	// queue starts two threads, then sets the time-out they read first). Making a thread costs far more here, so its maker gets a whole
+	// time slice once it is made rather than handing the processor over as soon as it goes back to its code.
+	process.restart_slice();
 	return thread;
 }
 
@@ -698,7 +710,7 @@ std::chrono::steady_clock::time_point NativeThreads::idle_until(std::chrono::ste
 				limit = std::min(limit, *thread->wake);
 			else
 				unannounced = true;
-		} else if (thread.get() != running && thread->state == GuestThread::State::ready) {
+		} else if (thread.get() != running && thread->state == GuestThread::State::ready && !thread->starting.load(std::memory_order_acquire)) {
 			return std::chrono::steady_clock::now();
 		}
 	return unannounced ? std::min(limit, std::chrono::steady_clock::now() + std::chrono::milliseconds(20)) : limit;
@@ -1299,6 +1311,7 @@ void NativeThreads::install(GuestThread &me)
 {
 	desktop_lock().resume(std::exchange(me.desktop_depth, 0u));
 	me.turns.fetch_add(1, std::memory_order_relaxed);
+	me.entered_at.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_release);
 	moved();
 	running = &me;
 	active_scheduler = this;
@@ -1596,7 +1609,8 @@ void NativeThreads::wake_ready(GuestThread *except, bool all)
 	std::vector<GuestThread *> due;
 	for (size_t step = 0; step < count; ++step) {
 		GuestThread *candidate = threads[(first + step) % count].get();
-		if (candidate == except || candidate->queued || candidate->parked || candidate->suspend_count > 0)
+		if (candidate == except || candidate->queued || candidate->parked || candidate->suspend_count > 0 ||
+			candidate->starting.load(std::memory_order_acquire))
 			continue;
 		if (candidate->state == GuestThread::State::waiting) {
 			// A condition that cannot be looked at from here is looked at by its own thread, which then sees why.
@@ -1631,6 +1645,7 @@ void NativeThreads::wake_ready(GuestThread *except, bool all)
 
 void NativeThreads::leave(GuestThread &me, bool save)
 {
+	me.left_at.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_release);
 	// The desktop lock is only ever taken after the runtime: whoever gives the runtime up gives the lock up with it.
 	if (const unsigned held = desktop_lock().suspend())
 		me.desktop_depth = held;
@@ -1977,6 +1992,24 @@ void NativeThreads::host_main(GuestThread &thread)
 			throw;
 		adopted = false;
 	}
+	// On Windows a new thread takes a while to start, and the thread that made it goes on meanwhile: libraries count on it (DXVK's
+	// queue starts its threads, then makes a lock and a condition variable, and only then sets the time-out they read first). Every
+	// call costs more here, so the new thread first lets its maker go on until it waits, or until it came back to the runtime and has
+	// run on its own for a while since (as one that ended has), and no longer than a time slice in all. The look takes no lock and comes
+	// less often as it goes on: a program that starts hundreds of threads in a row has as many looking, and its maker needs the gate.
+	if (const auto by = std::exchange(thread.started_by, nullptr); by) {
+		constexpr int64_t alone = 300000;
+		const auto limit = std::chrono::steady_clock::now() + std::chrono::milliseconds(5);
+		const auto made_away = [&] {
+			const int64_t entered = by->entered_at.load(std::memory_order_acquire), left = by->left_at.load(std::memory_order_acquire);
+			return by->waits.load(std::memory_order_acquire) != thread.started_waits ||
+				(entered > thread.started_at && left > entered && std::chrono::steady_clock::now().time_since_epoch().count() - left >= alone);
+		};
+		for (auto pause = std::chrono::microseconds(50); !made_away() && std::chrono::steady_clock::now() < limit;
+			pause = std::min(pause * 2, std::chrono::microseconds(400)))
+			std::this_thread::sleep_for(pause);
+	}
+	thread.starting.store(false, std::memory_order_release);
 	if (adopted) {
 		// A thread created suspended starts once it is resumed: until then nothing puts it in line. Any other goes in line itself: the
 		// thread that made it gives the runtime up at once, often before this host thread is there to be found (see wake_ready), and it

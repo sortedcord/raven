@@ -372,7 +372,8 @@ static bool guest_rtl_nt_api(std::string_view name)
 {
 	return name.find("GenericTable") != std::string_view::npos || name.find("CriticalSection") != std::string_view::npos ||
 		name.find("SRWLock") != std::string_view::npos || name.find("ConditionVariable") != std::string_view::npos ||
-		name == "RtlVirtualUnwind" || name == "RtlGrowFunctionTable" || name == "RtlWaitOnAddress" || name.starts_with("RtlWakeAddress");
+		name == "RtlVirtualUnwind" || name == "RtlGrowFunctionTable" || name == "RtlWaitOnAddress" || name.starts_with("RtlWakeAddress") ||
+		name == "__chkstk";
 }
 
 static bool call_stubs()
@@ -1865,9 +1866,9 @@ std::vector<uint8_t> runtime_provider(std::string_view name, uint64_t base,
 		slot = ordinal;
 		slot_count = std::max<uint32_t>(slot_count, ordinal);
 	}
-	// The other names take numbers above every public one Windows gives these libraries, so a program that asks for a number Raven does
-	// not publish gets no function rather than an unrelated one.
-	const uint32_t first_free = slot_count ? std::max<uint32_t>(slot_count + 1, 1024) : 1;
+	// The other names take numbers above every one Windows gives these libraries, public or private (user32's reach past 2500), so a
+	// program that asks for a number Raven does not publish gets no function rather than an unrelated one.
+	const uint32_t first_free = slot_count ? std::max<uint32_t>(slot_count + 1, 4096) : 1;
 	std::vector<bool> taken(size_t(first_free) + exports.size() + 1, false);
 	for (const auto slot : slot_of)
 		if (slot && taken[slot])
@@ -2313,11 +2314,12 @@ NativeResult run_native_process(ModuleSet &modules, PEModule &entry,
 		// What the guest RTL answers for ntdll.dll is there from the start, for a library loaded later that imports it (clr.dll).
 		for (const auto &symbol : modules.all().at("raven-rtl.dll")->exports)
 			for (const auto &name : symbol.names)
-				if (symbol.forwarder.empty() && guest_rtl_nt_api(name) && name.starts_with("Rtl"))
+				if (symbol.forwarder.empty() && guest_rtl_nt_api(name) && (name.starts_with("Rtl") || name == "__chkstk"))
 					nt_names.push_back(rtl_names.emplace_back(name));
 	}
 	// Natives that the shared API registry implements.
-	for (const auto name : {"NtSetInformationThread", "NtOpenThreadToken", "NtOpenThreadTokenEx", "NtOpenThread", "NtOpenProcess", "NtOpenProcessToken", "NtOpenProcessTokenEx", "NtCompareTokens", "NtQueryInformationProcess", "NtReadVirtualMemory", "NtWriteVirtualMemory", "NtQuerySection", "NtFlushInstructionCache", "RtlAddGrowableFunctionTable", "RtlGrowFunctionTable", "RtlDeleteGrowableFunctionTable",
+	for (const auto name : {"wcslen", "wcsncmp", "_wcsicmp", "iswspace", "strcpy_s", "NtQueryWnfStateData", "NtUpdateWnfStateData", "RtlSubscribeWnfStateChangeNotification",
+		"RtlUnsubscribeWnfStateChangeNotification", "ApiSetQueryApiSetPresence", "NtAllocateLocallyUniqueId", "NtSetInformationThread", "NtOpenThreadToken", "NtOpenThreadTokenEx", "NtOpenThread", "NtOpenProcess", "NtOpenProcessToken", "NtOpenProcessTokenEx", "NtCompareTokens", "NtQueryInformationProcess", "NtReadVirtualMemory", "NtWriteVirtualMemory", "NtQuerySection", "NtFlushInstructionCache", "RtlAddGrowableFunctionTable", "RtlGrowFunctionTable", "RtlDeleteGrowableFunctionTable",
 		"NtWriteFile", "NtQueryDirectoryFile", "ZwQueryDirectoryFile", "RtlNtStatusToDosError", "NtQueryObject", "NtMapViewOfSection", "NtUnmapViewOfSection",
 		"NtPowerInformation", "ZwPowerInformation",
 		"NtCreateIoCompletion", "NtAllocateReserveObject", "NtSetIoCompletionEx", "NtRemoveIoCompletionEx", "NtCreateWaitCompletionPacket",
@@ -2382,8 +2384,19 @@ NativeResult run_native_process(ModuleSet &modules, PEModule &entry,
 		"RtlInitializeGenericTableAvl", "RtlInsertElementGenericTableAvl", "RtlInsertElementGenericTableFullAvl", "RtlIsGenericTableEmptyAvl",
 		"RtlNumberGenericTableElementsAvl", "RtlLookupElementGenericTableAvl", "RtlLookupElementGenericTableFullAvl", "RtlEnumerateGenericTableAvl",
 		"RtlEnumerateGenericTableWithoutSplayingAvl", "RtlLookupFirstMatchingElementGenericTableAvl", "RtlGetElementGenericTableAvl",
-		"RtlDeleteElementGenericTableAvl"})
+		"RtlDeleteElementGenericTableAvl",
+		// The splay generic tables, which the composition libraries of the Windows App SDK import.
+		"RtlInitializeGenericTable", "RtlInsertElementGenericTable", "RtlLookupElementGenericTable", "RtlDeleteElementGenericTable",
+		"RtlEnumerateGenericTable", "RtlEnumerateGenericTableWithoutSplaying", "RtlGetElementGenericTable", "RtlNumberGenericTableElements",
+		"RtlIsGenericTableEmpty"})
 		if (std::find(nt_names.begin(),nt_names.end(),name)==nt_names.end()) nt_names.push_back(name);
+	// As in Windows, every native service is exported under its Zw name too, which answers as the Nt one.
+	for (size_t index = 0, count = nt_names.size(); index < count; ++index)
+		if (nt_names[index].starts_with("Nt") && nt_service_number("ntdll.dll", nt_names[index])) {
+			const std::string twin = "Zw" + std::string(nt_names[index].substr(2));
+			if (std::find(nt_names.begin(), nt_names.end(), twin) == nt_names.end())
+				nt_names.push_back(rtl_names.emplace_back(twin));
+		}
 	std::sort(nt_names.begin(),nt_names.end());
 	// Every Windows system library that a program may import gets a provider; names without a handler stop visibly when called.
 	std::vector<std::string> system_modules{"kernel32.dll", "kernelbase.dll", "user32.dll", "gdi32.dll", "comctl32.dll"};
@@ -2892,6 +2905,14 @@ NativeResult run_native_process(ModuleSet &modules, PEModule &entry,
 			const auto found = traps.find(result.value);
 			if (!service_name && found == traps.end()) {
 				trace_import_probe(import_probes, modules, process, result.value, false);
+				// A breakpoint that is no API: where it sits and who reached it.
+				if (std::getenv("RAVEN_TRACE_STACK") && kernel_ptr && kernel_ptr->describe_stack) {
+					std::cerr << "raven: breakpoint at " << std::hex << result.value << std::dec;
+					for (const auto &[module_name, module] : modules.all())
+						if (result.value >= module->loaded.base() && result.value < module->loaded.base() + module->image.image_size)
+							std::cerr << " in " << module_name << '+' << std::hex << result.value - module->loaded.base() << std::dec;
+					std::cerr << " stack:" << kernel_ptr->describe_stack() << '\n';
+				}
 				return result;
 			}
 			const auto &api_name = service_name ? *service_name : found->second;

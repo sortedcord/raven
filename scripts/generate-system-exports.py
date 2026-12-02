@@ -19,7 +19,7 @@ LIBRARIES = """advapi32 bcrypt comctl32 comdlg32 crypt32 dbghelp dwmapi gdi32 im
 sensapi setupapi shell32 shlwapi user32 uxtheme version wininet winmm wintrust ws2_32 wsock32
 bcryptprimitives cfgmgr32 dhcpcsvc dnsapi hid imagehlp iphlpapi ntdll ktmw32 msimg32 mswsock ncrypt netapi32 opengl32 glu32 powrprof pdh runtimeobject winspool ravenhost secur32 shcore userenv wevtapi winhttp wtsapi32
 atlthunk oleacc odbccp32 usp10 sfc dsound combase wer uiautomationcore lz32 loadperf mpr shfolder wldap32 oledlg normaliz slc sppc rstrtmgr wintypes
-security sspicli ntdsapi activeds httpapi msacm32 mscms rasapi32 xinput1_1 xinput1_2 xinput1_3 xinput1_4 xinput9_1_0 xinputuap""".split()
+security sspicli ntdsapi activeds httpapi msacm32 mscms rasapi32 xinput1_1 xinput1_2 xinput1_3 xinput1_4 xinput9_1_0 xinputuap win32u""".split()
 # Real exports whose names begin with an underscore, which the generic filter drops.
 # The interlocked functions are compiler intrinsics in the import libraries, yet kernel32 exports them and programs import them by name.
 # The address waits live in kernelbase on Windows and in no kernel32 import library; Raven publishes them from kernel32 as its 32-bit side does.
@@ -33,11 +33,17 @@ FROM_APP = {"CopyFileFromAppW": 3, "CreateDirectoryFromAppW": 2, "CreateFile2Fro
             "ReplaceFileFromAppW": 6, "SetFileAttributesFromAppW": 2}
 # The memory functions of apps of the Windows Runtime and the gaming device query, which kernel32 serves here; no import library has them.
 APP_MEMORY = {"VirtualAllocFromApp": 4, "VirtualProtectFromApp": 4, "GetGamingDeviceModelInformation": 1}
-EXTRA_WORDS = {"kernel32": {**INTERLOCKED, **FROM_APP, **APP_MEMORY, "FlsGetValue2": 1, "WaitOnAddress": 4, "WakeByAddressSingle": 1, "WakeByAddressAll": 1, "QueryUnbiasedInterruptTimePrecise": 1, "QueryInterruptTimePrecise": 1}, "ws2_32": {"__WSAFDIsSet": 2, "AcceptEx": 8, "ConnectEx": 7, "DisconnectEx": 4, "GetAcceptExSockaddrs": 8, "WSARecvMsg": 5}, "wsock32": {"__WSAFDIsSet": 2}}
+# What kernelbase publishes and no import library has: whether developer mode is on, ending the process when memory runs out, the
+# PathCch extension functions, and whether two handles stand for one object.
+KERNELBASE = {"IsDeveloperModeEnabled": 1, "TerminateProcessOnMemoryExhaustion": 1, "PathCchAddExtension": 3, "PathCchFindExtension": 3,
+              "PathCchRemoveExtension": 2, "PathCchRenameExtension": 3, "CompareObjectHandles": 2}
+EXTRA_WORDS = {"kernel32": {**INTERLOCKED, **FROM_APP, **APP_MEMORY, **KERNELBASE, "FlsGetValue2": 1, "WaitOnAddress": 4, "WakeByAddressSingle": 1, "WakeByAddressAll": 1, "QueryUnbiasedInterruptTimePrecise": 1, "QueryInterruptTimePrecise": 1}, "ws2_32": {"__WSAFDIsSet": 2, "AcceptEx": 8, "ConnectEx": 7, "DisconnectEx": 4, "GetAcceptExSockaddrs": 8, "WSARecvMsg": 5}, "wsock32": {"__WSAFDIsSet": 2}}
 # sfc.dll has no 32-bit import library in mingw-w64: its argument words are listed here, with the catalog functions it publishes by number
 # only.
-EXTRA["kernel32"] = sorted({*EXTRA["kernel32"], *FROM_APP, *APP_MEMORY})
+EXTRA["kernel32"] = sorted({*EXTRA["kernel32"], *FROM_APP, *APP_MEMORY, *KERNELBASE})
 EXTRA["sfc"] = ["SfpDeleteCatalog", "SfpInstallCatalog"]
+# ntdll's C runtime string functions, which no import library defines; they are cdecl, so they have no argument words.
+EXTRA["ntdll"] = ["_wcsicmp", "iswspace", "strcpy_s", "wcslen", "wcsncmp"]
 EXTRA_WORDS["sfc"] = {"SfpDeleteCatalog": 1, "SfpInstallCatalog": 2, "SRSetRestorePoint": 2, "SRSetRestorePointA": 2, "SRSetRestorePointW": 2, "SfcGetNextProtectedFile": 2, "SfcIsFileProtected": 2,
                       "SfcWLEventLogoff": 1, "SfcWLEventLogon": 1, "SfpVerifyFile": 3}
 # uxtheme.dll's dark mode functions have numbers and no names, and Windows does not document them; the names and argument words are
@@ -68,6 +74,8 @@ NAMES_ONLY = {"ravenhost": ["RavenFontClose", "RavenFontGlyphs", "RavenFontInfo"
                             "RavenShaderRequest", "RavenShaderResult", "RavenShaderRelease",
                             "RavenGrantPath", "RavenSandboxRead", "RavenSandboxWrite", "RavenSandboxLog", "RavenSnapshotList", "RavenSnapshotTake", "RavenSnapshotRestore", "RavenSnapshotDelete", "RavenHostOpen", "RavenHostApps", "RavenAppList", "RavenAppDiscard",
                             "RavenAudioOpen", "RavenAudioSetEvent", "RavenAudioStart", "RavenAudioStop", "RavenAudioReset", "RavenAudioClose", "RavenLinkMap", "RavenLinkWait", "RavenLinkWake", "RavenEmbedWindow", "RavenNotify", "RavenInputRead"]}
+# win32u.dll, the calls into the window manager's kernel side, has no import library in mingw-w64: the private calls programs look up.
+NAMES_ONLY["win32u"] = ["NtCreateCompositionInputSink"]
 # atlthunk.dll, the window procedure thunks of Windows 10, has no import library in mingw-w64; its four functions are listed here.
 NAMES_ONLY["atlthunk"] = ["AtlThunk_AllocateData", "AtlThunk_DataToCode", "AtlThunk_FreeData", "AtlThunk_InitData"]
 # combase.dll, Windows' COM and Windows Runtime base, has no import library in mingw-w64: the functions programs and the .NET runtime take from it.
@@ -101,7 +109,7 @@ NAMES_ONLY["sppc"] = sorted([*SPPC_WORDS, "SLDepositMigrationBlob", "SLPersistRT
 WINTYPES_WORDS = {"RoGetMetaDataFile": 5, "RoIsApiContractMajorVersionPresent": 3, "RoIsApiContractPresent": 4, "RoParseTypeName": 3,
                   "RoResolveNamespace": 8}
 NAMES_ONLY["wintypes"] = sorted(WINTYPES_WORDS)
-NAMES_ONLY_WORDS = {**COMBASE_WORDS, **WINTYPES_WORDS, **SLC_WORDS, **SPPC_WORDS, "AtlThunk_AllocateData": 0, "AtlThunk_DataToCode": 1, "AtlThunk_FreeData": 1, "AtlThunk_InitData": 3, "RavenFontClose": 1, "RavenFontGlyphs": 4, "RavenFontInfo": 2, "RavenFontMetrics": 3, "RavenFontName": 4, "RavenFontOpen": 3,
+NAMES_ONLY_WORDS = {**COMBASE_WORDS, **WINTYPES_WORDS, **SLC_WORDS, **SPPC_WORDS, "NtCreateCompositionInputSink": 2, "AtlThunk_AllocateData": 0, "AtlThunk_DataToCode": 1, "AtlThunk_FreeData": 1, "AtlThunk_InitData": 3, "RavenFontClose": 1, "RavenFontGlyphs": 4, "RavenFontInfo": 2, "RavenFontMetrics": 3, "RavenFontName": 4, "RavenFontOpen": 3,
                     "RavenFontOutline": 4, "RavenFontRender": 10, "RavenFontScan": 2, "RavenFontTable": 5, "RavenTrace": 1,
                     "RavenCanvasBatch": 2, "RavenCanvasBounds": 2, "RavenCanvasChanged": 3, "RavenCanvasCreate": 2, "RavenCanvasDestroy": 1, "RavenCanvasDraw": 4, "RavenCanvasPixels": 8, "RavenCanvasSize": 2, "RavenPathCombine": 8, "RavenPathWiden": 7,
                     "RavenShaderRequest": 2, "RavenShaderResult": 4, "RavenShaderRelease": 1, "RavenNotify": 3,

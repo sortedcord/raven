@@ -403,6 +403,112 @@ void register_system_api(ApiRegistry &registry, KernelContext &context)
 	registry.add("IsApiSetImplemented", 1, [](ApiCall &call) {
 		call.ret(call[0] && apiset_implemented(call.narrow(call[0], 256)));
 	});
+	// The same question in ntdll's form: a counted name, and the answer through a pointer.
+	registry.add("ApiSetQueryApiSetPresence", 2, [](ApiCall &call) {
+		if (!call[0] || !call[1]) {
+			call.ret(0xc000000dU);
+			return;
+		}
+		const bool wide = call.pointer_width() == 8;
+		const uint16_t length = call.load<uint16_t>(call[0]);
+		const uint64_t text = wide ? call.load<uint64_t>(call[0] + 8) : call.load<uint32_t>(call[0] + 4);
+		const auto name = text ? call.wide(text, length / 2) : std::u16string();
+		call.store<uint8_t>(call[1], apiset_implemented(std::string(name.begin(), name.end())));
+		call.ret(0);
+	});
+	// The Windows Notification Facility within the process: no other process publishes here, so a state reads as empty until the
+	// process publishes it, and each publication takes the next change stamp. Subscriptions are kept and given back; no publication is
+	// delivered to them yet.
+	struct WnfStates {
+		std::mutex lock;
+		std::map<uint64_t, std::pair<std::vector<uint8_t>, uint32_t>> states;
+		std::set<uint64_t> subscriptions;
+		uint64_t next_subscription = 0x5700;
+	};
+	static WnfStates wnf;
+	registry.add("NtQueryWnfStateData", 6, [](ApiCall &call) {
+		if (!call[0] || !call[3] || !call[5]) {
+			call.ret(0xc000000dU);
+			return;
+		}
+		const uint64_t name = call.load<uint64_t>(call[0]);
+		std::vector<uint8_t> data;
+		uint32_t stamp = 0;
+		{
+			std::lock_guard guard(wnf.lock);
+			if (const auto found = wnf.states.find(name); found != wnf.states.end())
+				std::tie(data, stamp) = found->second;
+		}
+		const uint32_t room = call.load<uint32_t>(call[5]);
+		call.store<uint32_t>(call[3], stamp);
+		call.store<uint32_t>(call[5], uint32_t(data.size()));
+		if (data.size() > room) {
+			call.ret(0xc0000023U);
+			return;
+		}
+		if (!data.empty())
+			call.write(call[4], data);
+		call.ret(0);
+	});
+	// A publication that names the change stamp it expects fails, keeping the data, when another publication came first.
+	registry.add("NtUpdateWnfStateData", 7, [](ApiCall &call) {
+		if (!call[0] || (call.u32(2) && !call[1]) || call.u32(2) > 4096) {
+			call.ret(0xc000000dU);
+			return;
+		}
+		const uint64_t name = call.load<uint64_t>(call[0]);
+		const auto data = call.u32(2) ? call.read(call[1], call.u32(2)) : std::vector<uint8_t>();
+		std::lock_guard guard(wnf.lock);
+		auto &state = wnf.states[name];
+		if (call.u32(6) && state.second != call.u32(5)) {
+			call.ret(0xc0000001U);
+			return;
+		}
+		state.first = data;
+		++state.second;
+		call.ret(0);
+	});
+	// The state name is passed by value: two words on the 32-bit stack, so what follows it starts one word later there.
+	registry.add("RtlSubscribeWnfStateChangeNotification", 8, [](ApiCall &call) {
+		const size_t callback = call.pointer_width() == 8 ? 3 : 4;
+		if (!call[0] || !call[callback]) {
+			call.ret(0xc000000dU);
+			return;
+		}
+		std::lock_guard guard(wnf.lock);
+		const uint64_t token = wnf.next_subscription += 0x10;
+		wnf.subscriptions.insert(token);
+		call.store_pointer(call[0], token);
+		call.ret(0);
+	});
+	registry.add("RtlUnsubscribeWnfStateChangeNotification", 1, [](ApiCall &call) {
+		std::lock_guard guard(wnf.lock);
+		call.ret(wnf.subscriptions.erase(call[0]) ? 0 : 0xc000000dU);
+	});
+	// Feature staging: no feature changes state here, so each answers its default, usage goes nowhere and a subscription is a token
+	// that is never called.
+	registry.add("GetFeatureEnabledState", 2, [](ApiCall &call) { call.ret(0); });
+	registry.add("GetFeatureVariant", 4, [](ApiCall &call) {
+		if (call[2])
+			call.store<uint32_t>(call[2], 0);
+		if (call[3])
+			call.store<uint32_t>(call[3], 0);
+		call.ret(0);
+	});
+	registry.add("RecordFeatureUsage", 4, [](ApiCall &call) { call.ret(0); });
+	registry.add("RecordFeatureError", 2, [](ApiCall &call) { call.ret(0); });
+	registry.add("SubscribeFeatureStateChangeNotification", 3, [](ApiCall &call) {
+		static std::atomic<uint32_t> tokens{0};
+		if (call[0]) {
+			const uint64_t token = 0x5100 + 4 * ++tokens;
+			if (call.pointer_width() == 8)
+				call.store<uint64_t>(call[0], token);
+			else
+				call.store<uint32_t>(call[0], uint32_t(token));
+		}
+		call.ret(0);
+	});
+	registry.add("UnsubscribeFeatureStateChangeNotification", 1, [](ApiCall &call) { call.ret(0); });
 	registry.add("GetSystemTimeAsFileTime", 1, [](ApiCall &call) { call.store<uint64_t>(call[0], now_ticks()); });
 	registry.add("GetSystemTimePreciseAsFileTime", 1, [](ApiCall &call) { call.store<uint64_t>(call[0], now_ticks()); });
 	registry.add("GetSystemTime", 1, [](ApiCall &call) { call.write(call[0], system_time(now_ticks())); });
@@ -665,12 +771,23 @@ void register_system_api(ApiRegistry &registry, KernelContext &context)
 	registry.add("GetCurrentProcess", 0, [](ApiCall &call) { call.ret(current_process); });
 	registry.add("GetCurrentThread", 0, [](ApiCall &call) { call.ret(current_thread); });
 	// Locally unique identifiers are handed out from a counter, as Windows does within one boot.
-	registry.add("AllocateLocallyUniqueId", 1, [](ApiCall &call) {
-		static uint64_t next = 0x3e8;
-		const uint64_t value = next++;
+	static std::atomic<uint64_t> next_unique{0x3e8};
+	const auto unique = [](ApiCall &call) {
+		const uint64_t value = next_unique++;
 		call.store<uint32_t>(call[0], uint32_t(value));
 		call.store<int32_t>(call[0] + 4, int32_t(value >> 32));
+	};
+	registry.add("AllocateLocallyUniqueId", 1, [unique](ApiCall &call) {
+		unique(call);
 		call.ret(1);
+	});
+	registry.add("NtAllocateLocallyUniqueId", 1, [unique](ApiCall &call) {
+		if (!call[0]) {
+			call.ret(0xc000000dU);
+			return;
+		}
+		unique(call);
+		call.ret(0);
 	});
 	registry.add("IsDebuggerPresent", 0, [](ApiCall &call) { call.ret(0); });
 	registry.add("CheckRemoteDebuggerPresent", 2, [](ApiCall &call) {
@@ -1693,6 +1810,47 @@ void register_system_api(ApiRegistry &registry, KernelContext &context)
 		const auto left = call.read(call[0], size_t(call[2])), right = call.read(call[1], size_t(call[2]));
 		const int order = std::memcmp(left.data(), right.data(), left.size());
 		call.ret(uint64_t(int64_t(order < 0 ? -1 : order > 0 ? 1 : 0)));
+	});
+	// The wide string functions of ntdll's C runtime, compared as unsigned 16-bit units; the case-blind one folds A to Z only, as
+	// ntdll's does.
+	registry.add("wcslen", 1, [](ApiCall &call) { call.ret(call.wide(call[0], SIZE_MAX / 2 - 1).size()); });
+	const auto compare_wide = [](ApiCall &call, size_t limit, bool fold) {
+		const auto lower = [fold](uint16_t c) { return fold && c >= u'A' && c <= u'Z' ? uint16_t(c + 32) : c; };
+		for (size_t at = 0; at < limit; ++at) {
+			const uint16_t left = lower(call.load<uint16_t>(call[0] + at * 2)), right = lower(call.load<uint16_t>(call[1] + at * 2));
+			if (left != right || !left) {
+				call.ret(uint64_t(int64_t(left < right ? -1 : left > right ? 1 : 0)));
+				return;
+			}
+		}
+		call.ret(0);
+	};
+	registry.add("wcsncmp", 3, [compare_wide](ApiCall &call) { compare_wide(call, size_t(call[2]), false); });
+	registry.add("_wcsicmp", 2, [compare_wide](ApiCall &call) { compare_wide(call, SIZE_MAX / 2 - 1, true); });
+	// The white space of the C locale and the Unicode spaces of the Latin-1, general punctuation and CJK blocks.
+	registry.add("iswspace", 1, [](ApiCall &call) {
+		const uint16_t c = uint16_t(call[0]);
+		call.ret((c >= 9 && c <= 13) || c == 32 || c == 0x85 || c == 0xa0 || c == 0x1680 || (c >= 0x2000 && c <= 0x200a) || c == 0x2028 ||
+			c == 0x2029 || c == 0x202f || c == 0x205f || c == 0x3000);
+	});
+	// strcpy_s answers EINVAL for a missing argument and ERANGE when the text does not fit, emptying the target either way it can.
+	registry.add("strcpy_s", 3, [](ApiCall &call) {
+		if (!call[0] || !call[1] || !call[2]) {
+			if (call[0] && call[1])
+				call.store<uint8_t>(call[0], 0);
+			call.ret(22);
+			return;
+		}
+		const auto text = call.narrow(call[2], size_t(call[1]));
+		if (text.size() >= call[1]) {
+			call.store<uint8_t>(call[0], 0);
+			call.ret(34);
+			return;
+		}
+		auto bytes = std::vector<uint8_t>(text.begin(), text.end());
+		bytes.push_back(0);
+		call.write(call[0], bytes);
+		call.ret(0);
 	});
 	registry.add("MulDiv", 3, [](ApiCall &call) {
 		const int64_t a = call.i32(0), b = call.i32(1), c = call.i32(2);

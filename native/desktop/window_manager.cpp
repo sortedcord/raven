@@ -543,7 +543,8 @@ void NativeWindows::register_manager_api(ApiRegistry &registry)
 			return;
 		}
 		switch (call.u32(1)) {
-		case 1: call.ret(window->parent); break;
+		// A top-level window, owned or not, has the desktop window for its parent.
+		case 1: call.ret(window->parent ? window->parent : desktop_window()); break;
 		case 2: call.ret(objects.window_root(call[0])); break;
 		case 3: {
 			auto root = objects.window_root(call[0]);
@@ -670,10 +671,34 @@ void NativeWindows::register_manager_api(ApiRegistry &registry)
 		call.store<uint32_t>(call[1], window->display_affinity);
 		call.ret(1);
 	});
+	// GetWindowBand(window, band): the band of the z-order a window is in. Every window a program creates is in the band of the desktop's
+	// ordinary windows, ZBID_DESKTOP.
+	registry.add("GetWindowBand", 2, [this](ApiCall &call) {
+		if (!std::as_const(objects).window(call[0]) || !call[1]) {
+			call.fail(std::as_const(objects).window(call[0]) ? 87 : 1400);
+			return;
+		}
+		call.store<uint32_t>(call[1], 1);
+		call.ret(1);
+	});
 	// Windows here are never snapped into an arrangement.
 	registry.add("IsWindowArranged", 1, [](ApiCall &call) { call.ret(0); });
 	// The desktop does not create shell-managed frames for applications.
 	registry.add("IsShellManagedWindow", 1, [](ApiCall &call) { call.ret(0); });
+	// The window manager's private setup calls for an input thread, numbered and unnamed: with one desktop and no session switches here
+	// there is nothing to set up, so each succeeds.
+	registry.add("Ordinal2503", 6, [](ApiCall &call) { call.ret(1); });
+	registry.add("Ordinal2505", 2, [](ApiCall &call) { call.ret(1); });
+	registry.add("Ordinal2546", 1, [](ApiCall &call) { call.ret(1); });
+	registry.add("Ordinal2561", 1, [](ApiCall &call) { call.ret(1); });
+	// How core messaging should wake a window of its thread: 2 is by a timer, which every queue here delivers; no window, no answer.
+	registry.add("Ordinal2582", 1, [this](ApiCall &call) {
+		if (!std::as_const(objects).window(call[0])) {
+			call.fail(1400);
+			return;
+		}
+		call.ret(2);
+	});
 	registry.add("IsWindowInDestroy", 1, [this](ApiCall &call) {
 		const auto *window = std::as_const(objects).window(call[0]);
 		call.ret(window && window->destroying);
@@ -1526,6 +1551,18 @@ void NativeWindows::register_manager_api(ApiRegistry &registry)
 	registry.add("SetProcessDPIAware", 0, [](ApiCall &call) { call.ret(1); });
 	registry.add("IsProcessDPIAware", 0, [](ApiCall &call) { call.ret(1); });
 	registry.add("SetProcessDpiAwarenessContext", 1, [](ApiCall &call) { call.ret(1); });
+	// The mouse as a pointer is a choice the process makes once; asking again for the other one is refused.
+	registry.add("EnableMouseInPointer", 1, [this](ApiCall &call) {
+		const bool enable = call.u32(0) != 0;
+		if (mouse_in_pointer_chosen && enable != mouse_in_pointer) {
+			call.fail(5, 0);
+			return;
+		}
+		mouse_in_pointer = enable;
+		mouse_in_pointer_chosen = true;
+		call.ret(1);
+	});
+	registry.add("IsMouseInPointerEnabled", 0, [this](ApiCall &call) { call.ret(mouse_in_pointer); });
 	// There is no display topology to report: callers fall back to their single-monitor behavior.
 	registry.add("GetDisplayConfigBufferSizes", 3, [](ApiCall &call) {
 		if (call[1]) call.store<uint32_t>(call[1], 0);
