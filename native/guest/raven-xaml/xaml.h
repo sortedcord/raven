@@ -36,7 +36,9 @@ static inline BOOL same_text(const WCHAR *left, int left_length, const WCHAR *ri
 /* The values of the Windows Runtime enumerations this component reads or answers. */
 #define ACTIVATION_LAUNCH 0
 #define THEME_DARK 1
+#define PROCESS_ONE_AND_ALL_PENDING 0
 #define PROCESS_UNTIL_QUIT 2
+#define PROCESS_ALL_IF_PRESENT 3
 
 /* The interfaces of raven-twinapi's classes that this component calls, with the identifiers the Windows metadata gives them. */
 extern const IID iid_core_application, iid_core_application_exit, iid_core_window, iid_activated_arguments, iid_launch_arguments;
@@ -54,6 +56,12 @@ extern struct object window_class;
 HRESULT window_open(IUnknown *core_window);
 void window_close(void);
 HRESULT window_dispatcher(IUnknown **out);
+/* The desktop window behind the calling thread's core window, or NULL. */
+HWND window_handle(void);
+/* CompositionTarget: whether Rendering has handlers, and a frame that raises it, at a time in 100 ns since the frames began. */
+extern struct object composition_target_class;
+BOOL frame_wanted(void);
+void frame_render(INT64 time);
 
 /* composable.c: objects an app's class may derive from. The struct starts each such object, and its face 0 is the inner object. */
 struct composable {
@@ -296,7 +304,7 @@ HRESULT resources_put(IUnknown **held, IUnknown *value);
 /* panel.c: Panel, its children, and Grid. */
 void panel_each_child(IUnknown *children, void (*visit)(struct element *child, void *context), void *context);
 BOOL panels_start(void);
-extern struct object panel_class, grid_class;
+extern struct object panel_class, grid_class, swap_chain_panel_class;
 
 /* types.c: the types markup knows, from the metadata scripts/generate-xaml-types.py writes into xaml_types.h.
  *

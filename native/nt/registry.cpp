@@ -322,6 +322,7 @@ void NativeRegistry::register_runtime_classes()
 		{u"Windows.UI.Xaml.PropertyMetadata", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.UIElement", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.FrameworkElement", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.Controls.Panel", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Controls.Grid", u"raven-xaml.dll"},
+		{u"Windows.UI.Xaml.Controls.SwapChainBackgroundPanel", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Media.CompositionTarget", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.ResourceDictionary", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Controls.Control", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Controls.ContentControl", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.Controls.UserControl", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Controls.Page", u"raven-xaml.dll"},
 		{u"Windows.Foundation.Uri", u"raven-web.dll"}, {u"Windows.Web.Http.HttpClient", u"raven-web.dll"},

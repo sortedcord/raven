@@ -78,3 +78,6 @@ Windows.UI.Xaml.IDataTemplateFactory
 Windows.UI.Xaml.Markup.IComponentConnector
 Windows.UI.Xaml.Media.IFontFamily
 Windows.UI.Xaml.Media.IFontFamilyFactory
+Windows.UI.Xaml.Controls.ISwapChainBackgroundPanel
+Windows.UI.Xaml.Controls.ISwapChainBackgroundPanelFactory
+Windows.UI.Xaml.Media.ICompositionTargetStatics

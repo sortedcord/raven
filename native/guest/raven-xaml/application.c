@@ -19,6 +19,7 @@
  * - DebugSettings is not served yet. LoadComponent reads loose packaged markup (markup.c). UnhandledException, Suspending and Resuming keep their handlers and are
  *   not raised. */
 #include "xaml.h"
+#include "present.h"
 
 static const IID iid_application = {0x74b861a1, 0x7487, 0x46a9, {0x9a, 0x6e, 0xc7, 0x8b, 0x51, 0x27, 0x26, 0xc5}};
 static const IID iid_application_overrides = {0x25f99ff7, 0x9347, 0x459a, {0x9f, 0xac, 0xb2, 0xd0, 0xe1, 0x1c, 0x1a, 0x0f}};
@@ -244,6 +245,43 @@ static void destroy_view(struct object *base)
 	release(self->core_window);
 }
 
+/* The view's loop: the window's events, and while CompositionTarget.Rendering has handlers a frame every sixtieth of a second, which the
+ * events wait for no longer than it takes. A swap chain the window shows follows the client area's size. The loop ends with the window. */
+static HRESULT run_frames(IUnknown *dispatcher)
+{
+	LARGE_INTEGER frequency, start, now;
+	QueryPerformanceFrequency(&frequency);
+	QueryPerformanceCounter(&start);
+	const LONGLONG period = frequency.QuadPart / 60;
+	LONGLONG due = start.QuadPart;
+	HWND window = window_handle();
+	RECT size = {0};
+	HRESULT result = S_OK;
+	while (SUCCEEDED(result) && window && IsWindow(window)) {
+		if (!frame_wanted()) {
+			result = ((HRESULT (WINAPI *)(void *, INT32))method(dispatcher, DISPATCHER_PROCESS_EVENTS))(dispatcher, PROCESS_ONE_AND_ALL_PENDING);
+			QueryPerformanceCounter(&now);
+			due = now.QuadPart;
+		} else {
+			QueryPerformanceCounter(&now);
+			if (due > now.QuadPart)
+				MsgWaitForMultipleObjects(0, NULL, FALSE, (DWORD)((due - now.QuadPart) * 1000 / frequency.QuadPart), QS_ALLINPUT);
+			result = ((HRESULT (WINAPI *)(void *, INT32))method(dispatcher, DISPATCHER_PROCESS_EVENTS))(dispatcher, PROCESS_ALL_IF_PRESENT);
+			QueryPerformanceCounter(&now);
+			if (now.QuadPart >= due && IsWindow(window)) {
+				frame_render((now.QuadPart - start.QuadPart) * 10000000 / frequency.QuadPart);
+				due = due + period > now.QuadPart ? due + period : now.QuadPart + period;
+			}
+		}
+		RECT client;
+		if (IsWindow(window) && GetClientRect(window, &client) && (client.right != size.right || client.bottom != size.bottom)) {
+			size = client;
+			present_resize(window);
+		}
+	}
+	return result;
+}
+
 /* Start's callback, once: it makes the app's application, which must exist when it returns, as in WinUI's MainASTAInitialize. */
 static HRESULT initialize_application(void)
 {
@@ -309,7 +347,7 @@ static HRESULT WINAPI view_run(void *iface)
 	HRESULT result = ((HRESULT (WINAPI *)(void *, IUnknown **))method(self->core_window, CORE_WINDOW_DISPATCHER))(self->core_window, &dispatcher);
 	if (FAILED(result))
 		return result;
-	result = ((HRESULT (WINAPI *)(void *, INT32))method(dispatcher, DISPATCHER_PROCESS_EVENTS))(dispatcher, PROCESS_UNTIL_QUIT);
+	result = run_frames(dispatcher);
 	release(dispatcher);
 	return result;
 }

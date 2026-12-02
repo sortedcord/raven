@@ -43,7 +43,7 @@ HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
 }
 
 static struct object *const classes[] = {&application_class, &window_class, &dependency_object_class, &dependency_property_class,
-	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class, &control_class,
+	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class, &swap_chain_panel_class, &composition_target_class, &control_class,
 	&content_control_class, &user_control_class, &page_class, &resource_dictionary_class, &brush_class, &solid_color_brush_class, &font_family_class, &style_class, &setter_class, &control_template_class, &data_template_class};
 
 /* The tables and properties of the element classes are made once, before the first class is handed out. */
