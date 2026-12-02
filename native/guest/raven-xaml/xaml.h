@@ -165,6 +165,8 @@ HRESULT box_double(DOUBLE value, IInspectable **out);
 HRESULT box_int32(INT32 value, IInspectable **out);
 HRESULT box_uint32(UINT32 value, IInspectable **out);
 HRESULT box_boolean(boolean value, IInspectable **out);
+HRESULT box_char16(WCHAR value, IInspectable **out);
+HRESULT unbox_char16(IInspectable *value, WCHAR *out);
 HRESULT box_string(HSTRING value, IInspectable **out);
 HRESULT box_struct(const IID *reference, const void *value, size_t size, IInspectable **out);
 /* A Windows.UI.Xaml.Interop.TypeName in its IReference<TypeName> (reference), which holds a copy of the name. */
@@ -186,6 +188,11 @@ HRESULT value_get_text(void *iface, IUnknown *property, HSTRING *out);
 HRESULT value_set_text(void *iface, IUnknown *property, HSTRING text);
 HRESULT value_get_object(void *iface, IUnknown *property, IInspectable **out);
 HRESULT value_set_object(void *iface, IUnknown *property, IInspectable *value);
+HRESULT value_get_char(void *iface, IUnknown *property, WCHAR *out);
+HRESULT value_set_char(void *iface, IUnknown *property, WCHAR character);
+/* A structure, in the IReference<T> reference boxes it as, of the size given. */
+HRESULT value_get_struct(void *iface, IUnknown *property, const IID *reference, void *out);
+HRESULT value_set_struct(void *iface, IUnknown *property, const IID *reference, const void *structure, size_t size);
 
 /* Methods of a class's interface that get and set one of its properties, and that give a property's identifier. */
 #define DOUBLE_PROPERTY(name, property) \
@@ -264,7 +271,32 @@ struct element *element_from(IUnknown *any);
 IUnknown *element_face(struct element *self, REFIID iid);
 extern struct object ui_element_class, framework_element_class;
 
-/* controls.c: Control, ContentControl, UserControl and Page. */
+/* controls.c: Control, ContentControl, UserControl and Page. A control has the element faces, Control's after them, then those of its
+ * classes at fixed places; classes that do not derive from one another share places (text.c, buttons.c). control_make makes one of a
+ * kind with those faces, its own tables (by place, NULL for Control's) and a structure of the size given, which starts with struct
+ * control; destroy_control goes in its kind's destroy. */
+enum {
+	FACE_CONTROL = FACE_ELEMENT_FIRST_OWN,
+	FACE_CONTROL_OVERRIDES,
+	FACE_CONTROL_PROTECTED,
+	FACE_CONTENT,
+	FACE_CONTENT_OVERRIDES,
+	FACE_USER,
+	FACE_PAGE,
+	FACE_PAGE_OVERRIDES,
+	CONTROL_FACES
+};
+/* The places of the controls that derive from Control alone (TextBox, PasswordBox), and of ButtonBase and Button after ContentControl's. */
+#define FACE_TEXT FACE_CONTENT
+#define FACE_BUTTON_BASE FACE_USER
+#define FACE_BUTTON FACE_PAGE
+struct control {
+	struct element base;
+	struct handlers enabled_changed;
+};
+HRESULT control_make(const struct kind *kind, size_t size, size_t faces, size_t face, const void *const *const *own, IInspectable *outer,
+	IInspectable **inner, void **out);
+void destroy_control(struct object *base);
 BOOL controls_start(void);
 extern struct object control_class, content_control_class, user_control_class, page_class;
 
@@ -374,6 +406,18 @@ BOOL media_start(void);
 HRESULT brush_of_color(UINT32 argb, IInspectable **out);
 HRESULT font_family_named(const WCHAR *name, IInspectable **out);
 extern struct object brush_class, solid_color_brush_class, font_family_class;
+
+/* served.c: the dependency properties of the classes served.txt lists, which xaml_served.h declares: registered with their types and the
+ * defaults their documentation states, as their accessors find them. */
+struct served_property {
+	const WCHAR *name, *type;
+	INT32 kind;
+	const WCHAR *value;
+	BOOL attached;
+};
+BOOL served_register(const WCHAR *owner, const struct served_property *info, size_t count, IUnknown **out);
+HRESULT served_identifier(IUnknown *property, IUnknown **out);
+void *served_target(IUnknown *target);
 
 /* markup.c: markup_load fills the given component from loose packaged markup; markup_read_text makes the objects of markup held as text,
  * with the address of the document it came from, and gives its root. */

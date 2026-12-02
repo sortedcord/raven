@@ -22,17 +22,6 @@
 #include "xaml.h"
 #include "xaml_tables.h"
 
-enum {
-	FACE_CONTROL = FACE_ELEMENT_FIRST_OWN,
-	FACE_CONTROL_OVERRIDES,
-	FACE_CONTROL_PROTECTED,
-	FACE_CONTENT,
-	FACE_CONTENT_OVERRIDES,
-	FACE_USER,
-	FACE_PAGE,
-	FACE_PAGE_OVERRIDES,
-	CONTROL_FACES
-};
 
 /* Windows.UI.Text.FontStyle, FontStretch; Windows.UI.Xaml.Input.KeyboardNavigationMode; HorizontalAlignment and VerticalAlignment;
  * FocusState; Windows.UI.Xaml.Navigation.NavigationCacheMode. */
@@ -59,11 +48,6 @@ static IUnknown *vertical_content_property, *background_property, *border_thickn
 static IUnknown *default_style_key_property, *focus_state_property;
 static IUnknown *content_property, *content_template_property, *content_template_selector_property, *content_transitions_property;
 static IUnknown *user_content_property, *frame_property, *cache_mode_property, *top_app_bar_property, *bottom_app_bar_property;
-
-struct control {
-	struct element base;
-	struct handlers enabled_changed;
-};
 
 static struct control *control_of(void *iface) { return (struct control *)owner(iface); }
 
@@ -285,7 +269,7 @@ IDENTIFIER(frame_identifier, frame_property)
 IDENTIFIER(top_app_bar_identifier, top_app_bar_property)
 IDENTIFIER(bottom_app_bar_identifier, bottom_app_bar_property)
 
-static void destroy_control(struct object *base)
+void destroy_control(struct object *base)
 {
 	struct control *self = (struct control *)base;
 	/* The element a control holds is no one's child once the control goes. */
@@ -314,17 +298,17 @@ static const struct kind page_kind = {"Page", L"Windows.UI.Xaml.Controls.Page", 
 
 static const void *const *control_tables[CONTROL_FACES];
 
-/* A new control of a kind: the tables of the faces it has, the others left empty. */
-static HRESULT make_control(const struct kind *kind, size_t faces, size_t face, IInspectable *outer, IInspectable **inner, void **out)
+HRESULT control_make(const struct kind *kind, size_t size, size_t faces, size_t face, const void *const *const *own, IInspectable *outer,
+	IInspectable **inner, void **out)
 {
-	const void *const *tables[CONTROL_FACES] = {0};
+	const void *const *tables[FACES] = {0};
 	if (!out || (outer && !inner))
 		return E_INVALIDARG;
 	*out = NULL;
 	for (const struct face_iid *entry = kind->iids; entry->iid; ++entry)
-		tables[entry->face] = control_tables[entry->face];
+		tables[entry->face] = own && own[entry->face] ? own[entry->face] : control_tables[entry->face];
 	tables[0] = control_tables[0];
-	struct control *self = make(sizeof *self, kind, tables, faces);
+	struct control *self = make(size, kind, tables, faces);
 	if (!self)
 		return E_OUTOFMEMORY;
 	HRESULT result = element_open(&self->base, outer, inner, out, face);
@@ -335,22 +319,22 @@ static HRESULT make_control(const struct kind *kind, size_t faces, size_t face, 
 
 static HRESULT WINAPI control_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
 {
-	return make_control(&control_kind, FACE_CONTROL_PROTECTED + 1, FACE_CONTROL, outer, inner, out);
+	return control_make(&control_kind, sizeof(struct control), FACE_CONTROL_PROTECTED + 1, FACE_CONTROL, NULL, outer, inner, out);
 }
 
 static HRESULT WINAPI content_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
 {
-	return make_control(&content_kind, FACE_CONTENT_OVERRIDES + 1, FACE_CONTENT, outer, inner, out);
+	return control_make(&content_kind, sizeof(struct control), FACE_CONTENT_OVERRIDES + 1, FACE_CONTENT, NULL, outer, inner, out);
 }
 
 static HRESULT WINAPI user_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
 {
-	return make_control(&user_kind, FACE_USER + 1, FACE_USER, outer, inner, out);
+	return control_make(&user_kind, sizeof(struct control), FACE_USER + 1, FACE_USER, NULL, outer, inner, out);
 }
 
 static HRESULT WINAPI page_create(void *iface, IInspectable *outer, IInspectable **inner, void **out)
 {
-	return make_control(&page_kind, FACE_PAGE_OVERRIDES + 1, FACE_PAGE, outer, inner, out);
+	return control_make(&page_kind, sizeof(struct control), FACE_PAGE_OVERRIDES + 1, FACE_PAGE, NULL, outer, inner, out);
 }
 
 static HRESULT WINAPI content_activate(void *iface, IInspectable **out) { return content_create(iface, NULL, NULL, (void **)out); }

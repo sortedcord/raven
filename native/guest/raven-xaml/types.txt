@@ -37,3 +37,4 @@ Windows.UI.Xaml.Media.Animation.ObjectAnimationUsingKeyFrames
 Windows.UI.Xaml.Media.Animation.DiscreteObjectKeyFrame
 Windows.UI.Xaml.Media.Animation.TransitionCollection
 Windows.UI.Xaml.Media.Animation.EntranceThemeTransition
+Windows.UI.Xaml.Controls.Primitives.ButtonBase

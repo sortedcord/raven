@@ -20,12 +20,14 @@ enum {
 	CREATE_INT32 = 10,
 	CREATE_UINT32 = 11,
 	CREATE_DOUBLE = 15,
+	CREATE_CHAR16 = 16,
 	CREATE_BOOLEAN = 17,
 	CREATE_STRING = 18,
 	VALUE_TYPE = 6,
 	GET_INT32 = 11,
 	GET_UINT32 = 12,
 	GET_DOUBLE = 16,
+	GET_CHAR16 = 17,
 	GET_BOOLEAN = 18,
 	GET_STRING = 19,
 	REFERENCE_VALUE = 6,
@@ -76,6 +78,13 @@ HRESULT box_uint32(UINT32 value, IInspectable **out)
 	IUnknown *statics = value_statics();
 	*out = NULL;
 	return statics ? ((HRESULT (WINAPI *)(void *, UINT32, IInspectable **))method(statics, CREATE_UINT32))(statics, value, out) : E_FAIL;
+}
+
+HRESULT box_char16(WCHAR value, IInspectable **out)
+{
+	IUnknown *statics = value_statics();
+	*out = NULL;
+	return statics ? ((HRESULT (WINAPI *)(void *, WCHAR, IInspectable **))method(statics, CREATE_CHAR16))(statics, value, out) : E_FAIL;
 }
 
 HRESULT box_boolean(boolean value, IInspectable **out)
@@ -221,6 +230,7 @@ static HRESULT unbox_with(IInspectable *value, size_t getter, void *out)
 }
 
 HRESULT unbox_double(IInspectable *value, DOUBLE *out) { return unbox_with(value, GET_DOUBLE, out); }
+HRESULT unbox_char16(IInspectable *value, WCHAR *out) { return unbox_with(value, GET_CHAR16, out); }
 HRESULT unbox_boolean(IInspectable *value, boolean *out) { return unbox_with(value, GET_BOOLEAN, out); }
 
 HRESULT unbox_string(IInspectable *value, HSTRING *out)
@@ -350,3 +360,47 @@ HRESULT value_get_object(void *iface, IUnknown *property, IInspectable **out)
 }
 
 HRESULT value_set_object(void *iface, IUnknown *property, IInspectable *value) { return dependency_set(iface, property, value); }
+
+HRESULT value_get_char(void *iface, IUnknown *property, WCHAR *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	HRESULT result = dependency_get(iface, property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_char16(value, out);
+	release(value);
+	return result;
+}
+
+HRESULT value_set_char(void *iface, IUnknown *property, WCHAR character)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_char16(character, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, property, value);
+	release(value);
+	return result;
+}
+
+HRESULT value_get_struct(void *iface, IUnknown *property, const IID *reference, void *out)
+{
+	IInspectable *value = NULL;
+	if (!out)
+		return E_POINTER;
+	HRESULT result = dependency_get(iface, property, &value);
+	if (SUCCEEDED(result))
+		result = unbox_struct(value, reference, out);
+	release(value);
+	return result;
+}
+
+HRESULT value_set_struct(void *iface, IUnknown *property, const IID *reference, const void *structure, size_t size)
+{
+	IInspectable *value = NULL;
+	HRESULT result = box_struct(reference, structure, size, &value);
+	if (SUCCEEDED(result))
+		result = dependency_set(iface, property, value);
+	release(value);
+	return result;
+}

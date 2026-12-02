@@ -2088,4 +2088,306 @@ UNUSED static const void *const ICompositionTargetStatics_stubs[ICompositionTarg
 	(const void *)ICompositionTargetStatics_stub_8,
 	(const void *)ICompositionTargetStatics_stub_9};
 
+/* Windows.UI.Xaml.Controls.ITextBox */
+static const IID iid_ITextBox UNUSED = {0xe48f5a8b, 0x1dff, 0x4352, {0xa1, 0xf4, 0xe5, 0x16, 0x51, 0x4e, 0xc8, 0x82}};
+enum {
+	ITextBox_get_Text = 6,
+	ITextBox_put_Text = 7,
+	ITextBox_get_SelectedText = 8,
+	ITextBox_put_SelectedText = 9,
+	ITextBox_get_SelectionLength = 10,
+	ITextBox_put_SelectionLength = 11,
+	ITextBox_get_SelectionStart = 12,
+	ITextBox_put_SelectionStart = 13,
+	ITextBox_get_MaxLength = 14,
+	ITextBox_put_MaxLength = 15,
+	ITextBox_get_IsReadOnly = 16,
+	ITextBox_put_IsReadOnly = 17,
+	ITextBox_get_AcceptsReturn = 18,
+	ITextBox_put_AcceptsReturn = 19,
+	ITextBox_get_TextAlignment = 20,
+	ITextBox_put_TextAlignment = 21,
+	ITextBox_get_TextWrapping = 22,
+	ITextBox_put_TextWrapping = 23,
+	ITextBox_get_IsSpellCheckEnabled = 24,
+	ITextBox_put_IsSpellCheckEnabled = 25,
+	ITextBox_get_IsTextPredictionEnabled = 26,
+	ITextBox_put_IsTextPredictionEnabled = 27,
+	ITextBox_get_InputScope = 28,
+	ITextBox_put_InputScope = 29,
+	ITextBox_add_TextChanged = 30,
+	ITextBox_remove_TextChanged = 31,
+	ITextBox_add_SelectionChanged = 32,
+	ITextBox_remove_SelectionChanged = 33,
+	ITextBox_add_ContextMenuOpening = 34,
+	ITextBox_remove_ContextMenuOpening = 35,
+	ITextBox_Select = 36,
+	ITextBox_SelectAll = 37,
+	ITextBox_GetRectFromCharacterIndex = 38,
+	ITextBox_methods = 39
+};
+UNUSED static HRESULT WINAPI ITextBox_stub_6(void *self, STUB_WORD a0) { return missing("ITextBox.get_Text"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_7(void *self, STUB_WORD a0) { return missing("ITextBox.put_Text"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_8(void *self, STUB_WORD a0) { return missing("ITextBox.get_SelectedText"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_9(void *self, STUB_WORD a0) { return missing("ITextBox.put_SelectedText"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_10(void *self, STUB_WORD a0) { return missing("ITextBox.get_SelectionLength"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_11(void *self, STUB_WORD a0) { return missing("ITextBox.put_SelectionLength"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_12(void *self, STUB_WORD a0) { return missing("ITextBox.get_SelectionStart"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_13(void *self, STUB_WORD a0) { return missing("ITextBox.put_SelectionStart"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_14(void *self, STUB_WORD a0) { return missing("ITextBox.get_MaxLength"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_15(void *self, STUB_WORD a0) { return missing("ITextBox.put_MaxLength"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_16(void *self, STUB_WORD a0) { return missing("ITextBox.get_IsReadOnly"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_17(void *self, STUB_WORD a0) { return missing("ITextBox.put_IsReadOnly"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_18(void *self, STUB_WORD a0) { return missing("ITextBox.get_AcceptsReturn"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_19(void *self, STUB_WORD a0) { return missing("ITextBox.put_AcceptsReturn"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_20(void *self, STUB_WORD a0) { return missing("ITextBox.get_TextAlignment"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_21(void *self, STUB_WORD a0) { return missing("ITextBox.put_TextAlignment"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_22(void *self, STUB_WORD a0) { return missing("ITextBox.get_TextWrapping"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_23(void *self, STUB_WORD a0) { return missing("ITextBox.put_TextWrapping"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_24(void *self, STUB_WORD a0) { return missing("ITextBox.get_IsSpellCheckEnabled"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_25(void *self, STUB_WORD a0) { return missing("ITextBox.put_IsSpellCheckEnabled"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_26(void *self, STUB_WORD a0) { return missing("ITextBox.get_IsTextPredictionEnabled"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_27(void *self, STUB_WORD a0) { return missing("ITextBox.put_IsTextPredictionEnabled"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_28(void *self, STUB_WORD a0) { return missing("ITextBox.get_InputScope"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_29(void *self, STUB_WORD a0) { return missing("ITextBox.put_InputScope"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_30(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.add_TextChanged"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_31(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.remove_TextChanged"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_32(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.add_SelectionChanged"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_33(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.remove_SelectionChanged"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_34(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.add_ContextMenuOpening"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_35(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.remove_ContextMenuOpening"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_36(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ITextBox.Select"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_37(void *self) { return missing("ITextBox.SelectAll"); }
+UNUSED static HRESULT WINAPI ITextBox_stub_38(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("ITextBox.GetRectFromCharacterIndex"); }
+UNUSED static const void *const ITextBox_stubs[ITextBox_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ITextBox_stub_6,
+	(const void *)ITextBox_stub_7,
+	(const void *)ITextBox_stub_8,
+	(const void *)ITextBox_stub_9,
+	(const void *)ITextBox_stub_10,
+	(const void *)ITextBox_stub_11,
+	(const void *)ITextBox_stub_12,
+	(const void *)ITextBox_stub_13,
+	(const void *)ITextBox_stub_14,
+	(const void *)ITextBox_stub_15,
+	(const void *)ITextBox_stub_16,
+	(const void *)ITextBox_stub_17,
+	(const void *)ITextBox_stub_18,
+	(const void *)ITextBox_stub_19,
+	(const void *)ITextBox_stub_20,
+	(const void *)ITextBox_stub_21,
+	(const void *)ITextBox_stub_22,
+	(const void *)ITextBox_stub_23,
+	(const void *)ITextBox_stub_24,
+	(const void *)ITextBox_stub_25,
+	(const void *)ITextBox_stub_26,
+	(const void *)ITextBox_stub_27,
+	(const void *)ITextBox_stub_28,
+	(const void *)ITextBox_stub_29,
+	(const void *)ITextBox_stub_30,
+	(const void *)ITextBox_stub_31,
+	(const void *)ITextBox_stub_32,
+	(const void *)ITextBox_stub_33,
+	(const void *)ITextBox_stub_34,
+	(const void *)ITextBox_stub_35,
+	(const void *)ITextBox_stub_36,
+	(const void *)ITextBox_stub_37,
+	(const void *)ITextBox_stub_38};
+
+/* Windows.UI.Xaml.Controls.ITextBoxStatics */
+static const IID iid_ITextBoxStatics UNUSED = {0x7e37f4fb, 0xa4bc, 0x4625, {0x88, 0x38, 0x8e, 0xb2, 0xa9, 0x09, 0x12, 0x83}};
+enum {
+	ITextBoxStatics_get_TextProperty = 6,
+	ITextBoxStatics_get_MaxLengthProperty = 7,
+	ITextBoxStatics_get_IsReadOnlyProperty = 8,
+	ITextBoxStatics_get_AcceptsReturnProperty = 9,
+	ITextBoxStatics_get_TextAlignmentProperty = 10,
+	ITextBoxStatics_get_TextWrappingProperty = 11,
+	ITextBoxStatics_get_IsSpellCheckEnabledProperty = 12,
+	ITextBoxStatics_get_IsTextPredictionEnabledProperty = 13,
+	ITextBoxStatics_get_InputScopeProperty = 14,
+	ITextBoxStatics_methods = 15
+};
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_6(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_TextProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_7(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_MaxLengthProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_8(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_IsReadOnlyProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_9(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_AcceptsReturnProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_10(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_TextAlignmentProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_11(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_TextWrappingProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_12(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_IsSpellCheckEnabledProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_13(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_IsTextPredictionEnabledProperty"); }
+UNUSED static HRESULT WINAPI ITextBoxStatics_stub_14(void *self, STUB_WORD a0) { return missing("ITextBoxStatics.get_InputScopeProperty"); }
+UNUSED static const void *const ITextBoxStatics_stubs[ITextBoxStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ITextBoxStatics_stub_6,
+	(const void *)ITextBoxStatics_stub_7,
+	(const void *)ITextBoxStatics_stub_8,
+	(const void *)ITextBoxStatics_stub_9,
+	(const void *)ITextBoxStatics_stub_10,
+	(const void *)ITextBoxStatics_stub_11,
+	(const void *)ITextBoxStatics_stub_12,
+	(const void *)ITextBoxStatics_stub_13,
+	(const void *)ITextBoxStatics_stub_14};
+
+/* Windows.UI.Xaml.Controls.ITextBoxFactory */
+static const IID iid_ITextBoxFactory UNUSED = {0x710e4278, 0x8529, 0x47d3, {0x8d, 0x8e, 0x30, 0x7e, 0x34, 0xcf, 0xf0, 0x81}};
+enum {
+	ITextBoxFactory_CreateInstance = 6,
+	ITextBoxFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI ITextBoxFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("ITextBoxFactory.CreateInstance"); }
+UNUSED static const void *const ITextBoxFactory_stubs[ITextBoxFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ITextBoxFactory_stub_6};
+
+/* Windows.UI.Xaml.Controls.IPasswordBox */
+static const IID iid_IPasswordBox UNUSED = {0x02b9aa11, 0x0b47, 0x4e7d, {0xad, 0x91, 0x3a, 0x41, 0x68, 0xed, 0x23, 0x0d}};
+enum {
+	IPasswordBox_get_Password = 6,
+	IPasswordBox_put_Password = 7,
+	IPasswordBox_get_PasswordChar = 8,
+	IPasswordBox_put_PasswordChar = 9,
+	IPasswordBox_get_IsPasswordRevealButtonEnabled = 10,
+	IPasswordBox_put_IsPasswordRevealButtonEnabled = 11,
+	IPasswordBox_get_MaxLength = 12,
+	IPasswordBox_put_MaxLength = 13,
+	IPasswordBox_add_PasswordChanged = 14,
+	IPasswordBox_remove_PasswordChanged = 15,
+	IPasswordBox_add_ContextMenuOpening = 16,
+	IPasswordBox_remove_ContextMenuOpening = 17,
+	IPasswordBox_SelectAll = 18,
+	IPasswordBox_methods = 19
+};
+UNUSED static HRESULT WINAPI IPasswordBox_stub_6(void *self, STUB_WORD a0) { return missing("IPasswordBox.get_Password"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_7(void *self, STUB_WORD a0) { return missing("IPasswordBox.put_Password"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_8(void *self, STUB_WORD a0) { return missing("IPasswordBox.get_PasswordChar"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_9(void *self, STUB_WORD a0) { return missing("IPasswordBox.put_PasswordChar"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_10(void *self, STUB_WORD a0) { return missing("IPasswordBox.get_IsPasswordRevealButtonEnabled"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_11(void *self, STUB_WORD a0) { return missing("IPasswordBox.put_IsPasswordRevealButtonEnabled"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_12(void *self, STUB_WORD a0) { return missing("IPasswordBox.get_MaxLength"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_13(void *self, STUB_WORD a0) { return missing("IPasswordBox.put_MaxLength"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_14(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IPasswordBox.add_PasswordChanged"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_15(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IPasswordBox.remove_PasswordChanged"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_16(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IPasswordBox.add_ContextMenuOpening"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_17(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IPasswordBox.remove_ContextMenuOpening"); }
+UNUSED static HRESULT WINAPI IPasswordBox_stub_18(void *self) { return missing("IPasswordBox.SelectAll"); }
+UNUSED static const void *const IPasswordBox_stubs[IPasswordBox_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IPasswordBox_stub_6,
+	(const void *)IPasswordBox_stub_7,
+	(const void *)IPasswordBox_stub_8,
+	(const void *)IPasswordBox_stub_9,
+	(const void *)IPasswordBox_stub_10,
+	(const void *)IPasswordBox_stub_11,
+	(const void *)IPasswordBox_stub_12,
+	(const void *)IPasswordBox_stub_13,
+	(const void *)IPasswordBox_stub_14,
+	(const void *)IPasswordBox_stub_15,
+	(const void *)IPasswordBox_stub_16,
+	(const void *)IPasswordBox_stub_17,
+	(const void *)IPasswordBox_stub_18};
+
+/* Windows.UI.Xaml.Controls.IPasswordBoxStatics */
+static const IID iid_IPasswordBoxStatics UNUSED = {0x5ee67563, 0x2d74, 0x4ace, {0xbd, 0x79, 0xfc, 0xab, 0x61, 0xa7, 0xd7, 0x7b}};
+enum {
+	IPasswordBoxStatics_get_PasswordProperty = 6,
+	IPasswordBoxStatics_get_PasswordCharProperty = 7,
+	IPasswordBoxStatics_get_IsPasswordRevealButtonEnabledProperty = 8,
+	IPasswordBoxStatics_get_MaxLengthProperty = 9,
+	IPasswordBoxStatics_methods = 10
+};
+UNUSED static HRESULT WINAPI IPasswordBoxStatics_stub_6(void *self, STUB_WORD a0) { return missing("IPasswordBoxStatics.get_PasswordProperty"); }
+UNUSED static HRESULT WINAPI IPasswordBoxStatics_stub_7(void *self, STUB_WORD a0) { return missing("IPasswordBoxStatics.get_PasswordCharProperty"); }
+UNUSED static HRESULT WINAPI IPasswordBoxStatics_stub_8(void *self, STUB_WORD a0) { return missing("IPasswordBoxStatics.get_IsPasswordRevealButtonEnabledProperty"); }
+UNUSED static HRESULT WINAPI IPasswordBoxStatics_stub_9(void *self, STUB_WORD a0) { return missing("IPasswordBoxStatics.get_MaxLengthProperty"); }
+UNUSED static const void *const IPasswordBoxStatics_stubs[IPasswordBoxStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IPasswordBoxStatics_stub_6,
+	(const void *)IPasswordBoxStatics_stub_7,
+	(const void *)IPasswordBoxStatics_stub_8,
+	(const void *)IPasswordBoxStatics_stub_9};
+
+/* Windows.UI.Xaml.Controls.Primitives.IButtonBase */
+static const IID iid_IButtonBase UNUSED = {0xfa002c1a, 0x494e, 0x46cf, {0x91, 0xd4, 0xe1, 0x4a, 0x8d, 0x79, 0x86, 0x74}};
+enum {
+	IButtonBase_get_ClickMode = 6,
+	IButtonBase_put_ClickMode = 7,
+	IButtonBase_get_IsPointerOver = 8,
+	IButtonBase_get_IsPressed = 9,
+	IButtonBase_get_Command = 10,
+	IButtonBase_put_Command = 11,
+	IButtonBase_get_CommandParameter = 12,
+	IButtonBase_put_CommandParameter = 13,
+	IButtonBase_add_Click = 14,
+	IButtonBase_remove_Click = 15,
+	IButtonBase_methods = 16
+};
+UNUSED static HRESULT WINAPI IButtonBase_stub_6(void *self, STUB_WORD a0) { return missing("IButtonBase.get_ClickMode"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_7(void *self, STUB_WORD a0) { return missing("IButtonBase.put_ClickMode"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_8(void *self, STUB_WORD a0) { return missing("IButtonBase.get_IsPointerOver"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_9(void *self, STUB_WORD a0) { return missing("IButtonBase.get_IsPressed"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_10(void *self, STUB_WORD a0) { return missing("IButtonBase.get_Command"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_11(void *self, STUB_WORD a0) { return missing("IButtonBase.put_Command"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_12(void *self, STUB_WORD a0) { return missing("IButtonBase.get_CommandParameter"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_13(void *self, STUB_WORD a0) { return missing("IButtonBase.put_CommandParameter"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_14(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IButtonBase.add_Click"); }
+UNUSED static HRESULT WINAPI IButtonBase_stub_15(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IButtonBase.remove_Click"); }
+UNUSED static const void *const IButtonBase_stubs[IButtonBase_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IButtonBase_stub_6,
+	(const void *)IButtonBase_stub_7,
+	(const void *)IButtonBase_stub_8,
+	(const void *)IButtonBase_stub_9,
+	(const void *)IButtonBase_stub_10,
+	(const void *)IButtonBase_stub_11,
+	(const void *)IButtonBase_stub_12,
+	(const void *)IButtonBase_stub_13,
+	(const void *)IButtonBase_stub_14,
+	(const void *)IButtonBase_stub_15};
+
+/* Windows.UI.Xaml.Controls.Primitives.IButtonBaseStatics */
+static const IID iid_IButtonBaseStatics UNUSED = {0x67ef17e1, 0xfe37, 0x474f, {0x9e, 0x97, 0x3b, 0x5e, 0x0b, 0x30, 0xf2, 0xdf}};
+enum {
+	IButtonBaseStatics_get_ClickModeProperty = 6,
+	IButtonBaseStatics_get_IsPointerOverProperty = 7,
+	IButtonBaseStatics_get_IsPressedProperty = 8,
+	IButtonBaseStatics_get_CommandProperty = 9,
+	IButtonBaseStatics_get_CommandParameterProperty = 10,
+	IButtonBaseStatics_methods = 11
+};
+UNUSED static HRESULT WINAPI IButtonBaseStatics_stub_6(void *self, STUB_WORD a0) { return missing("IButtonBaseStatics.get_ClickModeProperty"); }
+UNUSED static HRESULT WINAPI IButtonBaseStatics_stub_7(void *self, STUB_WORD a0) { return missing("IButtonBaseStatics.get_IsPointerOverProperty"); }
+UNUSED static HRESULT WINAPI IButtonBaseStatics_stub_8(void *self, STUB_WORD a0) { return missing("IButtonBaseStatics.get_IsPressedProperty"); }
+UNUSED static HRESULT WINAPI IButtonBaseStatics_stub_9(void *self, STUB_WORD a0) { return missing("IButtonBaseStatics.get_CommandProperty"); }
+UNUSED static HRESULT WINAPI IButtonBaseStatics_stub_10(void *self, STUB_WORD a0) { return missing("IButtonBaseStatics.get_CommandParameterProperty"); }
+UNUSED static const void *const IButtonBaseStatics_stubs[IButtonBaseStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IButtonBaseStatics_stub_6,
+	(const void *)IButtonBaseStatics_stub_7,
+	(const void *)IButtonBaseStatics_stub_8,
+	(const void *)IButtonBaseStatics_stub_9,
+	(const void *)IButtonBaseStatics_stub_10};
+
+/* Windows.UI.Xaml.Controls.Primitives.IButtonBaseFactory */
+static const IID iid_IButtonBaseFactory UNUSED = {0x389b7c71, 0x5220, 0x42b2, {0x99, 0x92, 0x26, 0x90, 0xc1, 0xa6, 0x70, 0x2f}};
+enum {
+	IButtonBaseFactory_CreateInstance = 6,
+	IButtonBaseFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IButtonBaseFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IButtonBaseFactory.CreateInstance"); }
+UNUSED static const void *const IButtonBaseFactory_stubs[IButtonBaseFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IButtonBaseFactory_stub_6};
+
+/* Windows.UI.Xaml.Controls.IButton */
+static const IID iid_IButton UNUSED = {0x280335ae, 0x5570, 0x46c7, {0x8e, 0x0b, 0x60, 0x2b, 0xe7, 0x12, 0x29, 0xa2}};
+enum {
+	IButton_methods = 6
+};
+UNUSED static const void *const IButton_stubs[IButton_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+};
+
+/* Windows.UI.Xaml.Controls.IButtonFactory */
+static const IID iid_IButtonFactory UNUSED = {0x80a13c19, 0x843a, 0x451c, {0x8c, 0xf5, 0x44, 0xc7, 0x01, 0xb0, 0xe2, 0x16}};
+enum {
+	IButtonFactory_CreateInstance = 6,
+	IButtonFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IButtonFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IButtonFactory.CreateInstance"); }
+UNUSED static const void *const IButtonFactory_stubs[IButtonFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IButtonFactory_stub_6};
+
 #endif
