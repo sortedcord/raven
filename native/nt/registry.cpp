@@ -315,7 +315,7 @@ void NativeRegistry::register_runtime_classes()
 		{u"Windows.ApplicationModel.Resources.Core.ResourceManager", u"raven-twinapi.dll"},
 		{u"Windows.ApplicationModel.Resources.Core.ResourceContext", u"raven-twinapi.dll"},
 		{u"Windows.UI.Xaml.Application", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Media.Brush", u"raven-xaml.dll"},
-		{u"Windows.UI.Xaml.Media.SolidColorBrush", u"raven-xaml.dll"},
+		{u"Windows.UI.Xaml.Media.SolidColorBrush", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Media.FontFamily", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.Style", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Setter", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.Controls.ControlTemplate", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.DataTemplate", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.Window", u"raven-xaml.dll"},
 		{u"Windows.UI.Xaml.DependencyObject", u"raven-xaml.dll"}, {u"Windows.UI.Xaml.DependencyProperty", u"raven-xaml.dll"},

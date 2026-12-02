@@ -18,7 +18,8 @@
     </Page.Resources>
     <Grid x:Name="Root" Background="{StaticResource Accent}">
         <ContentControl x:Name="Holder" Grid.Row="2" Grid.ColumnSpan="3" Width="Auto" HorizontalAlignment="center" Margin="1 2 3 4"
-                        Content="{StaticResource Greeting}" d:Ignored="x"/>
+                        Content="{StaticResource Greeting}" d:Ignored="x" FontFamily="{StaticResource Face}"
+                        Foreground="{ThemeResource ApplicationForegroundThemeBrush}"/>
         <d:DesignOnly><Unknown/></d:DesignOnly>
         <ContentControl x:Name="Plain">
             text    content

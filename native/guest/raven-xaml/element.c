@@ -324,7 +324,9 @@ static void name_changed(struct dependency_object *base, IUnknown *property, IIn
 {
 	struct element *self = (struct element *)base;
 	WindowsDeleteString(self->scope_name);
+	self->scope_name = NULL;
 	unbox_string(value, &self->scope_name);
+	self->scope_raw = WindowsGetStringRawBuffer(self->scope_name, &self->scope_length);
 }
 
 static const struct property_hooks name_hooks = {accept_name, name_changed};

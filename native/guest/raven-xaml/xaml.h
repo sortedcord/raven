@@ -9,6 +9,30 @@
 
 #include "../raven-twinapi/object.h"
 
+/* Ordinal comparisons of text in the guest: the string functions of the system are served by the runtime, which is far too slow for
+ * markup's many lookups. A length of -1 is the text's own, to its terminating null; nocase folds ASCII letters only. */
+static inline BOOL same_text(const WCHAR *left, int left_length, const WCHAR *right, int right_length, BOOL nocase)
+{
+	if (left_length < 0)
+		for (left_length = 0; left[left_length]; ++left_length)
+			;
+	if (right_length < 0)
+		for (right_length = 0; right[right_length]; ++right_length)
+			;
+	if (left_length != right_length)
+		return FALSE;
+	for (int at = 0; at < left_length; ++at) {
+		WCHAR a = left[at], b = right[at];
+		if (nocase) {
+			a = a >= L'A' && a <= L'Z' ? a + 32 : a;
+			b = b >= L'A' && b <= L'Z' ? b + 32 : b;
+		}
+		if (a != b)
+			return FALSE;
+	}
+	return TRUE;
+}
+
 /* The values of the Windows Runtime enumerations this component reads or answers. */
 #define ACTIVATION_LAUNCH 0
 #define THEME_DARK 1
@@ -16,6 +40,9 @@
 
 /* The interfaces of raven-twinapi's classes that this component calls, with the identifiers the Windows metadata gives them. */
 extern const IID iid_core_application, iid_core_application_exit, iid_core_window, iid_activated_arguments, iid_launch_arguments;
+
+/* The activation factory of a class this library serves, which lives as long as the library, or CLASS_E_CLASSNOTAVAILABLE (xaml.c). */
+HRESULT own_factory(HSTRING name, IActivationFactory **out);
 
 /* A class of raven-twinapi by name, through the interface asked for, with a reference. */
 HRESULT system_class(const WCHAR *name, REFIID iid, void **out);
@@ -190,6 +217,8 @@ struct element {
 	struct element *parent, *first_child, *next_sibling;
 	/* Name used for scope lookups, kept in step with NameProperty. A LoadComponent root bounds a document scope. */
 	HSTRING scope_name;
+	const WCHAR *scope_raw;
+	UINT32 scope_length;
 	BOOL document_root;
 	IUnknown *children;
 	/* The handlers of FrameworkElement's events, made when the first is added. */
@@ -331,15 +360,22 @@ HRESULT convert_text(const WCHAR *type, const WCHAR *text, IInspectable **out);
 BOOL styles_start(void);
 extern struct object style_class, setter_class;
 
-/* media.c: Brush and SolidColorBrush. brush_of_color makes a SolidColorBrush of a color given as 0xAARRGGBB, as its IBrush. */
+/* media.c: Brush, SolidColorBrush and FontFamily. brush_of_color makes a SolidColorBrush of a color given as 0xAARRGGBB, as its IBrush;
+ * font_family_named a FontFamily. */
 BOOL media_start(void);
 HRESULT brush_of_color(UINT32 argb, IInspectable **out);
-extern struct object brush_class, solid_color_brush_class;
+HRESULT font_family_named(const WCHAR *name, IInspectable **out);
+extern struct object brush_class, solid_color_brush_class, font_family_class;
 
 /* markup.c: markup_load fills the given component from loose packaged markup; markup_read_text makes the objects of markup held as text,
  * with the address of the document it came from, and gives its root. */
 HRESULT markup_load(IInspectable *component, IInspectable *locator);
 HRESULT markup_read_text(const WCHAR *content, HSTRING document, IInspectable **out);
+/* Fills root from markup held as UTF-8 or UTF-16 bytes, with the address of the document it stands for. */
+HRESULT markup_read_bytes(const BYTE *bytes, UINT32 size, const WCHAR *document, IUnknown *root);
+
+/* theme.c: the system's theme resources, a ResourceDictionary made when first asked for, without a reference; NULL if it could not be. */
+IUnknown *system_theme(void);
 
 /* template.c: FrameworkTemplate, ControlTemplate and DataTemplate. template_keep gives a template the markup of its content, which
  * template_load makes a new tree of, giving its root (null for a template with no content). */

@@ -443,6 +443,7 @@
         "native/guest/raven-xaml/composable.c",
         "native/guest/raven-xaml/controls.c",
         "native/guest/raven-xaml/convert.c",
+        "native/guest/raven-xaml/embed.cmake",
         "native/guest/raven-xaml/dependency.c",
         "native/guest/raven-xaml/element.c",
         "native/guest/raven-xaml/interfaces.txt",
@@ -453,6 +454,7 @@
         "native/guest/raven-xaml/resources.c",
         "native/guest/raven-xaml/style.c",
         "native/guest/raven-xaml/template.c",
+        "native/guest/raven-xaml/theme.c",
         "native/guest/raven-xaml/tree.c",
         "native/guest/raven-xaml/types.c",
         "native/guest/raven-xaml/types.txt",
@@ -755,6 +757,20 @@
       "revision": "58217a690d6256ee229044a174de67d72d28bc35",
       "provenance": "Interface identifiers, method order, signatures, structures, enumerations and the type signatures generic instances are identified by, from Microsoft's Windows metadata as distributed by https://github.com/microsoft/windows-rs (MIT OR Apache-2.0, used under MIT; Copyright (c) Microsoft Corporation), written by scripts/generate-winrt-header.py",
       "boundary": "C declarations compiled into the PE guest components raven-web.dll and its test, and the shared raven-winrt plumbing. No code."
+    },
+    {
+      "name": "WinUI theme resources",
+      "paths": [
+        "native/upstream/winui/LICENSE",
+        "native/upstream/winui/README.md",
+        "native/upstream/winui/provenance.json",
+        "native/upstream/winui/themeresources.xaml"
+      ],
+      "license": "MIT",
+      "review": "reviewed",
+      "revision": "8463f45162149de0ec3ad7df752596893fe3e13e",
+      "provenance": "The theme dictionaries of dxaml/test/resources/res/native/tools/XbfResourceDictionaryTest.v2.1.xaml of https://github.com/microsoft/microsoft-ui-xaml (MIT; Copyright (c) Microsoft Corporation), selected line for line by scripts/generate-xaml-theme.py, which checks the source's SHA-256",
+      "boundary": "XAML data embedded in the PE guest component raven-xaml.dll and read as its system theme resources. No code."
     },
     {
       "name": "Windows Runtime metadata description",

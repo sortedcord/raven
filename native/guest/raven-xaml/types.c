@@ -28,7 +28,7 @@ static IUnknown *properties[MEMBERS];
 const struct xaml_class *type_named(const WCHAR *full_name, UINT32 length)
 {
 	for (size_t index = 0; index < CLASSES; ++index)
-		if (CompareStringOrdinal(full_name, (int)length, xaml_classes[index].name, -1, FALSE) == CSTR_EQUAL)
+		if (same_text(full_name, (int)length, xaml_classes[index].name, -1, FALSE))
 			return &xaml_classes[index];
 	return NULL;
 }
@@ -40,8 +40,7 @@ const struct xaml_class *type_of_markup(const WCHAR *local_name)
 		const int prefix = lstrlenW(presentation_namespaces[space]);
 		for (size_t index = 0; index < CLASSES; ++index) {
 			const WCHAR *name = xaml_classes[index].name;
-			if (CompareStringOrdinal(name, prefix, presentation_namespaces[space], prefix, FALSE) == CSTR_EQUAL &&
-				CompareStringOrdinal(name + prefix, -1, local_name, length, FALSE) == CSTR_EQUAL)
+			if (same_text(name, prefix, presentation_namespaces[space], prefix, FALSE) && same_text(name + prefix, -1, local_name, length, FALSE))
 				return &xaml_classes[index];
 		}
 	}
@@ -90,8 +89,11 @@ HRESULT member_property(const struct xaml_class *owner, const struct xaml_member
 	if (!*held) {
 		HSTRING name = NULL;
 		IUnknown *statics = NULL, *made = NULL;
+		IActivationFactory *factory = NULL;
 		HRESULT result = WindowsCreateString(owner->name, (UINT32)lstrlenW(owner->name), &name);
-		if (SUCCEEDED(result))
+		if (SUCCEEDED(result) && SUCCEEDED(own_factory(name, &factory))) {
+			result = factory->lpVtbl->QueryInterface(factory, member->statics, (void **)&statics);
+		} else if (SUCCEEDED(result))
 			result = RoGetActivationFactory(name, member->statics, (void **)&statics);
 		WindowsDeleteString(name);
 		if (SUCCEEDED(result))

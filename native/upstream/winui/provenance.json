@@ -1,0 +1,9 @@
+{
+  "source_url": "https://raw.githubusercontent.com/microsoft/microsoft-ui-xaml/8463f45162149de0ec3ad7df752596893fe3e13e/dxaml/test/resources/res/native/tools/XbfResourceDictionaryTest.v2.1.xaml",
+  "revision": "8463f45162149de0ec3ad7df752596893fe3e13e",
+  "source_sha256": "b245eae7fe1b602e0021ee5f4cc7b34eddd08d849dc358cfbe4c7cc082ac8314",
+  "license": "MIT",
+  "license_url": "https://raw.githubusercontent.com/microsoft/microsoft-ui-xaml/8463f45162149de0ec3ad7df752596893fe3e13e/LICENSE",
+  "selection": "ResourceDictionary.ThemeDictionaries (Default, HighContrast, Light), without the test's own entries dur0-dur4, rb0-rb4 and kt0-kt2; written by scripts/generate-xaml-theme.py",
+  "selected_sha256": "25cb2c7aa6875a84ec236fab0c9b29ebfae94d596d10b9d63b1b78dcce1b1a09"
+}

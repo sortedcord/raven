@@ -100,6 +100,9 @@ static const IID solid_color_brush = {0x9d850850,0x66f3,0x48df,{0x9a,0x8f,0x82,0
 static const IID map = {0xf5f69427,0x55ed,0x5512,{0x84,0x29,0xd4,0xf6,0x62,0x6d,0xfc,0xdd}};
 static const IID data_template = {0x9910aec7,0x8ab5,0x4118,{0x9b,0xc6,0x09,0xf4,0x5a,0x35,0x07,0x3d}};
 static const IID style = {0xc4a9f225,0x9db7,0x4a7d,{0xb6,0xd1,0xf7,0x4e,0xdb,0x92,0x93,0xc2}};
+static const IID control_face = {0xa8912263,0x2951,0x4f58,{0xa9,0xc5,0x5a,0x13,0x4e,0xaa,0x7f,0x07}};
+static const IID font_family = {0x92467e64,0xd66a,0x4cf4,{0x93,0x22,0x3d,0x23,0xb3,0xc0,0xc3,0x61}};
+static const IID reference_color = {0xab8e5d11,0xb0c1,0x5a21,{0x95,0xae,0xf1,0x6b,0xf3,0xa3,0x76,0x24}};
 static const IID setter = {0xa73ded29,0xb4ae,0x4a81,{0xbe,0x85,0xe6,0x90,0xba,0x0d,0x3b,0x6e}};
 
 static HRESULT load(IUnknown *component, const WCHAR *address)
@@ -201,10 +204,47 @@ static int features(void)
 		!property || FAILED(SLOT(setter_face, 8, get_object)(setter_face, &value)) ||
 		FAILED(IUnknown_QueryInterface(value, &property_value, (void **)&box)) ||
 		FAILED(SLOT(box, 11, HRESULT (WINAPI *)(IUnknown *, INT32 *))(box, &number)) || number != 2) return 29;
+	/* A system theme resource, of the dark theme by default, a FontFamily and a Color made from their text. */
+	IUnknown *control = NULL, *foreground = NULL, *foreground_brush = NULL, *family = NULL, *family_face = NULL, *shade = NULL, *shade_box = NULL;
+	HSTRING source = NULL;
+	BYTE shade_color[4] = {0};
+	if (FAILED(IUnknown_QueryInterface(holder, &control_face, (void **)&control)) || FAILED(SLOT(control, 18, get_object)(control, &foreground)) ||
+		!foreground || FAILED(IUnknown_QueryInterface(foreground, &solid_color_brush, (void **)&foreground_brush)) ||
+		FAILED(SLOT(foreground_brush, 6, HRESULT (WINAPI *)(IUnknown *, BYTE *))(foreground_brush, color)) || color[0] != 0xde ||
+		color[1] != 0xff || color[2] != 0xff || color[3] != 0xff) return 31;
+	if (FAILED(SLOT(control, 8, get_object)(control, &family)) || !family ||
+		FAILED(IUnknown_QueryInterface(family, &font_family, (void **)&family_face)) ||
+		FAILED(SLOT(family_face, 6, HRESULT (WINAPI *)(IUnknown *, HSTRING *))(family_face, &source)) ||
+		lstrcmpW(WindowsGetStringRawBuffer(source, NULL), L"Segoe UI")) return 32;
+	if (!(shade = resource(dictionary, L"Shade")) || FAILED(IUnknown_QueryInterface(shade, &reference_color, (void **)&shade_box)) ||
+		FAILED(SLOT(shade_box, 6, HRESULT (WINAPI *)(IUnknown *, BYTE *))(shade_box, shade_color)) || shade_color[0] != 0x80 ||
+		shade_color[1] != 0x11 || shade_color[2] != 0x22 || shade_color[3] != 0x33) return 33;
 	/* A resource found nowhere fails the load. */
 	IUnknown *other = NULL;
 	if (FAILED(RoActivateInstance(text(L"Windows.UI.Xaml.Controls.Page"), (IInspectable **)&other)) ||
 		SUCCEEDED(load(other, L"ms-appx:///markup_missing.xaml"))) return 30;
+	return 0;
+}
+
+/* An application's markup, as App.xaml: its Resources, with a merged dictionary, and a style naming a system theme brush. */
+static int application_markup(void)
+{
+	IUnknown *app = NULL, *app_face = NULL, *resources = NULL, *dictionary = NULL, *page_style, *style_face = NULL, *setters = NULL,
+		*first = NULL, *setter_face = NULL, *value = NULL, *brush = NULL;
+	UINT32 size = 0;
+	BYTE color[4] = {0};
+	static const IID application_face = {0x74b861a1,0x7487,0x46a9,{0x9a,0x6e,0xc7,0x8b,0x51,0x27,0x26,0xc5}};
+	if (FAILED(RoActivateInstance(text(L"Windows.UI.Xaml.Application"), (IInspectable **)&app)) ||
+		load(app, L"ms-appx:///markup_app.xaml") != S_OK) return 40;
+	if (FAILED(IUnknown_QueryInterface(app, &application_face, (void **)&app_face)) || FAILED(SLOT(app_face, 6, get_object)(app_face, &resources)) ||
+		FAILED(IUnknown_QueryInterface(resources, &map, (void **)&dictionary)) || !resource(dictionary, L"Accent")) return 41;
+	if (!(page_style = resource(dictionary, L"PageStyle")) || FAILED(IUnknown_QueryInterface(page_style, &style, (void **)&style_face)) ||
+		FAILED(SLOT(style_face, 7, get_object)(style_face, &setters)) ||
+		FAILED(SLOT(setters, 7, HRESULT (WINAPI *)(IUnknown *, UINT32 *))(setters, &size)) || size != 2 ||
+		FAILED(SLOT(setters, 6, HRESULT (WINAPI *)(IUnknown *, UINT32, IUnknown **))(setters, 0, &first)) ||
+		FAILED(IUnknown_QueryInterface(first, &setter, (void **)&setter_face)) || FAILED(SLOT(setter_face, 8, get_object)(setter_face, &value)) ||
+		!value || FAILED(IUnknown_QueryInterface(value, &solid_color_brush, (void **)&brush)) ||
+		FAILED(SLOT(brush, 6, HRESULT (WINAPI *)(IUnknown *, BYTE *))(brush, color)) || color[0] != 0xff) return 42;
 	return 0;
 }
 
@@ -214,6 +254,8 @@ static HRESULT WINAPI invoke(void *self, void *args)
 	checked = check();
 	if (!checked)
 		checked = features();
+	if (!checked)
+		checked = application_markup();
 	return E_ABORT;
 }
 static ULONG WINAPI hold(void *self) { return 2; }

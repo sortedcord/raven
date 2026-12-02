@@ -35,6 +35,9 @@ struct resource {
 	/* The key as compared: its text, or the name of its type. */
 	HSTRING text;
 	BOOL type;
+	/* The text's characters, compared in the guest. */
+	const WCHAR *raw;
+	UINT32 length;
 };
 
 struct dictionary {
@@ -86,13 +89,28 @@ static HRESULT key_text(IInspectable *key, HSTRING *text, BOOL *type)
 	return result;
 }
 
+/* The key's text is looked at as its characters, once for a search. */
+struct key {
+	const WCHAR *raw;
+	UINT32 length;
+	BOOL type;
+};
+
+static struct resource *own_entry(struct dictionary *self, const struct key *key)
+{
+	for (UINT32 index = 0; index < self->count; ++index) {
+		const struct resource *entry = &self->entries[index];
+		if (entry->type == key->type && same_text(entry->raw, (int)entry->length, key->raw, (int)key->length, FALSE))
+			return &self->entries[index];
+	}
+	return NULL;
+}
+
 static struct resource *own_resource(struct dictionary *self, HSTRING text, BOOL type)
 {
-	INT32 order;
-	for (UINT32 index = 0; index < self->count; ++index)
-		if (self->entries[index].type == type && SUCCEEDED(WindowsCompareStringOrdinal(self->entries[index].text, text, &order)) && !order)
-			return &self->entries[index];
-	return NULL;
+	struct key key = {NULL, 0, type};
+	key.raw = WindowsGetStringRawBuffer(text, &key.length);
+	return own_entry(self, &key);
 }
 
 static struct dictionary *theme_dictionary(struct dictionary *self)
@@ -113,10 +131,10 @@ static struct dictionary *theme_dictionary(struct dictionary *self)
 	return NULL;
 }
 
-static struct resource *find(struct dictionary *self, HSTRING text, BOOL type, UINT32 depth);
+static struct resource *find(struct dictionary *self, const struct key *key, UINT32 depth);
 
 /* The merged dictionaries are searched from the last. */
-static struct resource *find_merged(struct dictionary *self, HSTRING text, BOOL type, UINT32 depth)
+static struct resource *find_merged(struct dictionary *self, const struct key *key, UINT32 depth)
 {
 	IUnknown *item = NULL;
 	UINT32 count = 0;
@@ -128,7 +146,7 @@ static struct resource *find_merged(struct dictionary *self, HSTRING text, BOOL 
 			&item)))
 			continue;
 		struct dictionary *merged = dictionary_from(item);
-		struct resource *found = merged ? find(merged, text, type, depth + 1) : NULL;
+		struct resource *found = merged ? find(merged, key, depth + 1) : NULL;
 		release(item);
 		if (found)
 			return found;
@@ -139,15 +157,22 @@ static struct resource *find_merged(struct dictionary *self, HSTRING text, BOOL 
 /* A dictionary may be merged into itself through others; a search stops that deep. */
 #define DEPTH_LIMIT 64
 
-static struct resource *find(struct dictionary *self, HSTRING text, BOOL type, UINT32 depth)
+static struct resource *find(struct dictionary *self, const struct key *key, UINT32 depth)
 {
-	struct resource *found = own_resource(self, text, type);
+	struct resource *found = own_entry(self, key);
 	struct dictionary *theme;
 	if (found || depth > DEPTH_LIMIT)
 		return found;
-	if ((found = find_merged(self, text, type, depth)))
+	if ((found = find_merged(self, key, depth)))
 		return found;
-	return (theme = theme_dictionary(self)) && theme != self ? find(theme, text, type, depth + 1) : NULL;
+	return (theme = theme_dictionary(self)) && theme != self ? find(theme, key, depth + 1) : NULL;
+}
+
+static struct resource *find_text(struct dictionary *self, HSTRING text, BOOL type)
+{
+	struct key key = {NULL, 0, type};
+	key.raw = WindowsGetStringRawBuffer(text, &key.length);
+	return find(self, &key, 0);
 }
 
 HRESULT dictionary_find(struct dictionary *self, IInspectable *key, IInspectable **out)
@@ -160,7 +185,7 @@ HRESULT dictionary_find(struct dictionary *self, IInspectable *key, IInspectable
 	HRESULT result = key_text(key, &text, &type);
 	if (FAILED(result))
 		return result;
-	struct resource *found = find(self, text, type, 0);
+	struct resource *found = find_text(self, text, type);
 	WindowsDeleteString(text);
 	if (!found)
 		return E_FAIL;
@@ -242,7 +267,9 @@ static HRESULT WINAPI map_insert(void *iface, IInspectable *key, IInspectable *v
 	}
 	reference(key);
 	reference(value);
-	self->entries[self->count++] = (struct resource){key, value, text, type};
+	self->entries[self->count] = (struct resource){key, value, text, type};
+	self->entries[self->count].raw = WindowsGetStringRawBuffer(text, &self->entries[self->count].length);
+	++self->count;
 	return S_OK;
 }
 

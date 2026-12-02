@@ -13,6 +13,7 @@
  *   separated by commas or spaces.
  * - Windows.UI.Color takes #RGB, #ARGB, #RRGGBB or #AARRGGBB in hexadecimal, or the name of one of the named colors of
  *   Windows.UI.Colors; a Brush takes a color, and is a SolidColorBrush of it.
+ * - FontFamily takes the family's name, and is a FontFamily of it.
  * - FontWeight takes the name of one of Windows.UI.Text.FontWeights, or a number from 1 to 999.
  * - An IReference<T> takes what T does.
  * Other types are not converted yet: E_NOTIMPL, with the type named in the trace. Text a converter does not take is E_INVALIDARG. */
@@ -69,7 +70,7 @@ static const struct {
 
 static BOOL same_name(const WCHAR *text, int length, const WCHAR *name)
 {
-	return CompareStringOrdinal(text, length, name, -1, TRUE) == CSTR_EQUAL;
+	return same_text(text, length, name, -1, TRUE);
 }
 
 static BOOL space(WCHAR c) { return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n'; }
@@ -264,7 +265,7 @@ HRESULT convert_text(const WCHAR *type, const WCHAR *given, IInspectable **out)
 	const WCHAR *text = trimmed(given, &length);
 	static const WCHAR reference[] = L"Windows.Foundation.IReference`1<";
 	const int prefix = ARRAYSIZE(reference) - 1, type_length = lstrlenW(type);
-	if (type_length > prefix + 1 && CompareStringOrdinal(type, prefix, reference, prefix, FALSE) == CSTR_EQUAL &&
+	if (type_length > prefix + 1 && same_text(type, prefix, reference, prefix, FALSE) &&
 		type[type_length - 1] == L'>') {
 		WCHAR inner[128];
 		if (type_length - prefix - 1 >= (int)ARRAYSIZE(inner))
@@ -353,6 +354,14 @@ HRESULT convert_text(const WCHAR *type, const WCHAR *given, IInspectable **out)
 			return brush_of_color(argb, out);
 		BYTE color[4] = {(BYTE)(argb >> 24), (BYTE)(argb >> 16), (BYTE)(argb >> 8), (BYTE)argb};
 		return box_struct(&iid_IReference_Color, color, sizeof color, out);
+	}
+	if (!lstrcmpW(type, L"Windows.UI.Xaml.Media.FontFamily")) {
+		WCHAR name[256];
+		if (!length || length >= (int)ARRAYSIZE(name))
+			return E_INVALIDARG;
+		memcpy(name, text, length * sizeof *name);
+		name[length] = 0;
+		return font_family_named(name, out);
 	}
 	if (!lstrcmpW(type, L"Windows.UI.Text.FontWeight")) {
 		INT64 number;

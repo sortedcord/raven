@@ -7,7 +7,9 @@
  *   do not make a Brush itself: its factory is not public.
  * - SolidColorBrush is a Brush with Color, a Windows.UI.Color that is 0 (transparent black) by default, as WinUI's CSolidColorBrush keeps
  *   it. It is made with no color or with one, and is not composable. Color is its content property, which markup sets from its text.
- * - Nothing is drawn with a brush yet: they hold the values markup and apps give them. */
+ * - FontFamily names a family of fonts by its Source, the name it is made with; it is not a DependencyObject, may be composed, as apps
+ *   derive from it, and is agile, as its metadata marks it.
+ * - Nothing is drawn with a brush or a font yet: they hold the values markup and apps give them. */
 #include "xaml.h"
 #include "xaml_tables.h"
 
@@ -91,13 +93,64 @@ HRESULT brush_of_color(UINT32 argb, IInspectable **out)
 	return result;
 }
 
-struct object brush_class, solid_color_brush_class;
+/* FontFamily */
+struct font_family {
+	struct composable base;
+	HSTRING source;
+};
+
+static HRESULT WINAPI font_source(void *iface, HSTRING *out)
+{
+	if (!out)
+		return E_POINTER;
+	return WindowsDuplicateString(((struct font_family *)owner(iface))->source, out);
+}
+
+static void destroy_font_family(struct object *base) { WindowsDeleteString(((struct font_family *)base)->source); }
+
+TABLE(font_inner_table, 0, COMPOSED_INNER);
+TABLE(font_table, 1, COMPOSED, (const void *)font_source);
+static const struct face_iid font_iids[] = {{&iid_IFontFamily, 1}, {NULL, 0}};
+static const struct kind font_kind = {"FontFamily", L"Windows.UI.Xaml.Media.FontFamily", font_iids, destroy_font_family};
+
+static HRESULT WINAPI font_create(void *iface, HSTRING name, IInspectable *outer, IInspectable **inner, void **out)
+{
+	static const void *const *const tables[] = {font_inner_table.slots, font_table.slots};
+	if (!out || (outer && !inner))
+		return E_INVALIDARG;
+	*out = NULL;
+	struct font_family *self = make(sizeof *self, &font_kind, tables, 2);
+	if (!self)
+		return E_OUTOFMEMORY;
+	HRESULT result = WindowsDuplicateString(name, &self->source);
+	if (FAILED(result)) {
+		release(face_of(&self->base.base, 0));
+		return result;
+	}
+	return composable_hand_out(&self->base, outer, inner, out, 1);
+}
+
+HRESULT font_family_named(const WCHAR *name, IInspectable **out)
+{
+	HSTRING text = NULL;
+	HRESULT result = WindowsCreateString(name, (UINT32)lstrlenW(name), &text);
+	if (SUCCEEDED(result))
+		result = font_create(NULL, text, NULL, NULL, (void **)out);
+	WindowsDeleteString(text);
+	return result;
+}
+
+struct object brush_class, solid_color_brush_class, font_family_class;
 static const struct face_iid brush_class_iids[] = {{&iid_factory, 0}, {&iid_IBrushStatics, 1}, {NULL, 0}};
 static const struct kind brush_class_kind = {"Brush", L"Windows.UI.Xaml.Media.Brush", brush_class_iids, NULL};
 static const struct face_iid solid_class_iids[] = {{&iid_factory, 0}, {&iid_ISolidColorBrushFactory, 1}, {&iid_ISolidColorBrushStatics, 2},
 	{NULL, 0}};
 static const struct kind solid_class_kind = {"SolidColorBrush", L"Windows.UI.Xaml.Media.SolidColorBrush", solid_class_iids, NULL};
 TABLE(brush_factory_table, 0, FACTORY);
+TABLE(font_factory_table, 0, FACTORY);
+TABLE(font_creation_table, 1, INSPECTABLE, (const void *)font_create);
+static const struct face_iid font_class_iids[] = {{&iid_factory, 0}, {&iid_IFontFamilyFactory, 1}, {NULL, 0}};
+static const struct kind font_class_kind = {"FontFamily", L"Windows.UI.Xaml.Media.FontFamily", font_class_iids, NULL};
 TABLE(solid_activation_table, 0, INSPECTABLE, (const void *)solid_activate);
 
 BOOL media_start(void)
@@ -134,6 +187,7 @@ BOOL media_start(void)
 	solid_factory[ISolidColorBrushFactory_CreateInstanceWithColor] = (const void *)solid_with_color;
 	solid_statics[ISolidColorBrushStatics_get_ColorProperty] = (const void *)color_identifier;
 	brush_class = (struct object){{brush_factory_table.slots, brush_statics}, &brush_class_kind, 1};
+	font_family_class = (struct object){{font_factory_table.slots, font_creation_table.slots}, &font_class_kind, 1};
 	solid_color_brush_class = (struct object){{solid_activation_table.slots, solid_factory, solid_statics}, &solid_class_kind, 1};
 	return TRUE;
 }

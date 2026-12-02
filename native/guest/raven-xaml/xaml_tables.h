@@ -2031,4 +2031,24 @@ UNUSED static HRESULT WINAPI IComponentConnector_stub_6(void *self, STUB_WORD a0
 UNUSED static const void *const IComponentConnector_stubs[IComponentConnector_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
 	(const void *)IComponentConnector_stub_6};
 
+/* Windows.UI.Xaml.Media.IFontFamily */
+static const IID iid_IFontFamily UNUSED = {0x92467e64, 0xd66a, 0x4cf4, {0x93, 0x22, 0x3d, 0x23, 0xb3, 0xc0, 0xc3, 0x61}};
+enum {
+	IFontFamily_get_Source = 6,
+	IFontFamily_methods = 7
+};
+UNUSED static HRESULT WINAPI IFontFamily_stub_6(void *self, STUB_WORD a0) { return missing("IFontFamily.get_Source"); }
+UNUSED static const void *const IFontFamily_stubs[IFontFamily_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IFontFamily_stub_6};
+
+/* Windows.UI.Xaml.Media.IFontFamilyFactory */
+static const IID iid_IFontFamilyFactory UNUSED = {0xd5603377, 0x3dae, 0x4dcd, {0xaf, 0x09, 0xf9, 0x49, 0x8e, 0x9e, 0xc6, 0x59}};
+enum {
+	IFontFamilyFactory_CreateInstanceWithName = 6,
+	IFontFamilyFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IFontFamilyFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3) { return missing("IFontFamilyFactory.CreateInstanceWithName"); }
+UNUSED static const void *const IFontFamilyFactory_stubs[IFontFamilyFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IFontFamilyFactory_stub_6};
+
 #endif

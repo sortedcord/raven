@@ -12,9 +12,10 @@
  *   in a tree of parents and children.
  * - Windows.UI.Xaml.Controls.Control, ContentControl, UserControl and Page, in controls.c.
  * - Windows.UI.Xaml.ResourceDictionary, in resources.c.
- * - Windows.UI.Xaml.Media.Brush and SolidColorBrush, in media.c.
+ * - Windows.UI.Xaml.Media.Brush, SolidColorBrush and FontFamily, in media.c.
  * - Windows.UI.Xaml.Style, Setter and SetterBaseCollection, in style.c.
  * - FrameworkTemplate, ControlTemplate and DataTemplate, in template.c.
+ * - The system's theme resources, in theme.c.
  * - The types markup knows, their members and enumerations, in types.c.
  * - Component namescopes and FrameworkElement.FindName, in namescope.c.
  * - The live tree under the window's content, and the Loaded and Unloaded events of its elements, in tree.c.
@@ -43,29 +44,34 @@ HRESULT system_class(const WCHAR *name, REFIID iid, void **out)
 
 static struct object *const classes[] = {&application_class, &window_class, &dependency_object_class, &dependency_property_class,
 	&property_metadata_class, &ui_element_class, &framework_element_class, &panel_class, &grid_class, &control_class,
-	&content_control_class, &user_control_class, &page_class, &resource_dictionary_class, &brush_class, &solid_color_brush_class, &style_class, &setter_class, &control_template_class, &data_template_class};
+	&content_control_class, &user_control_class, &page_class, &resource_dictionary_class, &brush_class, &solid_color_brush_class, &font_family_class, &style_class, &setter_class, &control_template_class, &data_template_class};
 
 /* The tables and properties of the element classes are made once, before the first class is handed out. */
 static BOOL CALLBACK start(INIT_ONCE *once, void *parameter, void **context) {
 	return collections_start() && elements_start() && panels_start() && controls_start() && resources_start() && media_start() && styles_start() && templates_start();
 }
 
-__declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)
+HRESULT own_factory(HSTRING name, IActivationFactory **out)
 {
-	UINT32 length = 0;
-	if (!out)
-		return E_POINTER;
-	*out = NULL;
 	static INIT_ONCE started = INIT_ONCE_STATIC_INIT;
+	*out = NULL;
 	if (!InitOnceExecuteOnce(&started, start, NULL, NULL))
 		return E_OUTOFMEMORY;
+	UINT32 length = 0;
 	const WCHAR *text = WindowsGetStringRawBuffer(name, &length);
 	for (size_t index = 0; index < ARRAYSIZE(classes); ++index)
-		if (CompareStringOrdinal(text, (int)length, classes[index]->kind->class_name, -1, FALSE) == CSTR_EQUAL) {
+		if (same_text(text, (int)length, classes[index]->kind->class_name, -1, FALSE)) {
 			*out = (IActivationFactory *)face_of(classes[index], 0);
 			return S_OK;
 		}
 	return CLASS_E_CLASSNOTAVAILABLE;
+}
+
+__declspec(dllexport) HRESULT WINAPI DllGetActivationFactory(HSTRING name, IActivationFactory **out)
+{
+	if (!out)
+		return E_POINTER;
+	return own_factory(name, out);
 }
 
 __declspec(dllexport) HRESULT WINAPI DllCanUnloadNow(void) { return objects ? S_FALSE : S_OK; }

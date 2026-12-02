@@ -22,18 +22,24 @@ static struct element *following(struct element *root, struct element *at, BOOL 
 	return at == root ? NULL : at->next_sibling;
 }
 
-static struct element *lookup(struct element *root, HSTRING name, struct element *skip)
+static struct element *lookup_text(struct element *root, const WCHAR *raw, UINT32 length, struct element *skip)
 {
-	if (!WindowsGetStringLen(name))
+	if (!length)
 		return NULL;
 	for (struct element *at = root; at;) {
 		BOOL member = at != skip && (at == root || !at->document_root);
-		INT32 order;
-		if (member && at->scope_name && SUCCEEDED(WindowsCompareStringOrdinal(name, at->scope_name, &order)) && !order)
+		if (member && at->scope_length && same_text(raw, (int)length, at->scope_raw, (int)at->scope_length, FALSE))
 			return at;
 		at = following(root, at, member);
 	}
 	return NULL;
+}
+
+static struct element *lookup(struct element *root, HSTRING name, struct element *skip)
+{
+	UINT32 length = 0;
+	const WCHAR *raw = WindowsGetStringRawBuffer(name, &length);
+	return lookup_text(root, raw, length, skip);
 }
 
 HRESULT WINAPI element_find_name(void *iface, HSTRING name, IInspectable **out)
@@ -68,7 +74,7 @@ HRESULT names_can_attach(struct element *parent, struct element *child, struct e
 			return E_INVALIDARG;
 	struct element *root = scope_of(parent);
 	for (struct element *at = child; at; at = following(child, at, !at->document_root))
-		if (!at->document_root && lookup(root, at->scope_name, replaced))
+		if (!at->document_root && lookup_text(root, at->scope_raw, at->scope_length, replaced))
 			return E_INVALIDARG;
 	return S_OK;
 }

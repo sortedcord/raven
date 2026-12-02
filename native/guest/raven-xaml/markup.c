@@ -18,7 +18,7 @@
  *   (prefix:Name or Name); a Setter's Property names a member of its style's TargetType, and its Value is converted to that member's type;
  *   a Uri is taken relative to the document's address.
  * - Text in braces is a markup extension: {StaticResource key} and {ThemeResource key} find the resource in the dictionaries of the objects
- *   being read, innermost first, then in the application's Resources; {x:Null} is null. "{}" before text escapes the braces. Bindings
+ *   being read, innermost first, then in the application's Resources, then in the system's theme resources (theme.c); {x:Null} is null. "{}" before text escapes the braces. Bindings
  *   and the other extensions are not read yet, and are named in the trace.
  * - A property element, Owner.Member, sets the member to the object it holds, when that object is of the member's type; otherwise the
  *   member is a collection, and each object it holds is added to it. An object's other children go to its content property in the same
@@ -92,7 +92,7 @@ static HRESULT unknown_name(const char *what, const WCHAR *name)
 static BOOL starts(const WCHAR *text, const WCHAR *prefix)
 {
 	const int length = lstrlenW(prefix);
-	return CompareStringOrdinal(text, min(lstrlenW(text), length), prefix, length, FALSE) == CSTR_EQUAL;
+	return lstrlenW(text) >= length && same_text(text, length, prefix, length, FALSE);
 }
 
 static WCHAR *copy_text(const WCHAR *text)
@@ -489,6 +489,8 @@ static HRESULT static_resource(struct reader *r, const WCHAR *key_text, IInspect
 	}
 	if (FAILED(hr))
 		hr = find_in(application_held_resources(), key, out);
+	if (FAILED(hr))
+		hr = find_in(system_theme(), key, out);
 	release(key);
 	return FAILED(hr) ? unknown_name("XAML resource", key_text) : S_OK;
 }
@@ -902,16 +904,30 @@ static HRESULT read_children(struct reader *r, IUnknown *object, const struct xa
 	return hr;
 }
 
-/* x:String, x:Double, x:Int32 and x:Boolean, from the text they hold. */
-static HRESULT read_primitive(struct reader *r, const WCHAR *name, IInspectable **out)
+/* The types an element makes from the text it holds: x:String, x:Double, x:Int32 and x:Boolean of the XAML namespace, and the structures
+ * and FontFamily of the presentation namespace. */
+static const struct {
+	BOOL directive;
+	const WCHAR *name, *type;
+} text_types[] = {{TRUE, L"String", L"String"}, {TRUE, L"Double", L"Double"}, {TRUE, L"Int32", L"Int32"}, {TRUE, L"Boolean", L"Boolean"},
+	{FALSE, L"Color", L"Windows.UI.Color"}, {FALSE, L"Thickness", L"Windows.UI.Xaml.Thickness"},
+	{FALSE, L"CornerRadius", L"Windows.UI.Xaml.CornerRadius"}, {FALSE, L"GridLength", L"Windows.UI.Xaml.GridLength"},
+	{FALSE, L"FontWeight", L"Windows.UI.Text.FontWeight"}, {FALSE, L"FontFamily", L"Windows.UI.Xaml.Media.FontFamily"},
+	{FALSE, L"Point", L"Windows.Foundation.Point"}, {FALSE, L"Size", L"Windows.Foundation.Size"}, {FALSE, L"Rect", L"Windows.Foundation.Rect"}};
+
+static const WCHAR *text_type(const WCHAR *ns, const WCHAR *name)
 {
-	static const WCHAR *const types[] = {L"String", L"Double", L"Int32", L"Boolean"};
-	const WCHAR *type = NULL;
-	for (size_t index = 0; index < ARRAYSIZE(types); ++index)
-		if (!lstrcmpW(name, types[index]))
-			type = types[index];
-	if (!type)
-		return unknown_name("XAML directive element x:", name);
+	BOOL directive = !lstrcmpW(ns, directives);
+	if (!directive && lstrcmpW(ns, presentation))
+		return NULL;
+	for (size_t index = 0; index < ARRAYSIZE(text_types); ++index)
+		if (text_types[index].directive == directive && !lstrcmpW(name, text_types[index].name))
+			return text_types[index].type;
+	return NULL;
+}
+
+static HRESULT read_primitive(struct reader *r, const WCHAR *type, IInspectable **out)
+{
 	struct text text = {0};
 	HRESULT hr = S_OK;
 	XmlNodeType node;
@@ -958,7 +974,12 @@ static HRESULT read_object(struct reader *r, IUnknown *given, IInspectable **out
 		hr = IXmlReader_GetLocalName(r->xml, &name, NULL);
 	if (FAILED(hr))
 		goto done;
-	if (!given && !lstrcmpW(ns, directives)) {
+	const WCHAR *made_from_text = given ? NULL : text_type(ns, name);
+	if (!given && !lstrcmpW(ns, directives) && !made_from_text) {
+		hr = unknown_name("XAML directive element x:", name);
+		goto done;
+	}
+	if (made_from_text) {
 		/* Its x:Key is its only attribute. */
 		hr = IXmlReader_MoveToFirstAttribute(r->xml);
 		while (hr == S_OK) {
@@ -975,7 +996,7 @@ static HRESULT read_object(struct reader *r, IUnknown *given, IInspectable **out
 		}
 		IXmlReader_MoveToElement(r->xml);
 		if (SUCCEEDED(hr))
-			hr = read_primitive(r, name, out);
+			hr = read_primitive(r, made_from_text, out);
 		if (SUCCEEDED(hr) && key_text)
 			hr = box_string(key_text, key);
 		goto done;
@@ -997,9 +1018,13 @@ static HRESULT read_object(struct reader *r, IUnknown *given, IInspectable **out
 	} else if (!type->creatable)
 		hr = unknown_name("XAML element of a type markup cannot make:", type->name);
 	else {
+		/* A class of this library is made through its own factory; any other through the system's. */
 		HSTRING class_name = NULL;
+		IActivationFactory *factory = NULL;
 		hr = WindowsCreateString(type->name, (UINT32)lstrlenW(type->name), &class_name);
-		if (SUCCEEDED(hr))
+		if (SUCCEEDED(hr) && SUCCEEDED(own_factory(class_name, &factory))) {
+			hr = factory->lpVtbl->ActivateInstance(factory, (IInspectable **)&object);
+		} else if (SUCCEEDED(hr))
 			hr = RoActivateInstance(class_name, (IInspectable **)&object);
 		WindowsDeleteString(class_name);
 	}
@@ -1189,6 +1214,20 @@ HRESULT markup_load(IInspectable *component, IInspectable *locator)
 		hr = read_document(stream, address, (IUnknown *)component, NULL);
 	release(stream);
 	WindowsDeleteString(address);
+	return hr;
+}
+
+HRESULT markup_read_bytes(const BYTE *bytes, UINT32 size, const WCHAR *document, IUnknown *root)
+{
+	HSTRING address = NULL;
+	IStream *stream = SHCreateMemStream(bytes, size);
+	if (!stream)
+		return E_OUTOFMEMORY;
+	HRESULT hr = WindowsCreateString(document, (UINT32)lstrlenW(document), &address);
+	if (SUCCEEDED(hr))
+		hr = read_document(stream, address, root, NULL);
+	WindowsDeleteString(address);
+	release(stream);
 	return hr;
 }
 

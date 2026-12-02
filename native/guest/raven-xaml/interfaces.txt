@@ -76,3 +76,5 @@ Windows.UI.Xaml.Controls.IControlTemplate
 Windows.UI.Xaml.IDataTemplate
 Windows.UI.Xaml.IDataTemplateFactory
 Windows.UI.Xaml.Markup.IComponentConnector
+Windows.UI.Xaml.Media.IFontFamily
+Windows.UI.Xaml.Media.IFontFamilyFactory
