@@ -254,6 +254,13 @@ static void check_properties(object *root)
 	if (METHOD(framework, 43, event_method)(framework, (object *)&loaded_handler, &token) != S_OK ||
 		METHOD(framework, 44, HRESULT (WINAPI *)(object *, INT64))(framework, token) != S_OK)
 		fail(35);
+	/* UIElement's routed events keep their handlers: KeyUp, the first, and ManipulationCompleted, the last. */
+	INT64 key_token = 0, manipulation_token = 0;
+	if (METHOD(ui, 41, event_method)(ui, (object *)&loaded_handler, &key_token) != S_OK ||
+		METHOD(ui, 89, event_method)(ui, (object *)&loaded_handler, &manipulation_token) != S_OK || !key_token || !manipulation_token ||
+		METHOD(ui, 42, HRESULT (WINAPI *)(object *, INT64))(ui, key_token) != S_OK ||
+		METHOD(ui, 90, HRESULT (WINAPI *)(object *, INT64))(ui, manipulation_token) != S_OK)
+		fail(38);
 	/* A method that is not implemented says so, and leaves a 32-bit caller's stack as it was. */
 	struct size available = {100, 100};
 	struct rect final = {0, 0, 100, 100};
