@@ -193,7 +193,8 @@ static HRESULT WINAPI put_resources(void *iface, IUnknown *value)
 	return resources_put(&self->resources, value);
 }
 
-/* Loaded, Unloaded, SizeChanged and LayoutUpdated: their handlers are kept, and tree.c raises Loaded and Unloaded. */
+/* Loaded, Unloaded, SizeChanged and LayoutUpdated, and UIElement's routed events: their handlers are kept, and tree.c raises Loaded and
+ * Unloaded. The routed events come with input. */
 struct element_events {
 	struct handlers lists[ELEMENT_EVENTS];
 };
@@ -235,6 +236,60 @@ EVENT(loaded, ELEMENT_LOADED)
 EVENT(unloaded, ELEMENT_UNLOADED)
 EVENT(size_changed, ELEMENT_SIZE_CHANGED)
 EVENT(layout_updated, ELEMENT_LAYOUT_UPDATED)
+EVENT(key_up, ELEMENT_KEY_UP)
+EVENT(key_down, ELEMENT_KEY_DOWN)
+EVENT(got_focus, ELEMENT_GOT_FOCUS)
+EVENT(lost_focus, ELEMENT_LOST_FOCUS)
+EVENT(drag_enter, ELEMENT_DRAG_ENTER)
+EVENT(drag_leave, ELEMENT_DRAG_LEAVE)
+EVENT(drag_over, ELEMENT_DRAG_OVER)
+EVENT(drop, ELEMENT_DROP)
+EVENT(pointer_pressed, ELEMENT_POINTER_PRESSED)
+EVENT(pointer_moved, ELEMENT_POINTER_MOVED)
+EVENT(pointer_released, ELEMENT_POINTER_RELEASED)
+EVENT(pointer_entered, ELEMENT_POINTER_ENTERED)
+EVENT(pointer_exited, ELEMENT_POINTER_EXITED)
+EVENT(pointer_capture_lost, ELEMENT_POINTER_CAPTURE_LOST)
+EVENT(pointer_canceled, ELEMENT_POINTER_CANCELED)
+EVENT(pointer_wheel_changed, ELEMENT_POINTER_WHEEL_CHANGED)
+EVENT(tapped, ELEMENT_TAPPED)
+EVENT(double_tapped, ELEMENT_DOUBLE_TAPPED)
+EVENT(holding, ELEMENT_HOLDING)
+EVENT(right_tapped, ELEMENT_RIGHT_TAPPED)
+EVENT(manipulation_starting, ELEMENT_MANIPULATION_STARTING)
+EVENT(manipulation_inertia_starting, ELEMENT_MANIPULATION_INERTIA_STARTING)
+EVENT(manipulation_started, ELEMENT_MANIPULATION_STARTED)
+EVENT(manipulation_delta, ELEMENT_MANIPULATION_DELTA)
+EVENT(manipulation_completed, ELEMENT_MANIPULATION_COMPLETED)
+
+/* IUIElement's add_ and remove_ methods of its routed events, in the order of their places. */
+static const void *const routed_events[] = {
+	(const void *)add_key_up, (const void *)remove_key_up,
+	(const void *)add_key_down, (const void *)remove_key_down,
+	(const void *)add_got_focus, (const void *)remove_got_focus,
+	(const void *)add_lost_focus, (const void *)remove_lost_focus,
+	(const void *)add_drag_enter, (const void *)remove_drag_enter,
+	(const void *)add_drag_leave, (const void *)remove_drag_leave,
+	(const void *)add_drag_over, (const void *)remove_drag_over,
+	(const void *)add_drop, (const void *)remove_drop,
+	(const void *)add_pointer_pressed, (const void *)remove_pointer_pressed,
+	(const void *)add_pointer_moved, (const void *)remove_pointer_moved,
+	(const void *)add_pointer_released, (const void *)remove_pointer_released,
+	(const void *)add_pointer_entered, (const void *)remove_pointer_entered,
+	(const void *)add_pointer_exited, (const void *)remove_pointer_exited,
+	(const void *)add_pointer_capture_lost, (const void *)remove_pointer_capture_lost,
+	(const void *)add_pointer_canceled, (const void *)remove_pointer_canceled,
+	(const void *)add_pointer_wheel_changed, (const void *)remove_pointer_wheel_changed,
+	(const void *)add_tapped, (const void *)remove_tapped,
+	(const void *)add_double_tapped, (const void *)remove_double_tapped,
+	(const void *)add_holding, (const void *)remove_holding,
+	(const void *)add_right_tapped, (const void *)remove_right_tapped,
+	(const void *)add_manipulation_starting, (const void *)remove_manipulation_starting,
+	(const void *)add_manipulation_inertia_starting, (const void *)remove_manipulation_inertia_starting,
+	(const void *)add_manipulation_started, (const void *)remove_manipulation_started,
+	(const void *)add_manipulation_delta, (const void *)remove_manipulation_delta,
+	(const void *)add_manipulation_completed, (const void *)remove_manipulation_completed,
+};
 
 /* FrameworkElementOverrides: the base class measures nothing and takes the size it is arranged in. */
 static HRESULT WINAPI measure_override(void *iface, struct size available, struct size *out)
@@ -529,6 +584,10 @@ static BOOL make_tables(void)
 	ui[IUIElement_put_IsHoldingEnabled] = (const void *)put_holding;
 	ui[IUIElement_get_ManipulationMode] = (const void *)get_manipulation;
 	ui[IUIElement_put_ManipulationMode] = (const void *)put_manipulation;
+	_Static_assert(ARRAYSIZE(routed_events) == IUIElement_remove_ManipulationCompleted - IUIElement_add_KeyUp + 1,
+		"the routed events of IUIElement are its methods from add_KeyUp to remove_ManipulationCompleted");
+	for (size_t place = 0; place < ARRAYSIZE(routed_events); ++place)
+		ui[IUIElement_add_KeyUp + place] = routed_events[place];
 	ui[IUIElement_get_Visibility] = (const void *)get_visibility;
 	ui[IUIElement_put_Visibility] = (const void *)put_visibility;
 	ui[IUIElement_get_RenderSize] = (const void *)zero_size;
