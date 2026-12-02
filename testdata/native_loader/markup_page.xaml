@@ -3,6 +3,6 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="Example.MainPage">
     <Grid>
         <ContentControl x:Name="First" />
-        <UserControl><Grid /></UserControl>
+        <UserControl Name="Second"><Grid x:Name="Leaf" /></UserControl>
     </Grid>
 </Page>

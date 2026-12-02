@@ -156,7 +156,7 @@ static HRESULT WINAPI vector_set(void *iface, UINT32 index, IUnknown *value)
 		release(old);
 		return S_OK;
 	}
-	if (type_of(self)->accept && FAILED(result = type_of(self)->accept(self->owner, value)))
+	if (type_of(self)->accept && FAILED(result = type_of(self)->accept(self->owner, value, old)))
 		return result;
 	reference(self->items[index] = value);
 	let_go(self, old);
@@ -172,7 +172,7 @@ static HRESULT WINAPI vector_insert(void *iface, UINT32 index, IUnknown *value)
 		return result;
 	if (index > self->count)
 		return E_BOUNDS;
-	if (type_of(self)->accept && FAILED(result = type_of(self)->accept(self->owner, value)))
+	if (type_of(self)->accept && FAILED(result = type_of(self)->accept(self->owner, value, NULL)))
 		return result;
 	if (self->count == self->capacity) {
 		const UINT32 capacity = self->capacity ? self->capacity * 2 : 4;

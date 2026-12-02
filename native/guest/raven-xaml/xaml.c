@@ -12,6 +12,7 @@
  *   in a tree of parents and children.
  * - Windows.UI.Xaml.Controls.Control, ContentControl, UserControl and Page, in controls.c.
  * - Windows.UI.Xaml.ResourceDictionary, in resources.c.
+ * - Component namescopes and FrameworkElement.FindName, in namescope.c.
  * - The live tree under the window's content, and the Loaded and Unloaded events of its elements, in tree.c.
  * - The interfaces' tables, from the stubs scripts/generate-xaml-tables.py writes (xaml_tables.h), and boxed values, in values.c.
  *

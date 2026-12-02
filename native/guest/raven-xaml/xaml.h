@@ -183,7 +183,10 @@ enum { FACE_DEPENDENCY = 1, FACE_UI, FACE_UI_OVERRIDES, FACE_FRAMEWORK, FACE_FRA
 struct element {
 	struct dependency_object base;
 	/* The element whose child this one is, which is not held: a parent lets its children go before it goes. */
-	struct element *parent;
+	struct element *parent, *first_child, *next_sibling;
+	/* Name used for scope lookups, kept in step with NameProperty. A LoadComponent root bounds a document scope. */
+	HSTRING scope_name;
+	BOOL document_root;
 	IUnknown *children;
 	/* The handlers of FrameworkElement's events, made when the first is added. */
 	struct element_events *events;
@@ -200,6 +203,9 @@ void element_raise(struct element *self, size_t event, IInspectable *arguments);
 
 /* tree.c: the live tree. An element becomes a parent's child, or stops being one, only through these, which raise Loaded and Unloaded
  * when the child enters or leaves the live tree; element_root changes the window's content. */
+HRESULT names_can_attach(struct element *parent, struct element *child, struct element *replaced);
+HRESULT names_can_rename(struct element *self, HSTRING name);
+HRESULT WINAPI element_find_name(void *iface, HSTRING name, IInspectable **out);
 void element_adopt(struct element *parent, struct element *child);
 void element_orphan(struct element *parent, struct element *child);
 void element_root(struct element *old_root, struct element *new_root);
@@ -227,7 +233,7 @@ struct winrt_items_kind;
 struct collection_kind {
 	struct kind kind;
 	const struct winrt_items_kind *items;
-	HRESULT (*accept)(void *owner, IUnknown *item);
+	HRESULT (*accept)(void *owner, IUnknown *item, IUnknown *replaced);
 	void (*added)(void *owner, IUnknown *item);
 	void (*removed)(void *owner, IUnknown *item);
 };

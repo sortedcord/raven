@@ -105,6 +105,7 @@ static HRESULT make_element(IXmlReader *reader, IUnknown *root, IUnknown **out)
 
 static HRESULT attributes(IXmlReader *reader, IUnknown *object, BOOL root)
 {
+	BOOL named = FALSE;
 	HRESULT hr = IXmlReader_MoveToFirstAttribute(reader);
 	while (hr == S_OK) {
 		const WCHAR *ns, *name, *value;
@@ -112,8 +113,11 @@ static HRESULT attributes(IXmlReader *reader, IUnknown *object, BOOL root)
 			FAILED(hr = IXmlReader_GetValue(reader, &value, NULL))) return hr;
 		if (lstrcmpW(ns, L"http://www.w3.org/2000/xmlns/") && !(root && !lstrcmpW(ns, directives) && !lstrcmpW(name, L"Class"))) {
 			UINT32 slot;
-			if ((!*ns || !lstrcmpW(ns, directives)) && !lstrcmpW(name, L"Name")) slot = IFrameworkElement_put_Name;
-			else if (!*ns && !lstrcmpW(name, L"Language")) slot = IFrameworkElement_put_Language;
+			if ((!*ns || !lstrcmpW(ns, directives)) && !lstrcmpW(name, L"Name")) {
+				if (named || !*value) return E_INVALIDARG;
+				named = TRUE;
+				slot = IFrameworkElement_put_Name;
+			} else if (!*ns && !lstrcmpW(name, L"Language")) slot = IFrameworkElement_put_Language;
 			else return missing("XAML attribute");
 			IUnknown *framework = NULL;
 			HSTRING string = NULL;
@@ -162,6 +166,7 @@ static HRESULT read_element(IXmlReader *reader, IUnknown *root, UINT32 depth, IU
 	IUnknown *object = NULL;
 	BOOL empty = IXmlReader_IsEmptyElement(reader), first = TRUE;
 	HRESULT hr = make_element(reader, root, &object);
+	if (SUCCEEDED(hr) && root) element_from(root)->document_root = TRUE;
 	if (SUCCEEDED(hr)) hr = attributes(reader, object, !depth);
 	while (SUCCEEDED(hr) && !empty) {
 		XmlNodeType type;

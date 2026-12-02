@@ -250,6 +250,26 @@ static struct dependency_object *element_up(struct dependency_object *self)
 	return parent ? &parent->base : NULL;
 }
 
+/* A public SetValue/ClearValue on NameProperty must affect lookup just as the Name setter does. */
+static HRESULT accept_name(struct dependency_object *base, IInspectable *value)
+{
+	if (base->up != element_up) return E_INVALIDARG;
+	HSTRING name = NULL;
+	HRESULT hr = unbox_string(value, &name);
+	if (SUCCEEDED(hr)) hr = names_can_rename((struct element *)base, name);
+	WindowsDeleteString(name);
+	return hr;
+}
+
+static void name_changed(struct dependency_object *base, IUnknown *property, IInspectable *old, IInspectable *value)
+{
+	struct element *self = (struct element *)base;
+	WindowsDeleteString(self->scope_name);
+	unbox_string(value, &self->scope_name);
+}
+
+static const struct property_hooks name_hooks = {accept_name, name_changed};
+
 HRESULT element_open(struct element *self, IInspectable *outer, IInspectable **inner, void **instance, size_t face)
 {
 	self->base.up = element_up;
@@ -267,6 +287,7 @@ void element_close(struct element *self)
 		FREE(self->events);
 		self->events = NULL;
 	}
+	WindowsDeleteString(self->scope_name);
 	release(self->resources);
 	self->resources = NULL;
 	dependency_close(&self->base);
@@ -372,6 +393,7 @@ static BOOL register_properties(void)
 		max_height_property && horizontal_property && vertical_property && margin_property && name_property && data_context_property &&
 		style_property && flow_property))
 		return FALSE;
+	property_hook(name_property, &name_hooks);
 	property_inherit(data_context_property, INHERIT_DATA_CONTEXT);
 	property_inherit(flow_property, INHERIT_FLOW_DIRECTION);
 	property_inherit(language_property, INHERIT_LANGUAGE);
@@ -432,6 +454,7 @@ static BOOL make_tables(void)
 	framework[IFrameworkElement_put_VerticalAlignment] = (const void *)put_vertical;
 	framework[IFrameworkElement_get_Margin] = (const void *)get_margin;
 	framework[IFrameworkElement_put_Margin] = (const void *)put_margin;
+	framework[IFrameworkElement_FindName] = (const void *)element_find_name;
 	framework[IFrameworkElement_get_Name] = (const void *)get_name;
 	framework[IFrameworkElement_put_Name] = (const void *)put_name;
 	framework[IFrameworkElement_get_DataContext] = (const void *)get_data_context;

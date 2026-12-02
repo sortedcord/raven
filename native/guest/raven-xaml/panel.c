@@ -23,10 +23,10 @@ static const struct winrt_items_kind element_list = {&iid_IVectorView_UIElement,
 	&iid_IVector_UIElement};
 
 /* Panel.Children: each element in it is the panel's child. */
-static HRESULT accept_child(void *owner, IUnknown *value)
+static HRESULT accept_child(void *owner, IUnknown *value, IUnknown *replaced)
 {
 	struct element *panel = owner, *child = element_from(value);
-	return !child || child == panel || child->parent ? E_INVALIDARG : S_OK;
+	return !child || child->parent ? E_INVALIDARG : names_can_attach(panel, child, element_from(replaced));
 }
 
 static void child_added(void *owner, IUnknown *item) { element_adopt(owner, element_from(item)); }

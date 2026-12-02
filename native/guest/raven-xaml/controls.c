@@ -199,7 +199,8 @@ static HRESULT accept_content(struct dependency_object *base, IInspectable *valu
 	struct element *self = (struct element *)base, *child;
 	if (!value || !(child = element_from((IUnknown *)value)))
 		return S_OK;
-	return child == self || (child->parent && child->parent != self) ? E_INVALIDARG : S_OK;
+	if (child->parent) return child->parent == self ? S_OK : E_INVALIDARG;
+	return names_can_attach(self, child, self->first_child);
 }
 
 static HRESULT accept_user_content(struct dependency_object *base, IInspectable *value)

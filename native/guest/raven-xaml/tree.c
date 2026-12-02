@@ -172,6 +172,8 @@ static void leave(struct element *element, void *context)
 void element_adopt(struct element *parent, struct element *child)
 {
 	child->parent = parent;
+	child->next_sibling = parent->first_child;
+	parent->first_child = child;
 	if (parent->live)
 		enter(child, NULL);
 }
@@ -180,6 +182,11 @@ void element_orphan(struct element *parent, struct element *child)
 {
 	if (child->parent != parent)
 		return;
+	struct element **link = &parent->first_child;
+	while (*link != child)
+		link = &(*link)->next_sibling;
+	*link = child->next_sibling;
+	child->next_sibling = NULL;
 	child->parent = NULL;
 	leave(child, NULL);
 }

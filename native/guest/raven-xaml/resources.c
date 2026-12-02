@@ -536,7 +536,7 @@ static HRESULT WINAPI put_source(void *iface, IUnknown *source)
 	return S_OK;
 }
 
-static HRESULT accept_merged(void *owner, IUnknown *item) { return dictionary_from(item) ? S_OK : E_INVALIDARG; }
+static HRESULT accept_merged(void *owner, IUnknown *item, IUnknown *replaced) { return dictionary_from(item) ? S_OK : E_INVALIDARG; }
 
 static const struct face_iid merged_iids[] = {{&iid_IVector_ResourceDictionary, 0}, {&iid_IIterable_ResourceDictionary, 1}, {NULL, 0}};
 static const struct collection_kind merged_kind = {{"IVector<ResourceDictionary>", L"", merged_iids, collection_destroy}, &dictionary_list,
