@@ -13,8 +13,8 @@
  * Exclusive mode is refused, as on a device whose owner does not allow it, and notifications are accepted but never raised.
  *
  * ActivateAudioInterfaceAsync, the way apps of the Windows Runtime reach these interfaces, activates an interface of the device a path
- * names: the output device by its identifier or by its endpoint's device interface (\\?\SWD#MMDEVAPI#<identifier>#<interface class>, as
- * MediaDevice gives it), or the default output or input device by the GUID of its device interface class
+ * names: either endpoint by its identifier or by its device interface (\\?\SWD#MMDEVAPI#<identifier>#<interface class>, as
+ * MediaDevice gives it), or the default device of either flow by the GUID of its device interface class
  * (DEVINTERFACE_AUDIO_RENDER, DEVINTERFACE_AUDIO_CAPTURE), as StringFromIID writes it. As its documentation says, the completion handler
  * is called from a worker thread of the multithreaded apartment once the result is known, and the operation gives that result: the
  * interface, or why there is none (E_NOT_FOUND for a device that does not exist). The handler is held until it has been called. */
@@ -1711,8 +1711,9 @@ __declspec(dllexport) HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID ii
 
 /* ---- ActivateAudioInterfaceAsync. ---- */
 
-/* DEVINTERFACE_AUDIO_RENDER; the default input device, DEVINTERFACE_AUDIO_CAPTURE, does not exist, as no device of input does. */
+/* DEVINTERFACE_AUDIO_RENDER and DEVINTERFACE_AUDIO_CAPTURE. */
 static const WCHAR default_render[] = L"{E6327CAD-DCEC-4949-AE8A-991E976A79D2}";
+static const WCHAR default_capture[] = L"{2EEF81BE-33FA-4800-9670-1CD474972C3F}";
 
 struct activation {
 	IActivateAudioInterfaceAsyncOperation operation;
@@ -1782,22 +1783,6 @@ static DWORD WINAPI complete_activation(void *parameter)
 	return 0;
 }
 
-static BOOL same_text(const WCHAR *left, const WCHAR *right);
-
-/* Whether a path is the device interface of the output endpoint: \\?\SWD#MMDEVAPI#, its identifier, # and the render interface class. */
-static BOOL render_interface(const WCHAR *path)
-{
-	static const WCHAR prefix[] = L"\\\\?\\SWD#MMDEVAPI#";
-	WCHAR expected[160];
-	if (ARRAYSIZE(prefix) + ARRAYSIZE(render_id) + ARRAYSIZE(default_render) > ARRAYSIZE(expected))
-		return FALSE;
-	lstrcpyW(expected, prefix);
-	lstrcatW(expected, render_id);
-	lstrcatW(expected, L"#");
-	lstrcatW(expected, default_render);
-	return same_text(path, expected);
-}
-
 static BOOL same_text(const WCHAR *left, const WCHAR *right)
 {
 	for (;; ++left, ++right) {
@@ -1807,6 +1792,22 @@ static BOOL same_text(const WCHAR *left, const WCHAR *right)
 		if (!a)
 			return TRUE;
 	}
+}
+
+static BOOL names_endpoint(const WCHAR *path, const struct device *device, const WCHAR *interface_class)
+{
+	if (same_text(path, device->id) || same_text(path, interface_class))
+		return TRUE;
+
+	static const WCHAR prefix[] = L"\\\\?\\SWD#MMDEVAPI#";
+	WCHAR expected[160];
+	if (ARRAYSIZE(prefix) + lstrlenW(device->id) + 1 + lstrlenW(interface_class) > ARRAYSIZE(expected))
+		return FALSE;
+	lstrcpyW(expected, prefix);
+	lstrcatW(expected, device->id);
+	lstrcatW(expected, L"#");
+	lstrcatW(expected, interface_class);
+	return same_text(path, expected);
 }
 
 __declspec(dllexport) HRESULT WINAPI ActivateAudioInterfaceAsync(LPCWSTR path, REFIID iid, PROPVARIANT *parameters,
@@ -1825,10 +1826,12 @@ __declspec(dllexport) HRESULT WINAPI ActivateAudioInterfaceAsync(LPCWSTR path, R
 	InterlockedIncrement(&objects);
 	self->handler = handler;
 	IActivateAudioInterfaceCompletionHandler_AddRef(handler);
-	if (same_text(path, render_id) || same_text(path, default_render) || render_interface(path))
-		self->result = device_activate(&speakers.device, iid, CLSCTX_ALL, parameters, (void **)&self->activated);
-	else
-		self->result = E_NOT_FOUND;
+	struct device *device = NULL;
+	if (names_endpoint(path, &speakers, default_render))
+		device = &speakers;
+	else if (names_endpoint(path, &microphone, default_capture))
+		device = &microphone;
+	self->result = device ? IMMDevice_Activate(&device->device, iid, CLSCTX_ALL, parameters, (void **)&self->activated) : E_NOT_FOUND;
 	if (FAILED(self->result) && self->activated) {
 		IUnknown_Release(self->activated);
 		self->activated = NULL;
