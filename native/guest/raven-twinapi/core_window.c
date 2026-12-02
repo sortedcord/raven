@@ -9,7 +9,8 @@
  *   its Activated event raised once with the arguments of a launch from the start menu.
  * - Windows.UI.Core.CoreWindow: a top-level window, hidden until the app activates it, whose messages become the window's events: size,
  *   visibility, activation, keys and characters, the mouse as a pointer, and closing. Bounds and positions are in device-independent
- *   pixels, as the window's DPI makes them. The window's handle is what ICoreWindowInterop gives.
+ *   pixels, as the window's DPI makes them. The window's handle is what ICoreWindowInterop gives. The visibility, activation and size
+ *   that showing the window in Activate causes are raised once the dispatcher next processes events, after Activate has returned.
  * - Windows.UI.Core.CoreDispatcher: the message loop of the window's thread, which runs work posted to it in order with the window's own
  *   messages, and stops when the window is closed; its AcceleratorKeyActivated sees each key message before the window does.
  * - Windows.UI.Core.CoreCursor: a system cursor by its type, which the window shows while the pointer is over it; no cursor hides it.
@@ -316,6 +317,8 @@ struct window {
 	IUnknown *cursor;
 	INT32 flow_direction;
 	BOOL closed, pointer_inside, activated;
+	/* Inside Activate: the window's events wait for the dispatcher. */
+	UINT32 activating;
 	UINT32 frame;
 	BYTE buttons;
 	struct handlers activated_handlers, automation, character, closed_handlers, input_enabled, key_down, key_up, capture_lost, entered,
@@ -333,7 +336,7 @@ struct view {
 	struct handlers activated, hosted_closing;
 };
 
-static UINT run_message, activate_message;
+static UINT run_message, activate_message, deferred_message;
 static DWORD current_thread;
 static struct view *current_view;
 
@@ -486,11 +489,19 @@ static struct arguments *new_arguments(const struct kind *kind, const void *cons
 		2);
 }
 
-/* Raises an event of the window with arguments made for it, and answers whether a handler marked them handled. */
+/* Raises an event of the window with arguments made for it, and answers whether a handler marked them handled. The events that showing
+ * the window causes inside Activate (its visibility, activation and size) wait for the dispatcher to process events, as on Windows,
+ * where the app's handlers hear of them once the call that activated the window has returned: they are posted to the window, with
+ * their arguments, and raised from there. */
 static BOOL raise(struct window *self, struct handlers *list, struct arguments *arguments)
 {
 	if (!arguments)
 		return FALSE;
+	if (self->activating && self->handle && (list == &self->visibility || list == &self->activated_handlers || list == &self->size_changed)) {
+		const WPARAM which = list == &self->visibility ? 0 : list == &self->activated_handlers ? 1 : 2;
+		if (PostMessageW(self->handle, deferred_message, which, (LPARAM)arguments))
+			return FALSE;
+	}
 	reference(face_of(&self->base, 0));
 	handlers_raise(list, face_of(&self->base, 0), face_of(&arguments->base, 0));
 	const BOOL handled = arguments->handled;
@@ -795,6 +806,12 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
 			action_finish(action, SUCCEEDED(result) ? ASYNC_COMPLETED : ASYNC_ERROR, result);
 		}
 		release(face_of(&action->base, 0));
+		return 0;
+	}
+	if (message == deferred_message && deferred_message) {
+		struct handlers *lists[] = {&self->visibility, &self->activated_handlers, &self->size_changed};
+		if (wparam < ARRAYSIZE(lists))
+			raise(self, lists[wparam], (struct arguments *)lparam);
 		return 0;
 	}
 	if (message == activate_message && activate_message) {
@@ -1159,10 +1176,12 @@ static HRESULT WINAPI window_activate(void *iface)
 	struct window *self = window_of(iface);
 	if (!self->handle)
 		return RPC_E_DISCONNECTED;
+	++self->activating;
 	ShowWindow(self->handle, IsIconic(self->handle) ? SW_RESTORE : SW_SHOW);
 	SetForegroundWindow(self->handle);
 	SetActiveWindow(self->handle);
 	SetFocus(self->handle);
+	--self->activating;
 	return S_OK;
 }
 
@@ -1293,6 +1312,7 @@ static struct window *new_window(void)
 			return NULL;
 		run_message = RegisterWindowMessageW(L"Raven.CoreDispatcher.Run");
 		activate_message = RegisterWindowMessageW(L"Raven.CoreApplicationView.Activate");
+		deferred_message = RegisterWindowMessageW(L"Raven.CoreWindow.Deferred");
 	}
 	struct window *self = make(sizeof *self, &window_kind, window_tables, 3);
 	struct dispatcher *dispatcher = self ? make(sizeof *dispatcher, &dispatcher_kind, dispatcher_tables, 3) : NULL;

@@ -1,6 +1,7 @@
 // An app of the Windows Runtime as Visual Studio's DirectX template writes one, in C: CoreApplication.Run takes its view source, and the
 // view sees, in order, Initialize with its application view, SetWindow with its core window, Load and Run, then Uninitialize. The view's
-// Activated event comes while Run processes events, with the arguments of a launch, and the app activates its window there. Run then
+// Activated event comes while Run processes events, with the arguments of a launch, and the app activates its window there, whose events
+// of being shown come after Activate returns, once the dispatcher processes events. Run then
 // checks the window: its handle, bounds and dispatcher, work posted to the dispatcher, keys, characters, the mouse, a resize, its
 // ApplicationView (the launch size asked for before Run, title, sizes, title bar, full screen, view modes), and closing.
 // Built with SWAP_CHAIN, it also presents a Direct3D 11 frame through a swap chain made for its core window. Built with MSIX_VIEW, it is the app of a package and also checks
@@ -156,8 +157,12 @@ static HRESULT WINAPI delegate_invoke(struct delegate *self, object *sender, obj
 		else if (METHOD(window_statics, 6, object_method)(window_statics, &found) != S_OK || found != window)
 			fail(35);
 		if (found) {
+			/* The window's events of showing it come once the dispatcher processes events, not inside Activate. */
+			const int shown_before = visible, sized_before = sized;
 			if (METHOD(found, 18, HRESULT (WINAPI *)(object *))(found) != S_OK)
 				fail(34);
+			if (visible != shown_before || sized != sized_before)
+				fail(36);
 			METHOD(found, 2, release_method)(found);
 		}
 		++activated;
@@ -461,7 +466,8 @@ static HRESULT WINAPI view_run(object *self)
 		fail(40);
 		return S_OK;
 	}
-	for (int frame = 0; frame < 100 && !activated; ++frame)
+	/* Showing the window, which the view's activation asked for, is heard of as the dispatcher processes events. */
+	for (int frame = 0; frame < 100 && (!activated || !visible); ++frame)
 		frames(dispatcher, 1);
 	if (activated != 1 || !visible)
 		fail(41);
