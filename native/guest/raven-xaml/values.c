@@ -102,9 +102,16 @@ struct box {
 	const IID *reference;
 	size_t size;
 	BYTE value[BOX_LIMIT];
+	/* A TypeName's box owns the string at the start of its value, and gives each reader a copy. */
+	BOOL named;
 };
 
-static void destroy_box(struct object *base) {}
+static void destroy_box(struct object *base)
+{
+	struct box *self = (struct box *)base;
+	if (self->named)
+		WindowsDeleteString(*(HSTRING *)self->value);
+}
 
 static HRESULT WINAPI box_query(void *iface, REFIID iid, void **out)
 {
@@ -128,6 +135,8 @@ static HRESULT WINAPI box_value(void *iface, void *out)
 	if (!out)
 		return E_POINTER;
 	memcpy(out, self->value, self->size);
+	if (self->named)
+		return WindowsDuplicateString(*(HSTRING *)self->value, (HSTRING *)out);
 	return S_OK;
 }
 
@@ -170,6 +179,23 @@ HRESULT box_struct(const IID *reference, const void *value, size_t size, IInspec
 	self->size = size;
 	memcpy(self->value, value, size);
 	*out = (IInspectable *)face_of(&self->base, 0);
+	return S_OK;
+}
+
+HRESULT box_type_name(HSTRING name, INT32 kind, const IID *reference, IInspectable **out)
+{
+	struct {
+		HSTRING name;
+		INT32 kind;
+	} value = {NULL, kind};
+	HRESULT result = WindowsDuplicateString(name, &value.name);
+	if (SUCCEEDED(result))
+		result = box_struct(reference, &value, sizeof value, out);
+	if (FAILED(result)) {
+		WindowsDeleteString(value.name);
+		return result;
+	}
+	((struct box *)owner(*out))->named = TRUE;
 	return S_OK;
 }
 

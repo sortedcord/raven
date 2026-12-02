@@ -1638,4 +1638,397 @@ UNUSED static HRESULT WINAPI IReference_TypeName_stub_6(void *self, STUB_WORD a0
 UNUSED static const void *const IReference_TypeName_stubs[IReference_TypeName_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
 	(const void *)IReference_TypeName_stub_6};
 
+/* Windows.Foundation.IReference<Windows.UI.Xaml.CornerRadius>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.UI.Xaml.CornerRadius;f8;f8;f8;f8)) */
+static const IID iid_IReference_CornerRadius UNUSED = {0x96d922e6, 0xa7ca, 0x5c21, {0xb9, 0xf7, 0xe4, 0x50, 0x4e, 0x8c, 0x71, 0x12}};
+enum {
+	IReference_CornerRadius_get_Value = 6,
+	IReference_CornerRadius_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_CornerRadius_stub_6(void *self, STUB_WORD a0) { return missing("IReference_CornerRadius.get_Value"); }
+UNUSED static const void *const IReference_CornerRadius_stubs[IReference_CornerRadius_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_CornerRadius_stub_6};
+
+/* Windows.Foundation.IReference<Windows.UI.Xaml.GridLength>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.UI.Xaml.GridLength;f8;enum(Windows.UI.Xaml.GridUnitType;i4))) */
+static const IID iid_IReference_GridLength UNUSED = {0xb5ecd72b, 0x991b, 0x5ec7, {0xba, 0xcc, 0x7c, 0xcd, 0x6b, 0xeb, 0xe3, 0x31}};
+enum {
+	IReference_GridLength_get_Value = 6,
+	IReference_GridLength_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_GridLength_stub_6(void *self, STUB_WORD a0) { return missing("IReference_GridLength.get_Value"); }
+UNUSED static const void *const IReference_GridLength_stubs[IReference_GridLength_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_GridLength_stub_6};
+
+/* Windows.Foundation.IReference<Windows.UI.Color>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.UI.Color;u1;u1;u1;u1)) */
+static const IID iid_IReference_Color UNUSED = {0xab8e5d11, 0xb0c1, 0x5a21, {0x95, 0xae, 0xf1, 0x6b, 0xf3, 0xa3, 0x76, 0x24}};
+enum {
+	IReference_Color_get_Value = 6,
+	IReference_Color_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_Color_stub_6(void *self, STUB_WORD a0) { return missing("IReference_Color.get_Value"); }
+UNUSED static const void *const IReference_Color_stubs[IReference_Color_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_Color_stub_6};
+
+/* Windows.Foundation.IReference<Windows.Foundation.Point>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.Foundation.Point;f4;f4)) */
+static const IID iid_IReference_Point UNUSED = {0x84f14c22, 0xa00a, 0x5272, {0x8d, 0x3d, 0x82, 0x11, 0x2e, 0x66, 0xdf, 0x00}};
+enum {
+	IReference_Point_get_Value = 6,
+	IReference_Point_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_Point_stub_6(void *self, STUB_WORD a0) { return missing("IReference_Point.get_Value"); }
+UNUSED static const void *const IReference_Point_stubs[IReference_Point_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_Point_stub_6};
+
+/* Windows.Foundation.IReference<Windows.Foundation.Size>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.Foundation.Size;f4;f4)) */
+static const IID iid_IReference_Size UNUSED = {0x61723086, 0x8e53, 0x5276, {0x9f, 0x36, 0x2a, 0x4b, 0xb9, 0x3e, 0x2b, 0x75}};
+enum {
+	IReference_Size_get_Value = 6,
+	IReference_Size_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_Size_stub_6(void *self, STUB_WORD a0) { return missing("IReference_Size.get_Value"); }
+UNUSED static const void *const IReference_Size_stubs[IReference_Size_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_Size_stub_6};
+
+/* Windows.Foundation.IReference<Windows.Foundation.Rect>
+ * pinterface({61c17706-2d65-11e0-9ae8-d48564015472};struct(Windows.Foundation.Rect;f4;f4;f4;f4)) */
+static const IID iid_IReference_Rect UNUSED = {0x80423f11, 0x054f, 0x5eac, {0xaf, 0xd3, 0x63, 0xb6, 0xce, 0x15, 0xe7, 0x7b}};
+enum {
+	IReference_Rect_get_Value = 6,
+	IReference_Rect_methods = 7
+};
+UNUSED static HRESULT WINAPI IReference_Rect_stub_6(void *self, STUB_WORD a0) { return missing("IReference_Rect.get_Value"); }
+UNUSED static const void *const IReference_Rect_stubs[IReference_Rect_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IReference_Rect_stub_6};
+
+/* Windows.UI.Xaml.Media.IBrush */
+static const IID iid_IBrush UNUSED = {0x8806a321, 0x1e06, 0x422c, {0xa1, 0xcc, 0x01, 0x69, 0x65, 0x59, 0xe0, 0x21}};
+enum {
+	IBrush_get_Opacity = 6,
+	IBrush_put_Opacity = 7,
+	IBrush_get_Transform = 8,
+	IBrush_put_Transform = 9,
+	IBrush_get_RelativeTransform = 10,
+	IBrush_put_RelativeTransform = 11,
+	IBrush_methods = 12
+};
+UNUSED static HRESULT WINAPI IBrush_stub_6(void *self, STUB_WORD a0) { return missing("IBrush.get_Opacity"); }
+UNUSED static HRESULT WINAPI IBrush_stub_7(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IBrush.put_Opacity"); }
+UNUSED static HRESULT WINAPI IBrush_stub_8(void *self, STUB_WORD a0) { return missing("IBrush.get_Transform"); }
+UNUSED static HRESULT WINAPI IBrush_stub_9(void *self, STUB_WORD a0) { return missing("IBrush.put_Transform"); }
+UNUSED static HRESULT WINAPI IBrush_stub_10(void *self, STUB_WORD a0) { return missing("IBrush.get_RelativeTransform"); }
+UNUSED static HRESULT WINAPI IBrush_stub_11(void *self, STUB_WORD a0) { return missing("IBrush.put_RelativeTransform"); }
+UNUSED static const void *const IBrush_stubs[IBrush_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IBrush_stub_6,
+	(const void *)IBrush_stub_7,
+	(const void *)IBrush_stub_8,
+	(const void *)IBrush_stub_9,
+	(const void *)IBrush_stub_10,
+	(const void *)IBrush_stub_11};
+
+/* Windows.UI.Xaml.Media.IBrushStatics */
+static const IID iid_IBrushStatics UNUSED = {0xe70c3102, 0x0225, 0x47f5, {0xb2, 0x2e, 0x04, 0x67, 0x61, 0x9f, 0x6a, 0x22}};
+enum {
+	IBrushStatics_get_OpacityProperty = 6,
+	IBrushStatics_get_TransformProperty = 7,
+	IBrushStatics_get_RelativeTransformProperty = 8,
+	IBrushStatics_methods = 9
+};
+UNUSED static HRESULT WINAPI IBrushStatics_stub_6(void *self, STUB_WORD a0) { return missing("IBrushStatics.get_OpacityProperty"); }
+UNUSED static HRESULT WINAPI IBrushStatics_stub_7(void *self, STUB_WORD a0) { return missing("IBrushStatics.get_TransformProperty"); }
+UNUSED static HRESULT WINAPI IBrushStatics_stub_8(void *self, STUB_WORD a0) { return missing("IBrushStatics.get_RelativeTransformProperty"); }
+UNUSED static const void *const IBrushStatics_stubs[IBrushStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IBrushStatics_stub_6,
+	(const void *)IBrushStatics_stub_7,
+	(const void *)IBrushStatics_stub_8};
+
+/* Windows.UI.Xaml.Media.IBrushFactory */
+static const IID iid_IBrushFactory UNUSED = {0x399658a2, 0x14fb, 0x4b8f, {0x83, 0xe6, 0x6e, 0x3d, 0xab, 0x12, 0x06, 0x9b}};
+enum {
+	IBrushFactory_CreateInstance = 6,
+	IBrushFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IBrushFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IBrushFactory.CreateInstance"); }
+UNUSED static const void *const IBrushFactory_stubs[IBrushFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IBrushFactory_stub_6};
+
+/* Windows.UI.Xaml.Media.ISolidColorBrush */
+static const IID iid_ISolidColorBrush UNUSED = {0x9d850850, 0x66f3, 0x48df, {0x9a, 0x8f, 0x82, 0x4b, 0xd5, 0xe0, 0x70, 0xaf}};
+enum {
+	ISolidColorBrush_get_Color = 6,
+	ISolidColorBrush_put_Color = 7,
+	ISolidColorBrush_methods = 8
+};
+UNUSED static HRESULT WINAPI ISolidColorBrush_stub_6(void *self, STUB_WORD a0) { return missing("ISolidColorBrush.get_Color"); }
+UNUSED static HRESULT WINAPI ISolidColorBrush_stub_7(void *self, STUB_WORD a0) { return missing("ISolidColorBrush.put_Color"); }
+UNUSED static const void *const ISolidColorBrush_stubs[ISolidColorBrush_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISolidColorBrush_stub_6,
+	(const void *)ISolidColorBrush_stub_7};
+
+/* Windows.UI.Xaml.Media.ISolidColorBrushStatics */
+static const IID iid_ISolidColorBrushStatics UNUSED = {0xe1a65efa, 0x2b23, 0x41ba, {0xb9, 0xba, 0x70, 0x94, 0xec, 0x8e, 0x4e, 0x9f}};
+enum {
+	ISolidColorBrushStatics_get_ColorProperty = 6,
+	ISolidColorBrushStatics_methods = 7
+};
+UNUSED static HRESULT WINAPI ISolidColorBrushStatics_stub_6(void *self, STUB_WORD a0) { return missing("ISolidColorBrushStatics.get_ColorProperty"); }
+UNUSED static const void *const ISolidColorBrushStatics_stubs[ISolidColorBrushStatics_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISolidColorBrushStatics_stub_6};
+
+/* Windows.UI.Xaml.Media.ISolidColorBrushFactory */
+static const IID iid_ISolidColorBrushFactory UNUSED = {0xd935ce0c, 0x86f5, 0x4da6, {0x8a, 0x27, 0xb1, 0x61, 0x9e, 0xf7, 0xf9, 0x2b}};
+enum {
+	ISolidColorBrushFactory_CreateInstanceWithColor = 6,
+	ISolidColorBrushFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI ISolidColorBrushFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("ISolidColorBrushFactory.CreateInstanceWithColor"); }
+UNUSED static const void *const ISolidColorBrushFactory_stubs[ISolidColorBrushFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISolidColorBrushFactory_stub_6};
+
+/* Windows.UI.Xaml.IStyle */
+static const IID iid_IStyle UNUSED = {0xc4a9f225, 0x9db7, 0x4a7d, {0xb6, 0xd1, 0xf7, 0x4e, 0xdb, 0x92, 0x93, 0xc2}};
+enum {
+	IStyle_get_IsSealed = 6,
+	IStyle_get_Setters = 7,
+	IStyle_get_TargetType = 8,
+	IStyle_put_TargetType = 9,
+	IStyle_get_BasedOn = 10,
+	IStyle_put_BasedOn = 11,
+	IStyle_Seal = 12,
+	IStyle_methods = 13
+};
+UNUSED static HRESULT WINAPI IStyle_stub_6(void *self, STUB_WORD a0) { return missing("IStyle.get_IsSealed"); }
+UNUSED static HRESULT WINAPI IStyle_stub_7(void *self, STUB_WORD a0) { return missing("IStyle.get_Setters"); }
+UNUSED static HRESULT WINAPI IStyle_stub_8(void *self, STUB_WORD a0) { return missing("IStyle.get_TargetType"); }
+UNUSED static HRESULT WINAPI IStyle_stub_9(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IStyle.put_TargetType"); }
+UNUSED static HRESULT WINAPI IStyle_stub_10(void *self, STUB_WORD a0) { return missing("IStyle.get_BasedOn"); }
+UNUSED static HRESULT WINAPI IStyle_stub_11(void *self, STUB_WORD a0) { return missing("IStyle.put_BasedOn"); }
+UNUSED static HRESULT WINAPI IStyle_stub_12(void *self) { return missing("IStyle.Seal"); }
+UNUSED static const void *const IStyle_stubs[IStyle_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IStyle_stub_6,
+	(const void *)IStyle_stub_7,
+	(const void *)IStyle_stub_8,
+	(const void *)IStyle_stub_9,
+	(const void *)IStyle_stub_10,
+	(const void *)IStyle_stub_11,
+	(const void *)IStyle_stub_12};
+
+/* Windows.UI.Xaml.IStyleFactory */
+static const IID iid_IStyleFactory UNUSED = {0xa36824e3, 0x3d81, 0x4ce5, {0xaa, 0x51, 0x8b, 0x41, 0x0f, 0x60, 0x2f, 0xcd}};
+enum {
+	IStyleFactory_CreateInstance = 6,
+	IStyleFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IStyleFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IStyleFactory.CreateInstance"); }
+UNUSED static const void *const IStyleFactory_stubs[IStyleFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IStyleFactory_stub_6};
+
+/* Windows.UI.Xaml.ISetterBase */
+static const IID iid_ISetterBase UNUSED = {0x418be27c, 0x2ac4, 0x4f22, {0x80, 0x97, 0xde, 0xa3, 0xae, 0xeb, 0x2f, 0xb3}};
+enum {
+	ISetterBase_get_IsSealed = 6,
+	ISetterBase_methods = 7
+};
+UNUSED static HRESULT WINAPI ISetterBase_stub_6(void *self, STUB_WORD a0) { return missing("ISetterBase.get_IsSealed"); }
+UNUSED static const void *const ISetterBase_stubs[ISetterBase_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISetterBase_stub_6};
+
+/* Windows.UI.Xaml.ISetter */
+static const IID iid_ISetter UNUSED = {0xa73ded29, 0xb4ae, 0x4a81, {0xbe, 0x85, 0xe6, 0x90, 0xba, 0x0d, 0x3b, 0x6e}};
+enum {
+	ISetter_get_Property = 6,
+	ISetter_put_Property = 7,
+	ISetter_get_Value = 8,
+	ISetter_put_Value = 9,
+	ISetter_methods = 10
+};
+UNUSED static HRESULT WINAPI ISetter_stub_6(void *self, STUB_WORD a0) { return missing("ISetter.get_Property"); }
+UNUSED static HRESULT WINAPI ISetter_stub_7(void *self, STUB_WORD a0) { return missing("ISetter.put_Property"); }
+UNUSED static HRESULT WINAPI ISetter_stub_8(void *self, STUB_WORD a0) { return missing("ISetter.get_Value"); }
+UNUSED static HRESULT WINAPI ISetter_stub_9(void *self, STUB_WORD a0) { return missing("ISetter.put_Value"); }
+UNUSED static const void *const ISetter_stubs[ISetter_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISetter_stub_6,
+	(const void *)ISetter_stub_7,
+	(const void *)ISetter_stub_8,
+	(const void *)ISetter_stub_9};
+
+/* Windows.UI.Xaml.ISetterFactory */
+static const IID iid_ISetterFactory UNUSED = {0xd3ca3d42, 0x09b1, 0x49d5, {0x88, 0x91, 0xe7, 0xb5, 0x64, 0x8e, 0x02, 0xa2}};
+enum {
+	ISetterFactory_CreateInstance = 6,
+	ISetterFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI ISetterFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("ISetterFactory.CreateInstance"); }
+UNUSED static const void *const ISetterFactory_stubs[ISetterFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISetterFactory_stub_6};
+
+/* Windows.UI.Xaml.ISetterBaseCollection */
+static const IID iid_ISetterBaseCollection UNUSED = {0x03c40ca8, 0x909e, 0x4117, {0x81, 0x1c, 0xa4, 0x52, 0x94, 0x96, 0xbd, 0xf1}};
+enum {
+	ISetterBaseCollection_get_IsSealed = 6,
+	ISetterBaseCollection_methods = 7
+};
+UNUSED static HRESULT WINAPI ISetterBaseCollection_stub_6(void *self, STUB_WORD a0) { return missing("ISetterBaseCollection.get_IsSealed"); }
+UNUSED static const void *const ISetterBaseCollection_stubs[ISetterBaseCollection_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)ISetterBaseCollection_stub_6};
+
+/* Windows.Foundation.Collections.IVector<Windows.UI.Xaml.SetterBase>
+ * pinterface({913337e9-11a1-4345-a3a2-4e7f956e222d};rc(Windows.UI.Xaml.SetterBase;{418be27c-2ac4-4f22-8097-dea3aeeb2fb3})) */
+static const IID iid_IVector_SetterBase UNUSED = {0xbd55a7fd, 0x7501, 0x5519, {0x9f, 0xfb, 0xd0, 0x07, 0x42, 0x40, 0xdb, 0x61}};
+enum {
+	IVector_SetterBase_GetAt = 6,
+	IVector_SetterBase_get_Size = 7,
+	IVector_SetterBase_GetView = 8,
+	IVector_SetterBase_IndexOf = 9,
+	IVector_SetterBase_SetAt = 10,
+	IVector_SetterBase_InsertAt = 11,
+	IVector_SetterBase_RemoveAt = 12,
+	IVector_SetterBase_Append = 13,
+	IVector_SetterBase_RemoveAtEnd = 14,
+	IVector_SetterBase_Clear = 15,
+	IVector_SetterBase_GetMany = 16,
+	IVector_SetterBase_ReplaceAll = 17,
+	IVector_SetterBase_methods = 18
+};
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_SetterBase.GetAt"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_7(void *self, STUB_WORD a0) { return missing("IVector_SetterBase.get_Size"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_8(void *self, STUB_WORD a0) { return missing("IVector_SetterBase.GetView"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IVector_SetterBase.IndexOf"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_10(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_SetterBase.SetAt"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_11(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_SetterBase.InsertAt"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_12(void *self, STUB_WORD a0) { return missing("IVector_SetterBase.RemoveAt"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_13(void *self, STUB_WORD a0) { return missing("IVector_SetterBase.Append"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_14(void *self) { return missing("IVector_SetterBase.RemoveAtEnd"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_15(void *self) { return missing("IVector_SetterBase.Clear"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_16(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3) { return missing("IVector_SetterBase.GetMany"); }
+UNUSED static HRESULT WINAPI IVector_SetterBase_stub_17(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVector_SetterBase.ReplaceAll"); }
+UNUSED static const void *const IVector_SetterBase_stubs[IVector_SetterBase_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IVector_SetterBase_stub_6,
+	(const void *)IVector_SetterBase_stub_7,
+	(const void *)IVector_SetterBase_stub_8,
+	(const void *)IVector_SetterBase_stub_9,
+	(const void *)IVector_SetterBase_stub_10,
+	(const void *)IVector_SetterBase_stub_11,
+	(const void *)IVector_SetterBase_stub_12,
+	(const void *)IVector_SetterBase_stub_13,
+	(const void *)IVector_SetterBase_stub_14,
+	(const void *)IVector_SetterBase_stub_15,
+	(const void *)IVector_SetterBase_stub_16,
+	(const void *)IVector_SetterBase_stub_17};
+
+/* Windows.Foundation.Collections.IVectorView<Windows.UI.Xaml.SetterBase>
+ * pinterface({bbe1fa4c-b0e3-4583-baef-1f1b2e483e56};rc(Windows.UI.Xaml.SetterBase;{418be27c-2ac4-4f22-8097-dea3aeeb2fb3})) */
+static const IID iid_IVectorView_SetterBase UNUSED = {0x88eef29a, 0x842b, 0x55c2, {0xa9, 0x36, 0x2b, 0x9d, 0x75, 0xe9, 0x23, 0xe5}};
+enum {
+	IVectorView_SetterBase_GetAt = 6,
+	IVectorView_SetterBase_get_Size = 7,
+	IVectorView_SetterBase_IndexOf = 8,
+	IVectorView_SetterBase_GetMany = 9,
+	IVectorView_SetterBase_methods = 10
+};
+UNUSED static HRESULT WINAPI IVectorView_SetterBase_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IVectorView_SetterBase.GetAt"); }
+UNUSED static HRESULT WINAPI IVectorView_SetterBase_stub_7(void *self, STUB_WORD a0) { return missing("IVectorView_SetterBase.get_Size"); }
+UNUSED static HRESULT WINAPI IVectorView_SetterBase_stub_8(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IVectorView_SetterBase.IndexOf"); }
+UNUSED static HRESULT WINAPI IVectorView_SetterBase_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2, STUB_WORD a3) { return missing("IVectorView_SetterBase.GetMany"); }
+UNUSED static const void *const IVectorView_SetterBase_stubs[IVectorView_SetterBase_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IVectorView_SetterBase_stub_6,
+	(const void *)IVectorView_SetterBase_stub_7,
+	(const void *)IVectorView_SetterBase_stub_8,
+	(const void *)IVectorView_SetterBase_stub_9};
+
+/* Windows.Foundation.Collections.IIterable<Windows.UI.Xaml.SetterBase>
+ * pinterface({faa585ea-6214-4217-afda-7f46de5869b3};rc(Windows.UI.Xaml.SetterBase;{418be27c-2ac4-4f22-8097-dea3aeeb2fb3})) */
+static const IID iid_IIterable_SetterBase UNUSED = {0xaafe70cb, 0x90a8, 0x5719, {0xbd, 0x3e, 0xf0, 0xb0, 0x66, 0xed, 0x16, 0x26}};
+enum {
+	IIterable_SetterBase_First = 6,
+	IIterable_SetterBase_methods = 7
+};
+UNUSED static HRESULT WINAPI IIterable_SetterBase_stub_6(void *self, STUB_WORD a0) { return missing("IIterable_SetterBase.First"); }
+UNUSED static const void *const IIterable_SetterBase_stubs[IIterable_SetterBase_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IIterable_SetterBase_stub_6};
+
+/* Windows.Foundation.Collections.IIterator<Windows.UI.Xaml.SetterBase>
+ * pinterface({6a79e863-4300-459a-9966-cbb660963ee1};rc(Windows.UI.Xaml.SetterBase;{418be27c-2ac4-4f22-8097-dea3aeeb2fb3})) */
+static const IID iid_IIterator_SetterBase UNUSED = {0x3198322e, 0x2527, 0x58d1, {0x8d, 0x92, 0x9d, 0x22, 0xb9, 0x77, 0xd2, 0x55}};
+enum {
+	IIterator_SetterBase_get_Current = 6,
+	IIterator_SetterBase_get_HasCurrent = 7,
+	IIterator_SetterBase_MoveNext = 8,
+	IIterator_SetterBase_GetMany = 9,
+	IIterator_SetterBase_methods = 10
+};
+UNUSED static HRESULT WINAPI IIterator_SetterBase_stub_6(void *self, STUB_WORD a0) { return missing("IIterator_SetterBase.get_Current"); }
+UNUSED static HRESULT WINAPI IIterator_SetterBase_stub_7(void *self, STUB_WORD a0) { return missing("IIterator_SetterBase.get_HasCurrent"); }
+UNUSED static HRESULT WINAPI IIterator_SetterBase_stub_8(void *self, STUB_WORD a0) { return missing("IIterator_SetterBase.MoveNext"); }
+UNUSED static HRESULT WINAPI IIterator_SetterBase_stub_9(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IIterator_SetterBase.GetMany"); }
+UNUSED static const void *const IIterator_SetterBase_stubs[IIterator_SetterBase_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IIterator_SetterBase_stub_6,
+	(const void *)IIterator_SetterBase_stub_7,
+	(const void *)IIterator_SetterBase_stub_8,
+	(const void *)IIterator_SetterBase_stub_9};
+
+/* Windows.UI.Xaml.IFrameworkTemplate */
+static const IID iid_IFrameworkTemplate UNUSED = {0xa1e254d8, 0xa446, 0x4a27, {0x9a, 0x9d, 0xa0, 0xf5, 0x9e, 0x12, 0x58, 0xa5}};
+enum {
+	IFrameworkTemplate_methods = 6
+};
+UNUSED static const void *const IFrameworkTemplate_stubs[IFrameworkTemplate_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+};
+
+/* Windows.UI.Xaml.IFrameworkTemplateFactory */
+static const IID iid_IFrameworkTemplateFactory UNUSED = {0x1a78a0a5, 0x937d, 0x46d4, {0x83, 0x2b, 0x94, 0xff, 0x14, 0xda, 0xb0, 0x61}};
+enum {
+	IFrameworkTemplateFactory_CreateInstance = 6,
+	IFrameworkTemplateFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IFrameworkTemplateFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IFrameworkTemplateFactory.CreateInstance"); }
+UNUSED static const void *const IFrameworkTemplateFactory_stubs[IFrameworkTemplateFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IFrameworkTemplateFactory_stub_6};
+
+/* Windows.UI.Xaml.Controls.IControlTemplate */
+static const IID iid_IControlTemplate UNUSED = {0xefd2418e, 0x41e0, 0x48bb, {0x8b, 0x82, 0x91, 0xed, 0xa1, 0xba, 0x3f, 0xe2}};
+enum {
+	IControlTemplate_get_TargetType = 6,
+	IControlTemplate_put_TargetType = 7,
+	IControlTemplate_methods = 8
+};
+UNUSED static HRESULT WINAPI IControlTemplate_stub_6(void *self, STUB_WORD a0) { return missing("IControlTemplate.get_TargetType"); }
+UNUSED static HRESULT WINAPI IControlTemplate_stub_7(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IControlTemplate.put_TargetType"); }
+UNUSED static const void *const IControlTemplate_stubs[IControlTemplate_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IControlTemplate_stub_6,
+	(const void *)IControlTemplate_stub_7};
+
+/* Windows.UI.Xaml.IDataTemplate */
+static const IID iid_IDataTemplate UNUSED = {0x9910aec7, 0x8ab5, 0x4118, {0x9b, 0xc6, 0x09, 0xf4, 0x5a, 0x35, 0x07, 0x3d}};
+enum {
+	IDataTemplate_LoadContent = 6,
+	IDataTemplate_methods = 7
+};
+UNUSED static HRESULT WINAPI IDataTemplate_stub_6(void *self, STUB_WORD a0) { return missing("IDataTemplate.LoadContent"); }
+UNUSED static const void *const IDataTemplate_stubs[IDataTemplate_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IDataTemplate_stub_6};
+
+/* Windows.UI.Xaml.IDataTemplateFactory */
+static const IID iid_IDataTemplateFactory UNUSED = {0x51ed9d7e, 0x2b53, 0x475b, {0x9c, 0x88, 0x0c, 0x18, 0x32, 0xc8, 0x35, 0x1a}};
+enum {
+	IDataTemplateFactory_CreateInstance = 6,
+	IDataTemplateFactory_methods = 7
+};
+UNUSED static HRESULT WINAPI IDataTemplateFactory_stub_6(void *self, STUB_WORD a0, STUB_WORD a1, STUB_WORD a2) { return missing("IDataTemplateFactory.CreateInstance"); }
+UNUSED static const void *const IDataTemplateFactory_stubs[IDataTemplateFactory_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IDataTemplateFactory_stub_6};
+
+/* Windows.UI.Xaml.Markup.IComponentConnector */
+static const IID iid_IComponentConnector UNUSED = {0xf6790987, 0xe6e5, 0x47f2, {0x92, 0xc6, 0xec, 0xcc, 0xe4, 0xba, 0x15, 0x9a}};
+enum {
+	IComponentConnector_Connect = 6,
+	IComponentConnector_methods = 7
+};
+UNUSED static HRESULT WINAPI IComponentConnector_stub_6(void *self, STUB_WORD a0, STUB_WORD a1) { return missing("IComponentConnector.Connect"); }
+UNUSED static const void *const IComponentConnector_stubs[IComponentConnector_methods] = {NULL, NULL, NULL, NULL, NULL, NULL,
+	(const void *)IComponentConnector_stub_6};
+
 #endif

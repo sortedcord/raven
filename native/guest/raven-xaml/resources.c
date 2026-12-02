@@ -13,7 +13,8 @@
  *   were added; Insert of a key it has replaces the value, and Remove of a key it lacks does nothing.
  * - MergedDictionaries is a collection of resource dictionaries (collection.c); ThemeDictionaries is a resource dictionary of resource
  *   dictionaries. Both are made when first asked for.
- * - Source is kept as it is given: the markup it names is not read yet.
+ * - Setting Source clears the dictionary's entries and merged dictionaries, as WinUI's CResourceDictionary does, and reads the markup it
+ *   names into it (markup.c), whose root is a ResourceDictionary; a load that fails fails the set, the entries read until then kept.
  * - It is a DependencyObject, and may be composed, as an app may derive from it. */
 #include "xaml.h"
 #include "xaml_tables.h"
@@ -531,9 +532,14 @@ static HRESULT WINAPI put_source(void *iface, IUnknown *source)
 	IUnknown *old = self->source;
 	reference(self->source = source);
 	release(old);
-	if (source)
-		trace("ResourceDictionary.Source", ": the markup it names is not read yet");
-	return S_OK;
+	/* As in WinUI, the dictionary's own entries and merged dictionaries give way to those of the markup it names. */
+	map_clear(iface);
+	if (self->merged)
+		((HRESULT (WINAPI *)(void *))method(self->merged, IVector_ResourceDictionary_Clear))(self->merged);
+	if (!source)
+		return S_OK;
+	IUnknown *whole = composable_whole(&self->base.base);
+	return markup_load((IInspectable *)whole, (IInspectable *)source);
 }
 
 static HRESULT accept_merged(void *owner, IUnknown *item, IUnknown *replaced) { return dictionary_from(item) ? S_OK : E_INVALIDARG; }

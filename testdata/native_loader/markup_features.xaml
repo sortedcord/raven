@@ -1,0 +1,27 @@
+<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      mc:Ignorable="d" d:DesignWidth="1366">
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="markup_styles.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <x:String x:Key="Greeting">Hello, markup</x:String>
+            <Style TargetType="ContentControl" BasedOn="{StaticResource BaseControl}">
+                <Setter Property="HorizontalAlignment" Value="Right"/>
+                <Setter Property="Margin" Value="1,2"/>
+            </Style>
+            <DataTemplate x:Key="Row">
+                <Grid x:Name="TemplateRoot" Background="Red"><ContentControl Content="{}{inside}"/></Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Page.Resources>
+    <Grid x:Name="Root" Background="{StaticResource Accent}">
+        <ContentControl x:Name="Holder" Grid.Row="2" Grid.ColumnSpan="3" Width="Auto" HorizontalAlignment="center" Margin="1 2 3 4"
+                        Content="{StaticResource Greeting}" d:Ignored="x"/>
+        <d:DesignOnly><Unknown/></d:DesignOnly>
+        <ContentControl x:Name="Plain">
+            text    content
+        </ContentControl>
+    </Grid>
+</Page>

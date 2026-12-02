@@ -250,8 +250,8 @@ static HRESULT WINAPI vector_replace(void *iface, UINT32 count, IUnknown **items
 
 HRESULT collection_make(const struct collection_kind *type, void *owner, DWORD thread, IUnknown **out)
 {
-	const void *const *tables[] = {vector_table, iterable_table};
-	struct collection *self = make(sizeof *self, &type->kind, tables, 2);
+	const void *const *tables[] = {vector_table, iterable_table, type->extra};
+	struct collection *self = make(sizeof *self, &type->kind, tables, type->extra ? 3 : 2);
 	*out = NULL;
 	if (!self)
 		return E_OUTOFMEMORY;
@@ -260,6 +260,8 @@ HRESULT collection_make(const struct collection_kind *type, void *owner, DWORD t
 	*out = face_of(&self->base, 0);
 	return S_OK;
 }
+
+void *collection_owner(void *iface) { return collection_of(iface)->owner; }
 
 BOOL collections_start(void)
 {

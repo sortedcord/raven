@@ -72,6 +72,11 @@ static void destroy_application(struct object *base)
 	release(self->resources);
 }
 
+IUnknown *application_held_resources(void)
+{
+	return current ? current->resources : NULL;
+}
+
 static HRESULT WINAPI application_resources(void *iface, IUnknown **out) { return resources_get(&application_of(iface)->resources, out); }
 
 static HRESULT WINAPI application_set_resources(void *iface, IUnknown *value)

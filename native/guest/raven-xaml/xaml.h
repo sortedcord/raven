@@ -113,6 +113,8 @@ struct property_hooks {
 };
 
 void property_hook(IUnknown *property, const struct property_hooks *hooks);
+/* The name of the type a property holds, as its TypeName gives it, or NULL for what is not a property of this component. */
+const WCHAR *property_type_name(IUnknown *property);
 /* The arguments of a property's change, as a DependencyPropertyChangedEventArgs, with a reference. */
 HRESULT changed_arguments_make(IUnknown *property, IInspectable *old_value, IInspectable *new_value, IInspectable **out);
 /* A property of XAML's own classes, registered once and held for the life of the library: its IDependencyProperty, or NULL when it could
@@ -130,6 +132,8 @@ HRESULT box_uint32(UINT32 value, IInspectable **out);
 HRESULT box_boolean(boolean value, IInspectable **out);
 HRESULT box_string(HSTRING value, IInspectable **out);
 HRESULT box_struct(const IID *reference, const void *value, size_t size, IInspectable **out);
+/* A Windows.UI.Xaml.Interop.TypeName in its IReference<TypeName> (reference), which holds a copy of the name. */
+HRESULT box_type_name(HSTRING name, INT32 kind, const IID *reference, IInspectable **out);
 HRESULT unbox_double(IInspectable *value, DOUBLE *out);
 HRESULT unbox_boolean(IInspectable *value, boolean *out);
 HRESULT unbox_string(IInspectable *value, HSTRING *out);
@@ -236,7 +240,10 @@ struct collection_kind {
 	HRESULT (*accept)(void *owner, IUnknown *item, IUnknown *replaced);
 	void (*added)(void *owner, IUnknown *item);
 	void (*removed)(void *owner, IUnknown *item);
+	/* The table of a third interface the collection has, at place 2 of its iids, or NULL; its methods find the owner with collection_owner. */
+	const void *const *extra;
 };
+void *collection_owner(void *iface);
 BOOL collections_start(void);
 HRESULT collection_make(const struct collection_kind *type, void *owner, DWORD thread, IUnknown **out);
 void collection_destroy(struct object *base);
@@ -262,12 +269,92 @@ void panel_each_child(IUnknown *children, void (*visit)(struct element *child, v
 BOOL panels_start(void);
 extern struct object panel_class, grid_class;
 
-/* markup.c: populate the given component from loose packaged markup. */
+/* types.c: the types markup knows, from the metadata scripts/generate-xaml-types.py writes into xaml_types.h.
+ *
+ * A member is a dependency property, reached through the XxxProperty getter at place identifier of its class's statics interface statics
+ * (attached when the statics also set it on other objects), or else a property of one of the class's own interfaces, face, with the
+ * places of its getter and setter (0 for none). type is the type of its value as the metadata names it (see the script). A class that is a
+ * collection, like a member whose value is one, has the interface it holds its items through. */
+struct xaml_member {
+	const WCHAR *name, *type;
+	const IID *statics;
+	UINT16 identifier;
+	UINT8 attached;
+	const IID *face;
+	UINT16 getter, setter;
+	/* For a value that is a collection: the IVector<T> or IMap<K, V> it holds its items through, whether it is a map, and the type of its
+	 * items (NULL for objects of any type). */
+	const IID *items;
+	UINT8 map;
+	const WCHAR *item_type;
+};
+struct xaml_class {
+	const WCHAR *name;
+	INT16 base;
+	const WCHAR *content;
+	UINT8 creatable;
+	UINT16 first, count;
+	const IID *items;
+	UINT8 map;
+	const WCHAR *item_type;
+	/* Its default interface. */
+	const IID *face;
+};
+struct xaml_enum_value {
+	const WCHAR *name;
+	INT32 value;
+};
+struct xaml_enum {
+	const WCHAR *name;
+	UINT8 flags;
+	UINT16 first, count;
+};
+/* A class by its full name, or by the name markup gives it in the XAML presentation namespace. */
+const struct xaml_class *type_named(const WCHAR *full_name, UINT32 length);
+const struct xaml_class *type_of_markup(const WCHAR *local_name);
+const struct xaml_class *type_base(const struct xaml_class *type);
+/* Whether type is the class named or derives from it. */
+BOOL type_is(const struct xaml_class *type, const WCHAR *full_name);
+/* The member of that name of the type or of a class it derives from, and the class that declares it. */
+const struct xaml_member *type_member(const struct xaml_class *type, const WCHAR *name, const struct xaml_class **owner);
+/* The content property of the type or of the nearest class it derives from that has one, or NULL. */
+const WCHAR *type_content(const struct xaml_class *type);
+/* The DependencyProperty of a member that has one, from the statics of the class that declares it, held for the life of the library. */
+HRESULT member_property(const struct xaml_class *owner, const struct xaml_member *member, IUnknown **out);
+const struct xaml_enum *enum_named(const WCHAR *full_name);
+const struct xaml_enum_value *enum_values(const struct xaml_enum *type);
+
+/* convert.c: a member's value of the type given (see types.c) from the text of a XAML attribute. */
+HRESULT convert_text(const WCHAR *type, const WCHAR *text, IInspectable **out);
+
+/* style.c: Style, Setter and SetterBaseCollection. */
+BOOL styles_start(void);
+extern struct object style_class, setter_class;
+
+/* media.c: Brush and SolidColorBrush. brush_of_color makes a SolidColorBrush of a color given as 0xAARRGGBB, as its IBrush. */
+BOOL media_start(void);
+HRESULT brush_of_color(UINT32 argb, IInspectable **out);
+extern struct object brush_class, solid_color_brush_class;
+
+/* markup.c: markup_load fills the given component from loose packaged markup; markup_read_text makes the objects of markup held as text,
+ * with the address of the document it came from, and gives its root. */
 HRESULT markup_load(IInspectable *component, IInspectable *locator);
+HRESULT markup_read_text(const WCHAR *content, HSTRING document, IInspectable **out);
+
+/* template.c: FrameworkTemplate, ControlTemplate and DataTemplate. template_keep gives a template the markup of its content, which
+ * template_load makes a new tree of, giving its root (null for a template with no content). */
+BOOL templates_start(void);
+struct template;
+struct template *template_from(IUnknown *any);
+HRESULT template_keep(IUnknown *any, const WCHAR *content, HSTRING document);
+HRESULT template_load(IUnknown *any, IInspectable **out);
+extern struct object control_template_class, data_template_class;
 
 /* application.c: Windows.UI.Xaml.Application. application_requested_theme is the app's ApplicationTheme, Dark before it has an
  * application. */
 extern struct object application_class;
 INT32 application_requested_theme(void);
+/* The Resources of the app's application, without a reference, or NULL when it has none yet. */
+IUnknown *application_held_resources(void);
 
 #endif

@@ -276,6 +276,12 @@ static HRESULT register_property(HSTRING name, struct type_name type, struct typ
 	return S_OK;
 }
 
+const WCHAR *property_type_name(IUnknown *given)
+{
+	struct property *property = property_from(given);
+	return property ? WindowsGetStringRawBuffer(property->type.name, NULL) : NULL;
+}
+
 void property_hook(IUnknown *given, const struct property_hooks *hooks)
 {
 	struct property *property = property_from(given);
