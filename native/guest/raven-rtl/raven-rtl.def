@@ -97,6 +97,15 @@ EXPORTS
  RtlLookupFirstMatchingElementGenericTableAvl
  RtlGetElementGenericTableAvl
  RtlDeleteElementGenericTableAvl
+ RtlInitializeGenericTable
+ RtlInsertElementGenericTable
+ RtlLookupElementGenericTable
+ RtlDeleteElementGenericTable
+ RtlEnumerateGenericTable
+ RtlEnumerateGenericTableWithoutSplaying
+ RtlGetElementGenericTable
+ RtlNumberGenericTableElements
+ RtlIsGenericTableEmpty
  RtlVirtualUnwind=RavenVirtualUnwind
  FlushInstructionCache=RavenFlushInstructionCache
  RtlGrowFunctionTable=RavenGrowFunctionTable
@@ -104,3 +113,4 @@ EXPORTS
  RavenIoCompletionWorker
  RavenThreadpoolIoWorker
  RavenThreadpoolWorker
+ __chkstk
