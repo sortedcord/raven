@@ -4053,6 +4053,14 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                         add_custom_target(com_from_app_fixture${width} ALL DEPENDS ${com_from_app_dir}/client.exe)
                         add_test(NAME native_com_from_app_x${width} COMMAND raven --run-process --execution=native ${com_from_app_dir}/client.exe)
                         set_tests_properties(native_com_from_app_x${width} PROPERTIES TIMEOUT 25 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                        set(sta_context_client ${CMAKE_CURRENT_BINARY_DIR}/sta-context${width}.exe)
+                        add_custom_command(OUTPUT ${sta_context_client}
+                            COMMAND ${crt_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${crt_entry},--no-insert-timestamp
+                                -o ${sta_context_client} ${PROJECT_SOURCE_DIR}/testdata/native_loader/sta_context_client.c -lole32 -lkernel32
+                            DEPENDS ${PROJECT_SOURCE_DIR}/testdata/native_loader/sta_context_client.c VERBATIM)
+                        add_custom_target(sta_context_fixture${width} ALL DEPENDS ${sta_context_client})
+                        add_test(NAME native_sta_context_x${width} COMMAND raven --run-process --execution=native --timeout-ms=12000 ${sta_context_client})
+                        set_tests_properties(native_sta_context_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                     endif()
                     # The memory functions of an app of the Windows Runtime and the gaming device it runs on.
                     set(app_memory_client ${CMAKE_CURRENT_BINARY_DIR}/app-memory${width}.exe)

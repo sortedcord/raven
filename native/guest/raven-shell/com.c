@@ -538,14 +538,65 @@ HRESULT WINAPI CLSIDFromProgID(LPCOLESTR identifier, LPCLSID clsid)
 	return S_OK;
 }
 
-/* The object context of an apartment, whose pointer is also its token: a runtime compares tokens to know whether two calls come from the
- * same context and asks the object to run a call in it. Every call here already runs in its own context, so a callback runs at once.
- * The multithreaded apartment is one context for all its threads; each single-threaded apartment has its own, kept for the process. */
+/* The object context of an apartment, whose pointer is also its token. The multithreaded apartment shares one context; a
+ * single-threaded apartment also owns a message-only window through which another thread can call into it. */
 typedef struct object_context {
 	IContextCallback callback;
 	DWORD thread;
+	HWND window;
 	struct object_context *next;
 } object_context;
+
+struct context_request {
+	object_context *target;
+	PFNCONTEXTCALL callback;
+	ComCallData *data;
+	HANDLE done;
+	HRESULT result;
+	struct context_request *next;
+};
+
+#define WM_CONTEXT_CALL (WM_APP + 0x42)
+static const WCHAR context_window_class[] = L"Raven.COM.Context";
+static INIT_ONCE context_window_once = INIT_ONCE_STATIC_INIT;
+static SRWLOCK context_requests_lock = SRWLOCK_INIT;
+static struct context_request *context_requests;
+
+static BOOL current_sta(void)
+{
+	APTTYPE type;
+	APTTYPEQUALIFIER qualifier;
+	return SUCCEEDED(CoGetApartmentType(&type, &qualifier)) && (type == APTTYPE_STA || type == APTTYPE_MAINSTA);
+}
+
+/* Never dereference a pointer supplied by a window message: a request must be on this process's list and target this window. */
+static LRESULT CALLBACK context_window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+	if (message != WM_CONTEXT_CALL)
+		return DefWindowProcW(window, message, wparam, lparam);
+	AcquireSRWLockExclusive(&context_requests_lock);
+	struct context_request **at = &context_requests;
+	while (*at && ((WPARAM)*at != wparam || (*at)->target->window != window))
+		at = &(*at)->next;
+	struct context_request *request = *at;
+	if (request)
+		*at = request->next;
+	ReleaseSRWLockExclusive(&context_requests_lock);
+	if (request) {
+		request->result = current_sta() ? request->callback(request->data) : RPC_E_DISCONNECTED;
+		SetEvent(request->done);
+	}
+	return 0;
+}
+
+static BOOL CALLBACK register_context_window(INIT_ONCE *once, void *parameter, void **out)
+{
+	WNDCLASSW description = {0};
+	description.lpfnWndProc = context_window_proc;
+	description.hInstance = GetModuleHandleW(NULL);
+	description.lpszClassName = context_window_class;
+	return RegisterClassW(&description) != 0;
+}
 
 static HRESULT WINAPI context_query(IContextCallback *self, REFIID iid, void **out)
 {
@@ -564,11 +615,52 @@ static ULONG WINAPI context_reference(IContextCallback *self) { return 1; }
 static HRESULT WINAPI context_call(IContextCallback *self, PFNCONTEXTCALL callback, ComCallData *data, REFIID iid, int method,
 	IUnknown *reserved)
 {
-	return callback ? callback(data) : E_INVALIDARG;
+	if (!callback)
+		return E_INVALIDARG;
+	object_context *target = CONTAINING_RECORD(self, object_context, callback);
+	if (!target->thread)
+		return callback(data);
+	if (target->thread == GetCurrentThreadId())
+		return current_sta() ? callback(data) : RPC_E_DISCONNECTED;
+	DWORD process = 0;
+	if (!target->window || GetWindowThreadProcessId(target->window, &process) != target->thread || process != GetCurrentProcessId())
+		return RPC_E_DISCONNECTED;
+	HANDLE thread = OpenThread(SYNCHRONIZE, FALSE, target->thread);
+	if (!thread)
+		return RPC_E_DISCONNECTED;
+	HANDLE done = CreateEventW(NULL, TRUE, FALSE, NULL);
+	if (!done) {
+		const HRESULT error = HRESULT_FROM_WIN32(GetLastError());
+		CloseHandle(thread);
+		return error;
+	}
+	struct context_request request = {target, callback, data, done, RPC_E_DISCONNECTED};
+	AcquireSRWLockExclusive(&context_requests_lock);
+	request.next = context_requests;
+	context_requests = &request;
+	ReleaseSRWLockExclusive(&context_requests_lock);
+	SendMessageW(target->window, WM_CONTEXT_CALL, (WPARAM)&request, 0);
+
+	AcquireSRWLockExclusive(&context_requests_lock);
+	struct context_request **at = &context_requests;
+	while (*at && *at != &request)
+		at = &(*at)->next;
+	const BOOL unclaimed = *at != NULL;
+	if (unclaimed)
+		*at = request.next;
+	ReleaseSRWLockExclusive(&context_requests_lock);
+	/* Usually SendMessage returns after completion. If a nested message loop claimed the request, keep the caller's data alive
+	 * until the callback finishes or the apartment thread exits. */
+	const HANDLE handles[] = {done, thread};
+	const HRESULT result = !unclaimed && WaitForMultipleObjects(ARRAYSIZE(handles), handles, FALSE, INFINITE) == WAIT_OBJECT_0 ?
+		request.result : RPC_E_DISCONNECTED;
+	CloseHandle(done);
+	CloseHandle(thread);
+	return result;
 }
 
 static IContextCallbackVtbl context_table = {context_query, context_reference, context_reference, context_call};
-static object_context multithreaded_context = {{&context_table}, 0, NULL};
+static object_context multithreaded_context = {.callback = {&context_table}};
 static object_context *volatile apartment_contexts;
 
 /* The caller's context, or CO_E_NOTINITIALIZED for a thread in no apartment. */
@@ -594,6 +686,16 @@ static HRESULT current_context(object_context **out)
 		return E_OUTOFMEMORY;
 	context->callback.lpVtbl = &context_table;
 	context->thread = thread;
+	context->window = NULL;
+	if (type == APTTYPE_STA || type == APTTYPE_MAINSTA) {
+		if (InitOnceExecuteOnce(&context_window_once, register_context_window, NULL, NULL))
+			context->window = CreateWindowExW(0, context_window_class, L"", 0, 0, 0, 0, 0, HWND_MESSAGE, NULL, GetModuleHandleW(NULL), NULL);
+		if (!context->window) {
+			const HRESULT error = HRESULT_FROM_WIN32(GetLastError());
+			HeapFree(GetProcessHeap(), 0, context);
+			return FAILED(error) ? error : E_FAIL;
+		}
+	}
 	do
 		context->next = apartment_contexts;
 	while (InterlockedCompareExchangePointer((void *volatile *)&apartment_contexts, context, context->next) != context->next);
