@@ -484,6 +484,13 @@ void register_child_process_api(ApiRegistry &registry, KernelContext &context)
 		call.process.abandon_call();
 		throw ProcessExit{code, 0, true};
 	});
+	// The guest heap calls this while it may still hold its lock. Do not unwind into guest handlers or run DLL teardown.
+	registry.add("RavenRuntimeHeapCorruption", 0, [&context](ApiCall &call) {
+		const std::string frames = context.describe_stack ? context.describe_stack() : std::string();
+		std::fprintf(stderr, "raven: heap free-list corruption (0xc0000374) from%s\n", frames.empty() ? " an unknown caller" : frames.c_str());
+		call.process.abandon_call();
+		throw ProcessExit{0xc0000374U, 0, true};
+	});
 	// A process that cannot go on without the memory it failed to get ends at once, as a fail fast would, with STATUS_NO_MEMORY.
 	registry.add("TerminateProcessOnMemoryExhaustion", 1, [&context](ApiCall &call) {
 		const std::string frames = context.describe_stack ? context.describe_stack() : std::string();

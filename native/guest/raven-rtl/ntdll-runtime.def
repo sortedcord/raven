@@ -3,3 +3,4 @@ EXPORTS
  RavenRuntimeWaitOnAddress
  RavenRuntimeWakeAddressSingle
  RavenRuntimeWakeAddressAll
+ RavenRuntimeHeapCorruption

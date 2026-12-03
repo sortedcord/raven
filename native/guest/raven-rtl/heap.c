@@ -92,10 +92,45 @@ static unsigned bin_of(SIZE_T units)
 	return index < BIN_COUNT ? index : BIN_COUNT - 1;
 }
 
+static segment *segment_of(heap *owner, const void *address);
+__declspec(dllimport) DECLSPEC_NORETURN void NTAPI RavenRuntimeHeapCorruption(void);
+
+/* Validate the storage and header of each neighbor before dereferencing its links. Only this bin's sentinel is valid. */
+static chunk *checked_free_chunk(heap *owner, unsigned bin, const free_links *links)
+{
+	const ULONG_PTR address = (ULONG_PTR)links;
+	if (!address || (address & (UNIT - 1)))
+		RavenRuntimeHeapCorruption();
+	const segment *item = segment_of(owner, links);
+	if (!item || address - (ULONG_PTR)item->base < sizeof(chunk) || (ULONG_PTR)item->top - address < sizeof(*links) ||
+		item->top > item->committed)
+		RavenRuntimeHeapCorruption();
+	chunk *block = (chunk *)(address - sizeof(chunk));
+	if (block->state != state_free || block->units < MIN_UNITS ||
+		block->units > ((ULONG_PTR)item->top - (ULONG_PTR)block) / UNIT || bin_of(block->units) != bin)
+		RavenRuntimeHeapCorruption();
+	return block;
+}
+
+static void check_neighbors(heap *owner, unsigned bin, const free_links *links)
+{
+	const free_links *head = &owner->bins[bin];
+	const free_links *next = links->next, *previous = links->previous;
+	if (links != head && (next == links || previous == links))
+		RavenRuntimeHeapCorruption();
+	if (next != head)
+		checked_free_chunk(owner, bin, next);
+	if (previous != head)
+		checked_free_chunk(owner, bin, previous);
+	if (next->previous != links || previous->next != links)
+		RavenRuntimeHeapCorruption();
+}
+
 static void bin_insert(heap *owner, chunk *block)
 {
 	unsigned bin = bin_of(block->units);
 	free_links *head = &owner->bins[bin], *links = (free_links *)(block + 1);
+	check_neighbors(owner, bin, head);
 	/* Reuse the oldest free chunk among blocks in the bin. */
 	links->previous = head->previous;
 	links->next = head;
@@ -107,9 +142,11 @@ static void bin_insert(heap *owner, chunk *block)
 static void bin_remove(heap *owner, chunk *block)
 {
 	free_links *links = (free_links *)(block + 1);
+	unsigned bin = bin_of(block->units);
+	checked_free_chunk(owner, bin, links);
+	check_neighbors(owner, bin, links);
 	links->previous->next = links->next;
 	links->next->previous = links->previous;
-	unsigned bin = bin_of(block->units);
 	if (owner->bins[bin].next == &owner->bins[bin])
 		owner->bin_bits[bin / 64] &= ~(1ull << (bin % 64));
 }
@@ -121,8 +158,9 @@ static chunk *next_chunk(chunk *block)
 
 static segment *segment_of(heap *owner, const void *address)
 {
+	const ULONG_PTR value = (ULONG_PTR)address;
 	for (segment *item = owner->segments; item; item = item->next) {
-		if ((PUCHAR)address >= item->base && (PUCHAR)address < item->top)
+		if (value >= (ULONG_PTR)item->base && value < (ULONG_PTR)item->top)
 			return item;
 	}
 	return NULL;
@@ -247,12 +285,14 @@ static chunk *take_from_bins(heap *owner, SIZE_T units)
 	/* The bin a size falls in can also hold smaller chunks once sizes stop being exact: only the first few are looked at, then larger bins. */
 	if (bin >= EXACT_BINS) {
 		unsigned looked = 0;
+		check_neighbors(owner, bin, &owner->bins[bin]);
 		for (free_links *links = owner->bins[bin].next; links != &owner->bins[bin] && looked < 16; links = links->next, looked++) {
-			chunk *block = (chunk *)links - 1;
+			chunk *block = checked_free_chunk(owner, bin, links);
 			if (block->units >= units) {
 				bin_remove(owner, block);
 				return block;
 			}
+			check_neighbors(owner, bin, links);
 		}
 		bin++;
 	}
@@ -263,7 +303,10 @@ static chunk *take_from_bins(heap *owner, SIZE_T units)
 		if (!bits)
 			continue;
 		unsigned found = word * 64 + (unsigned)__builtin_ctzll(bits);
-		chunk *block = (chunk *)owner->bins[found].next - 1;
+		check_neighbors(owner, found, &owner->bins[found]);
+		chunk *block = checked_free_chunk(owner, found, owner->bins[found].next);
+		if (block->units < units)
+			RavenRuntimeHeapCorruption();
 		bin_remove(owner, block);
 		return block;
 	}

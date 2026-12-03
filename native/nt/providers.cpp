@@ -2340,7 +2340,7 @@ NativeResult run_native_process(ModuleSet &modules, PEModule &entry,
 		"RtlAcquireSRWLockExclusive", "RtlAcquireSRWLockShared", "RtlWakeConditionVariable", "RtlWakeAllConditionVariable", "RtlWaitOnAddress",
 		"RtlWakeAddressSingle", "RtlWakeAddressAll",
 		// The same waits under the runtime's names, which the guest RTL asks for a thread that cannot wait in the guest.
-		"RavenRuntimeWaitOnAddress", "RavenRuntimeWakeAddressSingle", "RavenRuntimeWakeAddressAll",
+		"RavenRuntimeWaitOnAddress", "RavenRuntimeWakeAddressSingle", "RavenRuntimeWakeAddressAll", "RavenRuntimeHeapCorruption",
 		// The processor a thread runs on.
 		"NtGetCurrentProcessorNumber", "NtGetCurrentProcessorNumberEx", "RtlGetCurrentProcessorNumber", "RtlGetCurrentProcessorNumberEx",
 		// The C runtime string functions ntdll exports.

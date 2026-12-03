@@ -2,8 +2,39 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
+#ifdef _WIN64
+/* The default guest heap keeps its free-list links in the retired payload. Fault-inject a null link and check that the
+ * next operation terminates with STATUS_HEAP_CORRUPTION instead of touching an invalid neighbor. */
+static int corrupt_free_list(WCHAR operation)
+{
+	HANDLE heap = HeapCreate(0, 0, 0);
+	void *block = heap ? HeapAlloc(heap, 0, 144) : NULL;
+	void *guard = block ? HeapAlloc(heap, 0, 32) : NULL;
+	void *second = guard ? HeapAlloc(heap, 0, 144) : NULL;
+	void *end = second ? HeapAlloc(heap, 0, 32) : NULL;
+	if (!end || !HeapFree(heap, 0, block))
+		return 7;
+	((volatile ULONG_PTR *)block)[operation == L'a' ? 1 : 0] = 0;
+	if (operation == L'p')
+		HeapAlloc(heap, 0, 144);
+	else
+		HeapFree(heap, 0, operation == L'a' ? second : guard);
+	return 9;
+}
+#endif
+
 int raven_entry(void)
 {
+#ifdef _WIN64
+	const WCHAR *command = GetCommandLineW();
+	const int length = lstrlenW(command);
+	if (length >= 11 && !lstrcmpW(command + length - 11, L"--corrupt-p"))
+		return corrupt_free_list(L'p');
+	if (length >= 11 && !lstrcmpW(command + length - 11, L"--corrupt-a"))
+		return corrupt_free_list(L'a');
+	if (length >= 11 && !lstrcmpW(command + length - 11, L"--corrupt-c"))
+		return corrupt_free_list(L'c');
+#endif
 	HANDLE heap = HeapCreate(0, 0, 0);
 	if (!heap)
 		return 1;
