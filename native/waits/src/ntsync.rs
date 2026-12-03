@@ -186,15 +186,21 @@ impl Waits {
             if alertable && state.threads.get(&thread).is_some_and(|me| me.apcs > 0) {
                 return Ok(Outcome::IoCompletion);
             }
-            for (slot, &object) in descriptors.iter_mut().zip(objects) {
-                *slot = Self::descriptor(&state, object)? as u32;
+            for (slot, &id) in descriptors.iter_mut().zip(objects) {
+                let object = state.objects.get(&id).ok_or(Error::Invalid)?;
+                // Runtime polls of events and semaphores need no owning guest thread. Never let such a poll take a mutex.
+                if thread == 0 && object.kind == Kind::Mutex {
+                    return Err(Error::Invalid);
+                }
+                *slot = object.descriptor.as_raw_fd() as u32;
             }
         }
         let mut args = WaitArgs {
             timeout: u64::MAX,
             objects: descriptors.as_ptr() as u64,
             count: objects.len() as u32,
-            owner: thread,
+            // The ioctl requires a nonzero owner even for objects that never use it.
+            owner: if thread == 0 { u32::MAX } else { thread },
             alert: self.set.as_raw_fd() as u32,
             ..WaitArgs::default()
         };

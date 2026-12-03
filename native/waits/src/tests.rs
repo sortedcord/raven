@@ -43,6 +43,14 @@ fn auto_event_wakes_one_waiter_and_resets() {
 }
 
 #[test]
+fn an_ownerless_poll_can_take_an_auto_event() {
+    let waits = waits();
+    let event = waits.create(Kind::AutoEvent, 1).unwrap();
+    assert_eq!(waits.wait(0, &[event], false, false, Some(Duration::ZERO)), Ok(Outcome::Object(0)));
+    assert_eq!(waits.query(event), Ok(0));
+}
+
+#[test]
 fn manual_event_wakes_every_waiter_and_stays_set() {
     let waits = waits();
     let event = waits.create(Kind::ManualEvent, 0).unwrap();
