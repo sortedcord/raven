@@ -71,6 +71,7 @@ const Adapter adapters[] = {
 	{"CreateDirectoryA", {0}},
 	{"RemoveDirectoryA", {0}},
 	{"FindFirstFileA", {0}, -1, -1, -1, 1},
+	{"FindFirstFileExA", {0}, -1, -1, -1, 2},
 	{"FindNextFileA", {}, -1, -1, -1, 1},
 	{"GetModuleFileNameA", {}, 1, 2},
 	{"GetEnvironmentVariableA", {0}, 1, 2},
@@ -225,7 +226,7 @@ void register_ansi_adapters(ApiRegistry &registry)
 						call.store_pointer(file_part, 0);
 				}
 			}
-			if (find_wide && inner.result) {
+			if (find_wide && inner.result && inner.result != UINT64_MAX) {
 				// WIN32_FIND_DATAW and WIN32_FIND_DATAA agree up to the name fields.
 				auto record = call.read(find_wide, 44);
 				const auto name = call.wide(find_wide + 44, 260);
