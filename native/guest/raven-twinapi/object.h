@@ -208,6 +208,8 @@ HRESULT xml_document_from_text(const WCHAR *text, void **out);
 HRESULT xml_selected_texts(void *iface, const WCHAR *xpath, BSTR *texts, UINT32 capacity, UINT32 *count);
 /* Windows.UI.Notifications: ToastNotificationManager and ToastNotification, from notifications.c. */
 extern struct object toast_manager_class, toast_notification_class;
+/* Primary tiles, from tiles.c. */
+extern struct object tile_manager_class, tile_notification_class;
 /* A package resource index (resources.pri) opened, from pri.c.
  *
  * - Resources are chosen for a context: the languages in order, and one value of each other type of qualifier, numbered as the index

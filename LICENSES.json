@@ -445,6 +445,7 @@
         "native/guest/raven-twinapi/json.c",
         "native/guest/raven-twinapi/xml.c",
         "native/guest/raven-twinapi/notifications.c",
+        "native/guest/raven-twinapi/tiles.c",
         "native/guest/raven-twinapi/pri.c",
         "native/guest/raven-twinapi/resources.c",
         "native/guest/raven-twinapi/core.c",

@@ -1110,6 +1110,38 @@ static int check_package(void)
 	WindowsDeleteString(class_result);
 	WindowsDeleteString(class_name);
 	METHOD(component, 2, release_method)(component);
+	/* The packaged app's primary tile accepts a notification and can be restored to its default. */
+	static const GUID tile_manager = {0xda159e5d, 0x3ea9, 0x4986, {0x8d, 0x84, 0xb0, 0x9d, 0x5e, 0x12, 0x27, 0x6d}};
+	static const GUID tile_factory = {0xc6abdd6e, 0x4928, 0x46c8, {0xbd, 0xbf, 0x81, 0xa0, 0x47, 0xde, 0xa0, 0xd4}};
+	object *manager = statics(L"Windows.UI.Notifications.TileUpdateManager", &tile_manager);
+	object *notification_factory = statics(L"Windows.UI.Notifications.TileNotification", &tile_factory);
+	object *updater = NULL, *xml = NULL, *notification = NULL;
+	if (!manager || !notification_factory || METHOD(manager, 6, object_method)(manager, &updater) != S_OK || !updater ||
+		METHOD(manager, 9, HRESULT (WINAPI *)(object *, INT32, object **))(manager, 5, &xml) != S_OK || !xml)
+		return 56;
+	if (METHOD(notification_factory, 6, HRESULT (WINAPI *)(object *, object *, object **))(notification_factory, xml, &notification) != S_OK ||
+		!notification)
+		return 57;
+	INT32 setting = -1;
+	if (METHOD(updater, 9, number_method)(updater, &setting) != S_OK || setting != 0 ||
+		METHOD(updater, 6, HRESULT (WINAPI *)(object *, object *))(updater, NULL) != E_INVALIDARG ||
+		METHOD(updater, 6, HRESULT (WINAPI *)(object *, object *))(updater, notification) != S_OK)
+		return 58;
+	/* Check the headless backing store, not just the return values of Update and Clear. */
+	WCHAR tile_aumid[ARRAYSIZE(family) + 8];
+	lstrcpyW(tile_aumid, family);
+	lstrcatW(tile_aumid, L"!View");
+	struct { INT64 expires; WCHAR text[256]; } tile_record;
+	const WCHAR tile_key[] = L"Software\\Raven\\Tiles";
+	DWORD bytes = sizeof tile_record;
+	if (RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, &tile_record, &bytes) != ERROR_SUCCESS ||
+		bytes < sizeof tile_record.expires + 2 * sizeof(WCHAR) || tile_record.expires || !tile_record.text[0])
+		return 59;
+	if (METHOD(updater, 7, HRESULT (WINAPI *)(object *))(updater) != S_OK || METHOD(updater, 7, HRESULT (WINAPI *)(object *))(updater) != S_OK ||
+		RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, NULL, &bytes) != ERROR_FILE_NOT_FOUND)
+		return 58;
+	for (object **held = (object *[]){notification, xml, updater, notification_factory, manager}, **end = held + 5; held < end; ++held)
+		METHOD(*held, 2, release_method)(*held);
 	/* LocalState under the user's local data, named so, and writable through its path. */
 	object *folder = NULL;
 	length = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
