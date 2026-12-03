@@ -39,6 +39,13 @@ DWORD WINAPI RavenThreadpoolWorker(struct thread_pool_queue *pool)
 		InterlockedDecrement(&pool->queued);
 		InterlockedIncrement(&pool->taken);
 		struct thread_pool_work *work = (struct thread_pool_work *)key;
+		if (bytes == 2) {
+			/* A pool timer is either queued (1), running (2), or cancelled before dispatch (3). */
+			if (InterlockedCompareExchange(&work->pending, 2, 1) == 1)
+				work->callback(instance, work->context, work->handle);
+			InterlockedExchange(&work->pending, 0);
+			continue;
+		}
 		/* A timer-queue callback takes only the context and a timeout flag. */
 		if (bytes == 1)
 			((WAITORTIMERCALLBACK)work->callback)(work->context, TRUE);

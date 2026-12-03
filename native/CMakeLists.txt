@@ -6622,6 +6622,14 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                         add_custom_target(timer_queue_fixture${width} ALL DEPENDS ${timer_queue_client})
                         add_test(NAME native_timer_queue_x${width} COMMAND raven --run-process --execution=native ${timer_queue_client})
                         set_tests_properties(native_timer_queue_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                        set(timer_worker_client ${CMAKE_CURRENT_BINARY_DIR}/timer-worker-client${width}.exe)
+                        add_custom_command(OUTPUT ${timer_worker_client}
+                            COMMAND ${accprop_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${accprop_entry},--no-insert-timestamp
+                                -o ${timer_worker_client} ${LOADER_SOURCES}/threadpool_timer_worker_client.c -lkernel32
+                            DEPENDS ${LOADER_SOURCES}/threadpool_timer_worker_client.c VERBATIM)
+                        add_custom_target(timer_worker_fixture${width} ALL DEPENDS ${timer_worker_client})
+                        add_test(NAME native_timer_worker_x${width} COMMAND raven --run-process --execution=native --timeout-ms=15000 ${timer_worker_client})
+                        set_tests_properties(native_timer_worker_x${width} PROPERTIES TIMEOUT 25 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                     endif()
                     if(width EQUAL 64)
                         set(threadpool_timer_client ${CMAKE_CURRENT_BINARY_DIR}/threadpool-timer-client${width}.exe)
