@@ -1966,7 +1966,7 @@ static BOOL covers_alone(const struct fill *fill, const RECT *client, BOOL cover
 	DXGI_SWAP_CHAIN_DESC1 desc;
 	return fill->opacity >= 1 && fill->left == 0 && fill->top == 0 && fill->surface->swap_chain &&
 		SUCCEEDED(IDXGISwapChain1_GetDesc1(fill->surface->swap_chain, &desc)) && desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM &&
-		desc.AlphaMode == DXGI_ALPHA_MODE_IGNORE && desc.SampleDesc.Count == 1 &&
+		(desc.AlphaMode == DXGI_ALPHA_MODE_IGNORE || desc.AlphaMode == DXGI_ALPHA_MODE_UNSPECIFIED) && desc.SampleDesc.Count == 1 &&
 		(covered || (EqualRect(&fill->area, client) && desc.Width == (UINT)client->right && desc.Height == (UINT)client->bottom &&
 			fill->width == (float)desc.Width && fill->height == (float)desc.Height));
 }

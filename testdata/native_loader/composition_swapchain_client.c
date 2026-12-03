@@ -50,6 +50,18 @@ static BOOL matches(COLORREF value, BYTE red, BYTE green, BYTE blue)
 	return close_to(GetRValue(value), red) && close_to(GetGValue(value), green) && close_to(GetBValue(value), blue);
 }
 
+#ifdef RAVEN_TEST_OPAQUE_SWAPCHAIN
+typedef HRESULT (WINAPI *get_parent_function)(IDXGISwapChain1 *, REFIID, void **);
+static get_parent_function get_parent;
+static LONG parent_requests;
+
+static HRESULT WINAPI count_parent(IDXGISwapChain1 *swap_chain, REFIID iid, void **out)
+{
+	InterlockedIncrement(&parent_requests);
+	return get_parent(swap_chain, iid, out);
+}
+#endif
+
 /* A swap chain of half floats made for composition holds scRGB, linear light, as paint.net draws its canvas into one: shown in a sprite
  * visual, a linear 0.214 is the middle grey of sRGB on the screen, and each frame presented after shows without a commit, the part of it
  * the present names when it names one. The exit code names the first check that failed. */
@@ -84,8 +96,13 @@ int raven_entry(void)
 	if (FAILED(ID3D11Device_QueryInterface(device, &IID_IDXGIDevice, (void **)&dxgi)) || FAILED(IDXGIDevice_GetAdapter(dxgi, &adapter)) ||
 		FAILED(IDXGIAdapter_GetParent(adapter, &IID_IDXGIFactory2, (void **)&factory)))
 		return 4;
+#ifdef RAVEN_TEST_OPAQUE_SWAPCHAIN
+	DXGI_SWAP_CHAIN_DESC1 desc = {48, 48, DXGI_FORMAT_B8G8R8A8_UNORM, FALSE, {1, 0}, DXGI_USAGE_RENDER_TARGET_OUTPUT, 2, DXGI_SCALING_STRETCH,
+		DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, DXGI_ALPHA_MODE_UNSPECIFIED, 0};
+#else
 	DXGI_SWAP_CHAIN_DESC1 desc = {16, 16, DXGI_FORMAT_R16G16B16A16_FLOAT, FALSE, {1, 0}, DXGI_USAGE_RENDER_TARGET_OUTPUT, 3, DXGI_SCALING_STRETCH,
 		DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL, DXGI_ALPHA_MODE_PREMULTIPLIED, DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT};
+#endif
 	IDXGISwapChain1 *swap_chain = NULL;
 	if (FAILED(IDXGIFactory2_CreateSwapChainForComposition(factory, (IUnknown *)device, &desc, NULL, &swap_chain)))
 		return 5;
@@ -95,7 +112,12 @@ int raven_entry(void)
 	if (FAILED(IDXGISwapChain1_GetBuffer(swap_chain, 0, &IID_ID3D11Texture2D, (void **)&buffer)) ||
 		FAILED(ID3D11Device_CreateRenderTargetView(device, (ID3D11Resource *)buffer, NULL, &view)))
 		return 6;
+#ifdef RAVEN_TEST_OPAQUE_SWAPCHAIN
+	/* Unspecified alpha does not make RGB transparent: the buffer deliberately has zero in the alpha channel. */
+	static const FLOAT grey[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+#else
 	static const FLOAT grey[4] = {0.214041f, 0.214041f, 0.214041f, 1};
+#endif
 	ID3D11DeviceContext_ClearRenderTargetView(context, view, grey);
 	if (FAILED(IDXGISwapChain1_Present(swap_chain, 0, 0)))
 		return 7;
@@ -126,13 +148,40 @@ int raven_entry(void)
 	if (FAILED(compositor->lpVtbl->CreateSpriteVisual(compositor, &sprite)) || FAILED(sprite->lpVtbl->put_Brush(sprite, brush)) ||
 		FAILED(sprite->lpVtbl->QueryInterface(sprite, &IID___x_ABI_CWindows_CUI_CComposition_CIVisual, (void **)&visual)))
 		return 12;
-	__x_ABI_CWindows_CFoundation_CNumerics_CVector2 size = {16, 16};
+	__x_ABI_CWindows_CFoundation_CNumerics_CVector2 size = {(FLOAT)desc.Width, (FLOAT)desc.Height};
+#ifdef RAVEN_TEST_OPAQUE_SWAPCHAIN
+	__x_ABI_CWindows_CFoundation_CNumerics_CVector3 offset = {0, 0, 0};
+#else
 	__x_ABI_CWindows_CFoundation_CNumerics_CVector3 offset = {8, 8, 0};
+#endif
+#ifdef RAVEN_TEST_OPAQUE_SWAPCHAIN
+	DXGI_SWAP_CHAIN_DESC1 actual;
+	if (FAILED(IDXGISwapChain1_GetDesc1(swap_chain, &actual)) || actual.AlphaMode != DXGI_ALPHA_MODE_UNSPECIFIED ||
+		actual.Format != desc.Format || actual.Width != desc.Width || actual.Height != desc.Height)
+		return 24;
+	/* Only the direct window path asks this chain for a factory to create its window swap chain. Its GPU pixels may not be exposed
+	 * to GetPixel on a headless desktop, so observe the attempt rather than the GDI backing store. */
+	get_parent_function *parent_slot = (get_parent_function *)&swap_chain->lpVtbl->GetParent;
+	DWORD protection;
+	if (!VirtualProtect(parent_slot, sizeof *parent_slot, PAGE_READWRITE, &protection))
+		return 22;
+	get_parent = *parent_slot;
+	*parent_slot = count_parent;
+#endif
 	if (FAILED(visual->lpVtbl->put_Size(visual, size)) || FAILED(visual->lpVtbl->put_Offset(visual, offset)) ||
 		FAILED(target->lpVtbl->put_Root(target, visual)))
 		return 13;
 	/* A compositor of its own commits by itself, once the thread is back at its messages. */
 	pump(300);
+#ifdef RAVEN_TEST_OPAQUE_SWAPCHAIN
+	ID3D11DeviceContext_ClearRenderTargetView(context, view, grey);
+	if (FAILED(IDXGISwapChain1_Present(swap_chain, 0, 0)))
+		return 25;
+	pump(300);
+	*parent_slot = get_parent;
+	VirtualProtect(parent_slot, sizeof *parent_slot, protection, &protection);
+	if (!parent_requests) return 23;
+#else
 	HDC dc = GetDC(window);
 	const COLORREF shown = GetPixel(dc, 12, 12), outside = GetPixel(dc, 30, 30);
 	ReleaseDC(window, dc);
@@ -175,6 +224,7 @@ int raven_entry(void)
 	const COLORREF changed = GetPixel(dc, 12, 12), kept = GetPixel(dc, 20, 12);
 	ReleaseDC(window, dc);
 	if (!matches(changed, 0, 0, 0) || !matches(kept, 255, 255, 255)) return 21;
+#endif
 
 	visual->lpVtbl->Release(visual);
 	sprite->lpVtbl->Release(sprite);
