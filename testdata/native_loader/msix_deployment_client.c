@@ -253,9 +253,13 @@ int raven_entry(void)
 	check = launch(L"shell:AppsFolder\\" FAMILY L"!View", TRUE);
 	if (check)
 		return 100 + check;
-	/* An address of the protocol the view declares starts the view, which is given that address. */
+#ifndef MSIX_XAML_MARKUP
+	/* Only the CoreWindow fixture checks the protocol arguments and returns 99. */
 	check = launch_expecting(L"raven-view-test:hello?from=client", TRUE, 99);
-	return check ? 200 + check : check_package_path();
+	if (check)
+		return 200 + check;
+#endif
+	return check_package_path();
 #else
 	const int check = install(manager, L"appx-good.msix", TRUST_E_NOSIGNATURE);
 	manager->lpVtbl->Release(manager);

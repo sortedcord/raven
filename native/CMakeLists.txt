@@ -7277,14 +7277,16 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                             COMMAND ${CMAKE_COMMAND} -E make_directory ${markup_dir}
                             COMMAND ${xaml_compiler} -O1 -nostdlib -fno-stack-protector -fno-builtin -Wl,--entry,${xaml_entry},--no-insert-timestamp
                                 -o ${markup_dir}/view.exe ${LOADER_SOURCES}/xaml_markup_client.c -lruntimeobject -luuid -lkernel32 -lgcc
-                            COMMAND ${CMAKE_COMMAND} -E copy ${signed_dir}/client.exe ${markup_dir}/client.exe
+                            COMMAND ${xaml_compiler} -O1 -nostdlib -fno-stack-protector -fno-builtin -DMSIX_FULL_TRUST -DMSIX_XAML_MARKUP
+                                -Wl,--entry,${xaml_entry},--no-insert-timestamp -o ${markup_dir}/client.exe
+                                ${LOADER_SOURCES}/msix_deployment_client.c -lruntimeobject -lshell32 -lkernel32
                             COMMAND ${Python3_EXECUTABLE} -B ${LOADER_SOURCES}/msix_fixtures.py ${signed_dir}/app.exe ${markup_dir}/view.exe
                                 ${markup_arch} ${markup_dir} ${MSIX_OPENSSL_TOOL} ${signed_dir}/raven-framework.dll
                                 ${LOADER_SOURCES}/markup_page.xaml ${LOADER_SOURCES}/markup_duplicate.xaml ${LOADER_SOURCES}/markup_incomplete.xaml
                                 ${LOADER_SOURCES}/markup_features.xaml ${LOADER_SOURCES}/markup_styles.xaml ${LOADER_SOURCES}/markup_missing.xaml
                                 ${LOADER_SOURCES}/markup_app.xaml
-                            DEPENDS ${signed_dir}/app.msix ${LOADER_SOURCES}/msix_fixtures.py ${LOADER_SOURCES}/markup_page.xaml
-                                ${LOADER_SOURCES}/markup_incomplete.xaml ${LOADER_SOURCES}/markup_duplicate.xaml ${LOADER_SOURCES}/markup_features.xaml
+                            DEPENDS ${signed_dir}/app.msix ${LOADER_SOURCES}/msix_fixtures.py ${LOADER_SOURCES}/msix_deployment_client.c
+                                ${LOADER_SOURCES}/markup_page.xaml ${LOADER_SOURCES}/markup_incomplete.xaml ${LOADER_SOURCES}/markup_duplicate.xaml ${LOADER_SOURCES}/markup_features.xaml
                                 ${LOADER_SOURCES}/markup_styles.xaml ${LOADER_SOURCES}/markup_missing.xaml ${LOADER_SOURCES}/markup_app.xaml
                                 ${LOADER_SOURCES}/xaml_markup_client.c VERBATIM)
                         add_custom_target(xaml_markup_fixture${width} ALL DEPENDS ${markup_dir}/app.msix)
