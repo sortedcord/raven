@@ -226,7 +226,8 @@ public:
 	// callback is an event the timer sets or pulses.
 	uint32_t multimedia = 0;
 	std::chrono::steady_clock::time_point deadline;
-	bool active = true, closed = false;
+	bool active = true, closed = false, serial = false;
+	uint64_t block = 0;
 	std::shared_ptr<GuestThread> running;
 };
 
@@ -1950,6 +1951,7 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		std::chrono::steady_clock::time_point progress{};
 	};
 	auto pool = std::make_shared<WorkPool>();
+	auto timer_thread = std::make_shared<WorkPool>();
 	const auto load32 = [&context](uint64_t address) {
 		int32_t value = 0;
 		const auto bytes = context.process.read_memory(address, 4);
@@ -2002,6 +2004,39 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 	threads.add_service(grow);
 	threads.add_pump(grow);
 	threads.add_external([pool, load32] { return pool->queue && load32(pool->queue + 20) > 0; });
+	const auto start_pool = [&registry, &context](ApiCall &call, WorkPool &target) {
+		if (target.queue || target.unavailable || call.pointer_width() != 8)
+			return;
+		target.unavailable = true;
+		const auto associate = registry.find("CreateIoCompletionPort");
+		if (!associate || !registry.find("PostQueuedCompletionStatus"))
+			return;
+		uint64_t dequeue;
+		try {
+			target.worker = context.modules.resolve({"raven-rtl.dll", "RavenThreadpoolWorker", 0, false, 0});
+			dequeue = context.modules.resolve({"kernel32.dll", "GetQueuedCompletionStatus", 0, false, 0});
+		} catch (const std::exception &) {
+			return;
+		}
+		if (!dequeue || !target.worker)
+			return;
+		ApiCall made(call.process, call.environment, {UINT64_MAX, 0, 0, 0});
+		associate->second(made);
+		if (!made.result)
+			return;
+		const auto queue = context.allocator.allocate(32);
+		if (!queue) {
+			context.objects.close(made.result);
+			return;
+		}
+		call.store_pointer(queue, dequeue);
+		call.store_pointer(queue + 8, made.result);
+		call.store<uint32_t>(queue + 16, 0);
+		call.store<uint32_t>(queue + 20, 0);
+		call.store<uint32_t>(queue + 24, 0);
+		target.queue = queue;
+		target.unavailable = false;
+	};
 	registry.add("CreateThreadpoolWork", 3, [&objects](ApiCall &call) {
 		auto work = std::make_shared<WorkObject>();
 		work->callback = call[0];
@@ -2013,7 +2048,7 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			if (const auto group = objects.object_as<CleanupGroupObject>(call.load_pointer(call[2] + 2 * call.pointer_width())))
 				group->members.push_back(made.value);
 	});
-	registry.add("SubmitThreadpoolWork", 1, [&registry, &objects, &threads, &context, pool, add32, grow](ApiCall &call) {
+	registry.add("SubmitThreadpoolWork", 1, [&registry, &objects, &threads, &context, pool, add32, grow, start_pool](ApiCall &call) {
 		// A submission wakes a worker and may start one, which needs the thread stopped: answered without stopping, a call that gave up
 		// half way would run again and queue its work twice.
 		if (call.process.serving()) {
@@ -2023,34 +2058,8 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		const auto work = objects.object_as<WorkObject>(call[0]);
 		if (!work)
 			return;
-		const auto associate = registry.find("CreateIoCompletionPort");
 		const auto post = registry.find("PostQueuedCompletionStatus");
-		if (!pool->queue && !pool->unavailable) {
-			pool->unavailable = true;
-			uint64_t dequeue = 0;
-			try {
-				if (call.pointer_width() == 8 && associate && post) {
-					pool->worker = context.modules.resolve({"raven-rtl.dll", "RavenThreadpoolWorker", 0, false, 0});
-					dequeue = context.modules.resolve({"kernel32.dll", "GetQueuedCompletionStatus", 0, false, 0});
-				}
-			} catch (const std::exception &) {
-				dequeue = 0;
-			}
-			if (dequeue) {
-				ApiCall made(call.process, call.environment, {UINT64_MAX, 0, 0, 0});
-				associate->second(made);
-				if (made.result) {
-					const auto queue = context.allocator.allocate(32);
-					call.store_pointer(queue, dequeue);
-					call.store_pointer(queue + 8, made.result);
-					call.store<uint32_t>(queue + 16, 0);
-					call.store<uint32_t>(queue + 20, 0);
-					call.store<uint32_t>(queue + 24, 0);
-					pool->queue = queue;
-					pool->unavailable = false;
-				}
-			}
-		}
+		start_pool(call, *pool);
 		if (!pool->queue) {
 			// TP_CALLBACK_INSTANCE is opaque to callbacks; the work handle itself stands in for it.
 			const auto instance = context.allocator.allocate(64);
@@ -2285,15 +2294,19 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		objects.close(call[0]);
 	});
 
-	// Timer queues: the same pump starts each due timer's callback on a new guest thread, with TRUE for a timer that ran out; a timer
-	// whose callback still runs is not started again. Deleting timers can name an event that is set once their callbacks have returned.
+	// Timer-queue callbacks use the work pool, except WT_EXECUTEINTIMERTHREAD, which has its own one-worker queue.
+	// Multimedia timers and thread-pool timers keep their own callback signatures and dispatch paths.
 	struct TimerState {
-		std::vector<std::shared_ptr<QueueTimer>> timers;
+		std::vector<std::shared_ptr<QueueTimer>> timers, retired;
+		std::vector<uint64_t> free_blocks;
 		std::vector<std::pair<std::vector<std::shared_ptr<QueueTimer>>, uint64_t>> completions;
 	};
 	auto timer_state = std::make_shared<TimerState>();
-	const auto finished = [](const std::shared_ptr<QueueTimer> &timer) { return !timer->running || timer->running->state == GuestThread::State::done; };
-	threads.add_pump([timer_state, &objects, &threads, finished] {
+	const auto finished = [load32](const std::shared_ptr<QueueTimer> &timer) {
+		return (!timer->running || timer->running->state == GuestThread::State::done) &&
+			(!timer->block || load32(timer->block + 24) == 0);
+	};
+	threads.add_pump([timer_state, &objects, &threads, &context, &registry, finished, pool, timer_thread, add32, grow] {
 		const auto now = std::chrono::steady_clock::now();
 		std::erase_if(timer_state->timers, [](const auto &timer) { return timer->closed; });
 		for (const auto &timer : timer_state->timers) {
@@ -2309,14 +2322,38 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 					timer->deadline = std::max(timer->deadline + std::chrono::milliseconds(timer->period), now);
 				continue;
 			}
-			const auto thread = threads.create(timer->callback, timer->parameter, 1024 * 1024, false);
-			if (timer->multimedia)
-				thread->arguments = {timer->multimedia, 0, timer->parameter, 0, 0};
-			else if (timer->instance)
-				thread->arguments = {timer->instance, timer->parameter, timer->handle};
-			else
-				thread->arguments = {timer->parameter, 1};
-			timer->running = thread;
+			bool queued = false;
+			if (timer->block) {
+				const auto &target = timer->serial ? timer_thread : pool;
+				const auto post = registry.find("PostQueuedCompletionStatus");
+				uint64_t port = 0;
+				const auto bytes = context.process.read_memory(target->queue + 8, sizeof port);
+				std::memcpy(&port, bytes.data(), sizeof port);
+				if (post && port) {
+					// One byte transferred identifies a timer-queue callback to the guest worker.
+					add32(timer->block + 24, 1);
+					add32(target->queue + 20, 1);
+					ApiCall posted(context.process, context.environment, {port, 1, timer->block, 0});
+					post->second(posted);
+					queued = posted.result != 0;
+					if (!queued) {
+						add32(target->queue + 20, -1);
+						add32(timer->block + 24, -1);
+					} else if (!timer->serial) {
+						grow();
+					}
+				}
+			}
+			if (!queued) {
+				const auto thread = threads.create(timer->callback, timer->parameter, 1024 * 1024, false);
+				if (timer->multimedia)
+					thread->arguments = {timer->multimedia, 0, timer->parameter, 0, 0};
+				else if (timer->instance)
+					thread->arguments = {timer->instance, timer->parameter, timer->handle};
+				else
+					thread->arguments = {timer->parameter, 1};
+				timer->running = thread;
+			}
 			if (!timer->period || (timer->flags & 0x8))
 				timer->active = false;
 			else
@@ -2330,21 +2367,33 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			} else {
 				++at;
 			}
+		// Recycling a completed block here needs no guest heap call while a thread is parked in the scheduler.
+		std::erase_if(timer_state->retired, [&timer_state, finished](const auto &timer) {
+			if (!finished(timer))
+				return false;
+			timer_state->free_blocks.push_back(std::exchange(timer->block, 0));
+			return true;
+		});
 	});
 	threads.add_external([timer_state] {
-		return !timer_state->completions.empty() ||
+		return !timer_state->completions.empty() || !timer_state->retired.empty() ||
 			std::any_of(timer_state->timers.begin(), timer_state->timers.end(), [](const auto &timer) { return timer->active; });
 	});
 	// Stops timers and reports how their running callbacks end: INVALID_HANDLE_VALUE waits for them, an event is set after them, and with
 	// no event a callback still running fails the call with ERROR_IO_PENDING although the timers are gone.
-	const auto stop_timers = [timer_state, &threads, finished](ApiCall &call, std::vector<std::shared_ptr<QueueTimer>> stopped, uint64_t completion) {
+	const auto synchronous_timer_delete = [](uint64_t completion) { return completion == UINT64_MAX || completion == UINT32_MAX; };
+	const auto stop_timers = [timer_state, &threads, finished, synchronous_timer_delete](ApiCall &call, std::vector<std::shared_ptr<QueueTimer>> stopped,
+		uint64_t completion) {
 		for (const auto &timer : stopped) {
 			timer->active = false;
 			std::erase(timer_state->timers, timer);
+			if (timer->block)
+				timer_state->retired.push_back(timer);
 		}
 		const bool running = !std::all_of(stopped.begin(), stopped.end(), finished);
-		if (completion == UINT64_MAX || completion == 0xffffffffULL) {
-			threads.block([stopped, finished] { return std::all_of(stopped.begin(), stopped.end(), finished); }, std::nullopt);
+		if (synchronous_timer_delete(completion)) {
+			if (running)
+				threads.block([stopped, finished] { return std::all_of(stopped.begin(), stopped.end(), finished); }, std::nullopt);
 		} else if (completion) {
 			timer_state->completions.emplace_back(std::move(stopped), completion);
 		} else if (running) {
@@ -2361,7 +2410,7 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		}
 		call.ret(made.value);
 	});
-	registry.add("CreateTimerQueueTimer", 7, [&objects, timer_state](ApiCall &call) {
+	registry.add("CreateTimerQueueTimer", 7, [&objects, &threads, &context, timer_state, pool, timer_thread, start_pool](ApiCall &call) {
 		if (!call[0] || !call[2]) {
 			call.fail(87, 0);
 			return;
@@ -2371,11 +2420,24 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			call.fail(6, 0);
 			return;
 		}
+		const uint32_t flags = call.u32(6);
+		const bool serial = (flags & 0x20) != 0;
+		const auto &target = serial ? timer_thread : pool;
+		// I/O and persistent-thread callbacks are not redirected to the normal pool.
+		const bool use_worker = call.pointer_width() == 8 && !(flags & 0x81);
+		if (use_worker && call.process.serving()) {
+			call.process.decline_served();
+			return;
+		}
+		if (use_worker)
+			start_pool(call, *target);
+		if (use_worker && serial && target->queue && target->workers.empty())
+			target->workers.push_back(threads.create(target->worker, target->queue, 1024 * 1024, false));
 		auto timer = std::make_shared<QueueTimer>();
 		timer->callback = call[2];
 		timer->parameter = call[3];
 		timer->period = call.u32(5);
-		timer->flags = call.u32(6);
+		timer->flags = flags;
 		timer->deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(call.u32(4));
 		const auto made = objects.add_object(timer);
 		if (made.status) {
@@ -2383,6 +2445,21 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			return;
 		}
 		timer->handle = made.value;
+		if (use_worker && target->queue) {
+			timer->serial = serial;
+			if (timer_state->free_blocks.empty()) {
+				timer->block = context.allocator.allocate(32);
+			} else {
+				timer->block = timer_state->free_blocks.back();
+				timer_state->free_blocks.pop_back();
+			}
+			if (timer->block) {
+				call.store_pointer(timer->block, timer->callback);
+				call.store_pointer(timer->block + 8, timer->parameter);
+				call.store_pointer(timer->block + 16, made.value);
+				call.store<uint32_t>(timer->block + 24, 0);
+			}
+		}
 		if (queue)
 			queue->timers.push_back(timer);
 		timer_state->timers.push_back(timer);
@@ -2434,7 +2511,11 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		timer->period = call.u32(3);
 		call.ret(1);
 	});
-	const auto delete_timer = [&objects, stop_timers](ApiCall &call, uint64_t completion) {
+	const auto delete_timer = [&objects, stop_timers, synchronous_timer_delete](ApiCall &call, uint64_t completion) {
+		if (synchronous_timer_delete(completion) && call.process.serving()) {
+			call.process.decline_served();
+			return;
+		}
 		const auto timer = objects.object_as<QueueTimer>(call[1]);
 		if (!timer) {
 			call.fail(6);
@@ -2447,7 +2528,11 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 	};
 	registry.add("DeleteTimerQueueTimer", 3, [delete_timer](ApiCall &call) { delete_timer(call, call[2]); });
 	registry.add("CancelTimerQueueTimer", 2, [delete_timer](ApiCall &call) { delete_timer(call, 0); });
-	const auto delete_queue = [&objects, stop_timers](ApiCall &call, uint64_t completion) {
+	const auto delete_queue = [&objects, stop_timers, synchronous_timer_delete](ApiCall &call, uint64_t completion) {
+		if (synchronous_timer_delete(completion) && call.process.serving()) {
+			call.process.decline_served();
+			return;
+		}
 		const auto queue = objects.object_as<TimerQueue>(call[0]);
 		if (!queue) {
 			call.fail(6);

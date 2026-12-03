@@ -751,7 +751,11 @@ DWORD WINAPI RavenThreadpoolWorker(struct thread_pool_queue *pool)
 		InterlockedDecrement(&pool->queued);
 		InterlockedIncrement(&pool->taken);
 		work = (struct thread_pool_work *)key;
-		work->callback(instance, work->context, work->handle);
+		/* A timer-queue callback has the same storage as work but takes only the context and a timeout flag. */
+		if (bytes == 1)
+			((WAITORTIMERCALLBACK)work->callback)(work->context, TRUE);
+		else
+			work->callback(instance, work->context, work->handle);
 		InterlockedDecrement(&work->pending);
 	}
 }

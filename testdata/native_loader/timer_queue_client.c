@@ -23,6 +23,31 @@ static void CALLBACK changed(void *parameter, BOOLEAN fired)
 	SetEvent(changed_done);
 }
 
+static DWORD serial_threads[2];
+static HANDLE serial_done;
+
+static void CALLBACK timer_thread(void *parameter, BOOLEAN fired)
+{
+	serial_threads[(ULONG_PTR)parameter] = GetCurrentThreadId();
+	SetEvent(serial_done);
+}
+
+/* Timer-thread callbacks use the same thread even when the timers belong to different queues. */
+static int serial_timers(HANDLE queue)
+{
+	serial_done = CreateEventW(NULL, FALSE, FALSE, NULL);
+	if (!serial_done)
+		return 25;
+	for (ULONG_PTR i = 0; i < 2; ++i) {
+		HANDLE owner = i ? NULL : queue, timer;
+		if (!CreateTimerQueueTimer(&timer, owner, timer_thread, (void *)i, 1, 0, WT_EXECUTEINTIMERTHREAD) ||
+			WaitForSingleObject(serial_done, 5000) != WAIT_OBJECT_0 || !DeleteTimerQueueTimer(owner, timer, INVALID_HANDLE_VALUE))
+			return 26;
+	}
+	CloseHandle(serial_done);
+	return serial_threads[0] && serial_threads[0] == serial_threads[1] ? 0 : 27;
+}
+
 /* Timer queues as services schedule their work with them: a timer of its own queue runs once, a periodic timer of the default queue
  * keeps running until it is deleted and not after, a far timer brought forward runs, a timer runs for a thread that only polls, and
  * deleting a queue sets the event it names. */
@@ -87,6 +112,9 @@ int raven_entry(void)
 	while (WaitForSingleObject(changed_done, 0) == WAIT_TIMEOUT)
 		if (GetTickCount64() > until) return 14;
 	if (changed_count != 2) return 15;
+	const int serial = serial_timers(queue);
+	if (serial)
+		return serial;
 	HANDLE deleted = CreateEventW(NULL, TRUE, FALSE, NULL);
 	if (!DeleteTimerQueueEx(queue, deleted) || WaitForSingleObject(deleted, 5000) != WAIT_OBJECT_0) return 12;
 	return private_pool();
