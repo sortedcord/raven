@@ -2310,6 +2310,20 @@ raven_prelude_slist_depth:
 	.long 0
 raven_prelude_slist_depth_end:
 
+	// QueryPerformanceFrequency: the Raven performance counter ticks once per 100 ns.
+	.global raven_prelude_frequency, raven_prelude_frequency_end
+raven_prelude_frequency:
+	lea r11, [rip + 0]
+	test rcx, rcx
+	je .Lfrequency_slow
+	mov qword ptr [rcx], 10000000
+	mov eax, 1
+	ret
+.Lfrequency_slow:
+	.byte 0xe9
+	.long 0
+raven_prelude_frequency_end:
+
 	.global raven_prelude_point_in_rect, raven_prelude_point_in_rect_end
 raven_prelude_point_in_rect:
 	lea r11, [rip + 0]

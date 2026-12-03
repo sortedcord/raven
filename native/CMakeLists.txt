@@ -4181,11 +4181,12 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
         if(RAVEN_MINGW32)
             set(rtl32 ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-rtl.dll)
             set(threadpool_worker ${PROJECT_SOURCE_DIR}/native/guest/raven-rtl/threadpool.c)
+            set(frequency32 ${PROJECT_SOURCE_DIR}/native/guest/raven-rtl/frequency32.c)
             add_custom_command(OUTPUT ${rtl32}
                 COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/x86
                 COMMAND ${RAVEN_MINGW32} -O2 -shared -nostdlib -fno-stack-protector -Wl,--entry,0,--kill-at,--no-insert-timestamp
-                    -o ${rtl32} ${threadpool_worker}
-                DEPENDS ${threadpool_worker} VERBATIM)
+                    -o ${rtl32} ${threadpool_worker} ${frequency32}
+                DEPENDS ${threadpool_worker} ${frequency32} VERBATIM)
             add_custom_target(raven_rtl32_component DEPENDS ${rtl32})
             add_dependencies(raven raven_rtl32_component)
         endif()

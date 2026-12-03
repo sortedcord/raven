@@ -792,7 +792,7 @@ int main(int argc, char **argv)
 						}
 						std::cerr << '\n';
 					};
-					// The x64 RTL supplies the guest heap and workers; the x86 RTL supplies the thread-pool worker.
+					// The x64 RTL supplies the guest heap and workers; the smaller x86 RTL supplies a few guest routines.
 					if (!modules.all().contains("raven-rtl.dll")) {
 						const auto component = component_directory / "raven-rtl.dll";
 						if (std::filesystem::exists(component))

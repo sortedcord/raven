@@ -1244,6 +1244,12 @@ static const std::vector<uint8_t> &win_event_hook_prelude()
 	return code;
 }
 
+static const std::vector<uint8_t> &frequency_prelude()
+{
+	static const std::vector<uint8_t> code = prelude_code(raven_prelude_frequency, raven_prelude_frequency_end);
+	return code;
+}
+
 // QueryDepthSList reads the depth the runtime keeps in the low word of the header's second quadword (see InitializeSListHead).
 static const std::vector<uint8_t> &slist_depth_prelude()
 {
@@ -1509,6 +1515,8 @@ static const std::vector<uint8_t> *block_prelude(std::string_view module, std::s
 		add({"user32.dll"}, {"PtInRect"}, point_in_rect_prelude);
 		add({"kernel32.dll", "kernelbase.dll"}, {"QueryDepthSList"}, slist_depth_prelude);
 		add({"ntdll.dll"}, {"RtlQueryDepthSList"}, slist_depth_prelude);
+		add({"kernel32.dll", "kernelbase.dll"}, {"QueryPerformanceFrequency"}, frequency_prelude);
+		add({"ntdll.dll"}, {"RtlQueryPerformanceFrequency"}, frequency_prelude);
 		add({"ole32.dll", "combase.dll"}, {"StringFromGUID2"}, guid_text_prelude);
 		add({"kernel32.dll", "kernelbase.dll"}, {"GetLocalTime"}, local_time_prelude);
 		add({"user32.dll"}, {"IsWindowVisible"}, window_visible_prelude);

@@ -514,6 +514,18 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 					}))
 					symbol.forwarder = rule.prefix + symbol.names.front();
 		}
+		if (library == "kernel32.dll" || library == "kernelbase.dll" || library == "ntdll.dll") {
+			const auto rtl = modules.all().find("raven-rtl.dll");
+			if (rtl != modules.all().end() && !rtl->second->runtime_api &&
+				std::any_of(rtl->second->exports.begin(), rtl->second->exports.end(), [](const auto &symbol) {
+					return std::find(symbol.names.begin(), symbol.names.end(), "RavenQueryPerformanceFrequency") != symbol.names.end();
+				})) {
+				const auto name = library == "ntdll.dll" ? "RtlQueryPerformanceFrequency" : "QueryPerformanceFrequency";
+				for (auto &symbol : provider.exports)
+					if (std::find(symbol.names.begin(), symbol.names.end(), name) != symbol.names.end())
+						symbol.forwarder = "raven-rtl.RavenQueryPerformanceFrequency";
+			}
+		}
 		forward_opengl_formats(modules, provider);
 	};
 	std::map<uint64_t, std::pair<std::string_view, uint32_t>> traps;
@@ -526,7 +538,10 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 		const auto base = provider_base(modules, size);
 		auto &provider = modules.add("kernel32.dll", runtime_provider("kernel32.dll", base, names, true), base);
 		provider.runtime_api = true;
+		overlay(provider, "kernel32.dll");
 		for (const auto &symbol : provider.exports) {
+			if (!symbol.forwarder.empty())
+				continue;
 			const auto &exported = symbol.names.at(0);
 			const auto found = std::find_if(kernel32_table().begin(), kernel32_table().end(), [&](const auto &item) { return item.name == exported; });
 			const auto view = std::find(names.begin(), names.end(), exported);
