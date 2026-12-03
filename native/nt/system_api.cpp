@@ -825,12 +825,12 @@ void register_system_api(ApiRegistry &registry, KernelContext &context)
 		}
 		call.ret(present);
 	});
-	const auto system_information = [](ApiCall &call) {
-		// A 32-bit program sees the 36-byte layout and its own address range; GetNativeSystemInfo still names the x64 processor.
+	const auto system_information = [](ApiCall &call, bool native) {
+		// WOW64 uses the same 36-byte layout for both functions; GetNativeSystemInfo names the x64 processor.
 		if (call.pointer_width() == 4) {
-			const uint32_t processors = std::max(1U, std::min(32U, std::thread::hardware_concurrency()));
-			const uint32_t mask = processors >= 32 ? ~0U : (1U << processors) - 1;
-			const uint32_t fields[9] = {9, 4096, 0x10000, 0x7ffeffff, mask, processors, 8664, 65536, 6};
+			const uint32_t processors = uint32_t(std::clamp<long>(::sysconf(_SC_NPROCESSORS_ONLN), 1, 32));
+			const uint32_t mask = processors == 32 ? UINT32_MAX : (1U << processors) - 1;
+			const uint32_t fields[9] = {native ? 9u : 0u, 4096, 0x10000, 0x7ffeffff, mask, processors, native ? 8664u : 586u, 65536, 6};
 			std::vector<uint8_t> bytes(36);
 			std::memcpy(bytes.data(), fields, sizeof fields);
 			call.write(call[0], bytes);
@@ -968,10 +968,10 @@ void register_system_api(ApiRegistry &registry, KernelContext &context)
 	});
 	// The number of file handles a process may have is no longer limited: the request is answered as asked.
 	registry.add("SetHandleCount", 1, [](ApiCall &call) { call.ret(call.u32(0)); });
-	registry.add("GetSystemInfo", 1, system_information);
+	registry.add("GetSystemInfo", 1, [system_information](ApiCall &call) { system_information(call, false); });
 	// Large pages are 2 MiB on x64, as Windows reports; programs use the size only after they hold the lock-pages privilege.
 	registry.add("GetLargePageMinimum", 0, [](ApiCall &call) { call.ret(0x200000); });
-	registry.add("GetNativeSystemInfo", 1, system_information);
+	registry.add("GetNativeSystemInfo", 1, [system_information](ApiCall &call) { system_information(call, true); });
 	// GetVersion and GetVersionEx report what the program's manifest declares it supports, as Windows does; RtlGetVersion tells the truth.
 	registry.add("GetVersion", 0, [](ApiCall &call) {
 		const auto version = activation_contexts().reported_version();

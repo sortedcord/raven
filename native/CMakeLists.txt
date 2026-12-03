@@ -4030,6 +4030,14 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     set_tests_properties(native_find_first_file_ex_x${width} PROPERTIES TIMEOUT 30
                         PASS_REGULAR_EXPRESSION "Native entry returned 0 "
                         ENVIRONMENT RAVEN_PREFIX=${CMAKE_CURRENT_BINARY_DIR}/find-first-file-ex-prefix${width})
+                    set(thread_group_affinity_client ${CMAKE_CURRENT_BINARY_DIR}/thread-group-affinity${width}.exe)
+                    add_custom_command(OUTPUT ${thread_group_affinity_client}
+                        COMMAND ${crt_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${crt_entry},--no-insert-timestamp
+                            -o ${thread_group_affinity_client} ${PROJECT_SOURCE_DIR}/testdata/native_loader/thread_group_affinity_client.c -lkernel32
+                        DEPENDS ${PROJECT_SOURCE_DIR}/testdata/native_loader/thread_group_affinity_client.c VERBATIM)
+                    add_custom_target(thread_group_affinity_fixture${width} ALL DEPENDS ${thread_group_affinity_client})
+                    add_test(NAME native_thread_group_affinity_x${width} COMMAND raven --run-process --execution=native ${thread_group_affinity_client})
+                    set_tests_properties(native_thread_group_affinity_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                     # The memory functions of an app of the Windows Runtime and the gaming device it runs on.
                     set(app_memory_client ${CMAKE_CURRENT_BINARY_DIR}/app-memory${width}.exe)
                     add_custom_command(OUTPUT ${app_memory_client}
