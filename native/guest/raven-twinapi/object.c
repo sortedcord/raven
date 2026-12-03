@@ -237,7 +237,7 @@ HRESULT handlers_remove(struct handlers *list, INT64 token)
 	return S_OK;
 }
 
-void handlers_raise(struct handlers *list, void *sender, void *arguments)
+static void raise_handlers(struct handlers *list, void *sender, void *arguments, BOOL single)
 {
 	const UINT32 count = list->count;
 	if (!count)
@@ -248,11 +248,17 @@ void handlers_raise(struct handlers *list, void *sender, void *arguments)
 	for (UINT32 index = 0; index < count; ++index)
 		reference(called[index] = list->entries[index].handler);
 	for (UINT32 index = 0; index < count; ++index) {
-		((HRESULT (WINAPI *)(void *, void *, void *))method(called[index], 3))(called[index], sender, arguments);
+		if (single)
+			((HRESULT (WINAPI *)(void *, void *))method(called[index], 3))(called[index], sender);
+		else
+			((HRESULT (WINAPI *)(void *, void *, void *))method(called[index], 3))(called[index], sender, arguments);
 		release(called[index]);
 	}
 	FREE(called);
 }
+
+void handlers_raise(struct handlers *list, void *sender, void *arguments) { raise_handlers(list, sender, arguments, FALSE); }
+void handlers_raise_single(struct handlers *list, void *sender) { raise_handlers(list, sender, NULL, TRUE); }
 
 void handlers_clear(struct handlers *list)
 {

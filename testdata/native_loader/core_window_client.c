@@ -527,6 +527,39 @@ static const void *const lifecycle_event_methods[] = {lifecycle_query, lifecycle
 static const void *const *lifecycle_event = lifecycle_event_methods;
 #endif
 
+static int legacy_dpi_changes;
+static HRESULT WINAPI legacy_dpi_changed(struct delegate *self, object *sender)
+{
+	++legacy_dpi_changes;
+	return S_OK;
+}
+static void *legacy_dpi_methods[] = {delegate_query, delegate_add, delegate_release, legacy_dpi_changed};
+
+static void check_display_properties(HWND handle, FLOAT dpi, INT32 scale)
+{
+	static const GUID properties_iid = {0x6937ed8d, 0x30ea, 0x4ded, {0x82, 0x71, 0x45, 0x53, 0xff, 0x02, 0xf6, 0x8a}};
+	object *properties = statics(L"Windows.Graphics.Display.DisplayProperties", &properties_iid);
+	FLOAT old_dpi = 0;
+	INT32 old_scale = 0, rotation = -1;
+	struct delegate handler = {legacy_dpi_methods, 1, 0};
+	INT64 token = 0;
+	if (!properties || METHOD(properties, 13, HRESULT (WINAPI *)(object *, FLOAT *))(properties, &old_dpi) != S_OK || old_dpi != dpi ||
+		METHOD(properties, 12, number_method)(properties, &old_scale) != S_OK || old_scale != scale ||
+		METHOD(properties, 9, HRESULT (WINAPI *)(object *, INT32))(properties, 2) != S_OK ||
+		METHOD(properties, 8, number_method)(properties, &rotation) != S_OK || rotation != 2 ||
+		METHOD(properties, 9, HRESULT (WINAPI *)(object *, INT32))(properties, 0) != S_OK ||
+		METHOD(properties, 14, event_method)(properties, (object *)&handler, &token) != S_OK || !token) {
+		fail(114);
+		return;
+	}
+	RECT frame;
+	GetWindowRect(handle, &frame);
+	SendMessageW(handle, WM_DPICHANGED, MAKEWPARAM((WORD)dpi, (WORD)dpi), (LPARAM)&frame);
+	if (legacy_dpi_changes != 1 || METHOD(properties, 15, HRESULT (WINAPI *)(object *, INT64))(properties, token) != S_OK)
+		fail(115);
+	METHOD(properties, 2, release_method)(properties);
+}
+
 static void frames(object *dispatcher, int count)
 {
 	for (int frame = 0; frame < count; ++frame) {
@@ -609,6 +642,7 @@ static HRESULT WINAPI view_run(object *self)
 		METHOD(display_size, 2, release_method)(display_size);
 	if (display)
 		METHOD(display, 2, release_method)(display);
+	check_display_properties(handle, dpi, scale);
 #ifdef SWAP_CHAIN
 	/* As the DirectX template makes its swap chain: flip model, two buffers, the size of the window's bounds. */
 	static const GUID factory2 = {0x50c83a1c, 0xe072, 0x4c48, {0x87, 0xb0, 0x36, 0x30, 0xfa, 0x36, 0xa6, 0xd0}};

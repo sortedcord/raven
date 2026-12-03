@@ -109,6 +109,7 @@ HRESULT handlers_add(struct handlers *list, void *handler, INT64 *token);
 HRESULT handlers_remove(struct handlers *list, INT64 token);
 /* Calls each handler with the sender and the event's arguments. */
 void handlers_raise(struct handlers *list, void *sender, void *arguments);
+void handlers_raise_single(struct handlers *list, void *sender);
 void handlers_clear(struct handlers *list);
 /* Calls visit with each item of any IIterable<T>, HSTRINGs when strings is set and interface pointers otherwise, each released after
  * the call; the first failure, of the walk or of visit, ends it. */
@@ -133,7 +134,7 @@ HWND application_window(void);
 BOOL application_view_message(HWND window, UINT message, WPARAM wparam, LPARAM lparam, LRESULT *result);
 /* The CoreApplicationViewTitleBar of the app's view, from view.c. */
 HRESULT application_title_bar(void **out);
-extern struct object core_window_class, core_cursor_class, display_information_class, navigation_manager_class;
+extern struct object core_window_class, core_cursor_class, display_information_class, display_properties_class, navigation_manager_class;
 /* The package of the app and its data, from package.c. */
 extern struct object package_class, package_catalog_class, application_data_class;
 /* Files and folders, from storage.c: the StorageFolder of a path that exists, through its IStorageFolder, and the classes. */

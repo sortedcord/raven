@@ -62,6 +62,7 @@ static const IID iid_protocol_activated = {0x6095f4dd, 0xb7c0, 0x46ab, {0x81, 0x
 /* The address the app was started with through a protocol its package declares; 15700 when it was not. */
 __declspec(dllimport) LONG WINAPI RavenActivationUri(UINT32 *length, WCHAR *address);
 static const IID iid_display_statics = {0xc6a02a6c, 0xd452, 0x44dc, {0xba, 0x07, 0x96, 0xf3, 0xc6, 0xad, 0xf9, 0xd1}};
+static const IID iid_display_properties = {0x6937ed8d, 0x30ea, 0x4ded, {0x82, 0x71, 0x45, 0x53, 0xff, 0x02, 0xf6, 0x8a}};
 static const IID iid_display = {0xbed112ae, 0xadc3, 0x4dc9, {0xae, 0x65, 0x85, 0x1f, 0x4d, 0x7d, 0x47, 0x99}};
 static const IID iid_display2 = {0x4dcd0021, 0xfad1, 0x4b8e, {0x8e, 0xdf, 0x77, 0x58, 0x87, 0xb8, 0xbf, 0x19}};
 static const IID iid_display3 = {0xdb15011d, 0x0f09, 0x4466, {0x8f, 0xf3, 0x11, 0xde, 0x9a, 0x3c, 0x92, 0x9a}};
@@ -1642,9 +1643,11 @@ HRESULT application_exit(void)
 struct display {
 	struct object base;
 	struct handlers orientation, dpi, stereo, color;
+	struct handlers legacy_orientation, legacy_dpi, legacy_stereo, legacy_color, legacy_invalidated;
 };
 
 static struct handlers contents_invalidated;
+static LONG rotation_preferences;
 
 static void destroy_display(struct object *base)
 {
@@ -1653,6 +1656,11 @@ static void destroy_display(struct object *base)
 	handlers_clear(&self->dpi);
 	handlers_clear(&self->stereo);
 	handlers_clear(&self->color);
+	handlers_clear(&self->legacy_orientation);
+	handlers_clear(&self->legacy_dpi);
+	handlers_clear(&self->legacy_stereo);
+	handlers_clear(&self->legacy_color);
+	handlers_clear(&self->legacy_invalidated);
 }
 
 static struct display *display_of(void *iface) { return (struct display *)owner(iface); }
@@ -1779,6 +1787,7 @@ static void display_dpi_changed(void)
 	void *face = face_of(&display->base, 0);
 	reference(face);
 	handlers_raise(&display->dpi, face, NULL);
+	handlers_raise_single(&display->legacy_dpi, NULL);
 	release(face);
 }
 
@@ -1801,12 +1810,18 @@ static HRESULT WINAPI display_rotation(void *iface, INT32 *out)
 {
 	if (!out)
 		return E_POINTER;
-	/* DisplayOrientations.None: the app has no preference. */
-	*out = 0;
+	*out = InterlockedCompareExchange(&rotation_preferences, 0, 0);
 	return S_OK;
 }
 
-static HRESULT WINAPI display_set_rotation(void *iface, INT32 value) { return S_OK; }
+static HRESULT WINAPI display_set_rotation(void *iface, INT32 value)
+{
+	if (value & ~0xf)
+		return E_INVALIDARG;
+	/* A preference is not a request to rotate an ordinary desktop monitor. */
+	InterlockedExchange(&rotation_preferences, value);
+	return S_OK;
+}
 
 static HRESULT WINAPI display_add_invalidated(void *iface, void *handler, INT64 *token) { return handlers_add(&contents_invalidated, handler, token); }
 static HRESULT WINAPI display_remove_invalidated(void *iface, INT64 token) { return handlers_remove(&contents_invalidated, token); }
@@ -1818,6 +1833,46 @@ static const struct face_iid display_factory_iids[] = {{&iid_factory, 0}, {&iid_
 static const struct kind display_factory_kind = {"DisplayInformation", L"Windows.Graphics.Display.DisplayInformation", display_factory_iids,
 	NULL};
 struct object display_information_class = {{display_factory_table.slots, display_statics_table.slots}, &display_factory_kind, 1};
+
+/* Windows 8's DisplayProperties is static, but the event registrations belong to the current view's display. Its delegate takes
+ * only a sender, unlike DisplayInformation's typed event handler, so the ABI differs on x86 as well as at source level. */
+#define LEGACY_DISPLAY_EVENT(name) \
+	static HRESULT WINAPI legacy_add_##name(void *iface, void *handler, INT64 *token) \
+	{ \
+		void *display = NULL; \
+		HRESULT result = display_for_view(iface, &display); \
+		if (SUCCEEDED(result)) { \
+			result = handlers_add(&display_of(display)->legacy_##name, handler, token); \
+			release(display); \
+		} \
+		return result; \
+	} \
+	static HRESULT WINAPI legacy_remove_##name(void *iface, INT64 token) \
+	{ \
+		void *display = NULL; \
+		HRESULT result = display_for_view(iface, &display); \
+		if (SUCCEEDED(result)) { \
+			result = handlers_remove(&display_of(display)->legacy_##name, token); \
+			release(display); \
+		} \
+		return result; \
+	}
+
+LEGACY_DISPLAY_EVENT(orientation)
+LEGACY_DISPLAY_EVENT(dpi)
+LEGACY_DISPLAY_EVENT(stereo)
+LEGACY_DISPLAY_EVENT(color)
+LEGACY_DISPLAY_EVENT(invalidated)
+
+TABLE(display_properties_table, 1, INSPECTABLE, (const void *)display_orientation, (const void *)display_orientation,
+	(const void *)display_rotation, (const void *)display_set_rotation, (const void *)legacy_add_orientation,
+	(const void *)legacy_remove_orientation, (const void *)display_scale, (const void *)display_logical_dpi, (const void *)legacy_add_dpi,
+	(const void *)legacy_remove_dpi, (const void *)display_no_stereo, (const void *)legacy_add_stereo, (const void *)legacy_remove_stereo,
+	(const void *)display_color_profile, (const void *)legacy_add_color, (const void *)legacy_remove_color,
+	(const void *)legacy_add_invalidated, (const void *)legacy_remove_invalidated);
+static const struct face_iid display_properties_iids[] = {{&iid_factory, 0}, {&iid_display_properties, 1}, {NULL, 0}};
+static const struct kind display_properties_kind = {"DisplayProperties", L"Windows.Graphics.Display.DisplayProperties", display_properties_iids, NULL};
+struct object display_properties_class = {{display_factory_table.slots, display_properties_table.slots}, &display_properties_kind, 1};
 
 /* Windows.UI.Core.SystemNavigationManager of the running view: its BackRequested event and whether the title bar shows a back button,
  * AppViewBackButtonVisibility Collapsed (1) until the app asks for Visible (0) or Disabled (2). */
