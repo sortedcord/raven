@@ -131,11 +131,21 @@ typedef struct
 } stowed_error;
 
 #define STOWED_EXCEPTION 0xc000027bU
+#define STOWED_FORM_STACK 1
 #define STOWED_FORM_TEXT 2
+
+ULONG restricted_frames(HRESULT code, void **frames, UINT32 capacity);
 
 void WINAPI RoFailFastWithErrorContextInternal2(HRESULT error, ULONG count, void *errors)
 {
 	stowed_error own = {sizeof own, 0x53453031, error, (GetCurrentThreadId() << 2) | STOWED_FORM_TEXT};
+	void *frames[32];
+	if ((!count || !errors) && (own.words = restricted_frames(error, frames, ARRAYSIZE(frames)))) {
+		own.form_and_thread = (own.form_and_thread & ~3u) | STOWED_FORM_STACK;
+		own.address = frames[0];
+		own.word_size = sizeof(void *);
+		own.trace = frames;
+	}
 	void *list[1] = {&own};
 	EXCEPTION_RECORD record = {STOWED_EXCEPTION, EXCEPTION_NONCONTINUABLE};
 	record.NumberParameters = 2;

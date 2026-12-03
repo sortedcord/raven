@@ -466,12 +466,16 @@ void register_child_process_api(ApiRegistry &registry, KernelContext &context)
 				const uint64_t list = call.load_pointer(information), count = call.load_pointer(information + width);
 				// Each error's result, and where it was raised when it says so (the address after its form and thread).
 				for (uint64_t index = 0; index < count && index < 4; ++index) {
-					const uint64_t error = call.load_pointer(list + index * width), address = call.load_pointer(error + 16);
+					const uint64_t error = call.load_pointer(list + index * width);
+					const uint32_t form = call.load<uint32_t>(error + 12) & 3;
 					char text[32];
 					std::snprintf(text, sizeof text, " %08x", call.load<uint32_t>(error + 8));
 					stowed += text;
-					if (address && context.describe_address)
-						stowed += " at " + context.describe_address(address);
+					const uint64_t address = form == 1 ? call.load_pointer(error + 16) : 0;
+					if (address) {
+						std::snprintf(text, sizeof text, "0x%llx", (unsigned long long)address);
+						stowed += " at " + (context.describe_address ? context.describe_address(address) : std::string(text));
+					}
 				}
 			} catch (const ApiFault &) {
 			}

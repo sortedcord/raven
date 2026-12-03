@@ -160,7 +160,7 @@ def main():
     # shlwapi's wnsprintf and its relatives share the formatter of user32's wsprintf.
     run([triple + "-gcc", "-c", *shell_flags, "-fno-builtin", "-D_USER32_", "-DRAVEN_FORMAT_SHLWAPI", own_user32 / "format.c", "-o", shell_objects[16]])
     run([triple + "-gcc", "-c", *shell_flags, shell_support / "dragdrop.c", "-o", shell_objects[17]])
-    run([triple + "-gcc", "-c", *shell_flags, shell_support / "restricted.c", "-o", shell_objects[18]])
+    run([triple + "-gcc", "-c", *shell_flags, "-fno-omit-frame-pointer", shell_support / "restricted.c", "-o", shell_objects[18]])
     shell_defined = decorated(shell_objects)
     shell_names = ("GetRunningObjectTable", "CreateItemMoniker", "CoCreateInstance", "CoCreateInstanceEx", "CoGetClassObject", "CoGetTreatAsClass", "CoGetMalloc", "SHCreateItemFromParsingName", "SHGetPropertyStoreForWindow", "PropVariantClear", "SHAppBarMessage", "GetOpenFileNameW", "GetSaveFileNameW", "CommDlgExtendedError", "GetFileTitleW", "IUnknown_QueryService", "QISearch", "CLSIDFromProgID",
                    "SHCreateStreamOnFileA", "SHCreateStreamOnFileW", "SHCreateStreamOnFileEx", "SHCreateMemStream", "PropVariantCopy", "CoGetContextToken", "CoGetObjectContext", "CoGetDefaultContext", "ExtractIconExW", "ExtractIconW", "SHDefExtractIconW", "UiaGetReservedNotSupportedValue", "UiaGetReservedMixedAttributeValue", "SHGetMalloc",
@@ -171,7 +171,7 @@ def main():
                    "CoRegisterClassObject", "CoRevokeClassObject", "CoResumeClassObjects", "CoSuspendClassObjects", "CoAddRefServerProcess", "CoReleaseServerProcess",
                    "SHGetFileInfoW", "SHGetFileInfoA", "wnsprintfW", "wnsprintfA", "wvnsprintfW", "wvnsprintfA",
                    "RegisterDragDrop", "RevokeDragDrop", "DoDragDrop", "OleDuplicateData",
-                   "RoOriginateError", "RoOriginateErrorW", "RoOriginateLanguageException", "GetRestrictedErrorInfo", "SetRestrictedErrorInfo", "RoClearError",
+                   "RoOriginateError", "RoOriginateErrorW", "RoOriginateLanguageException", "RoCaptureErrorContext", "GetRestrictedErrorInfo", "SetRestrictedErrorInfo", "RoClearError",
                    "RoGetErrorReportingFlags", "RoSetErrorReportingFlags")
     (output / "raven-shell.def").write_text("NAME raven-shell.dll\nEXPORTS\n" + "".join(definition_line(name, shell_defined.get(name)) for name in shell_names))
     run([triple + "-gcc", "-shared", "-nostdlib", f"-Wl,--entry,{entry_point},--image-base,{bases['shell']:#x},--no-insert-timestamp", *link_extra,

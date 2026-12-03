@@ -2514,7 +2514,7 @@ static constexpr std::pair<std::string_view, uint8_t> dsound_words[]{
 static constexpr std::pair<std::string_view, uint8_t> combase_words[]{
 	{"CLSIDFromString",2},{"CoCreateFreeThreadedMarshaler",2},{"CoCreateGuid",1},{"CoCreateInstance",5},{"CoDecrementMTAUsage",1},{"CoGetApartmentType",2},
 	{"CoGetMalloc",2},{"CoIncrementMTAUsage",1},{"CoInitializeEx",2},{"CoTaskMemAlloc",1},{"CoTaskMemFree",1},{"CoTaskMemRealloc",2},
-	{"CoUninitialize",0},{"GetErrorInfo",2},{"GetRestrictedErrorInfo",1},{"RoActivateInstance",2},{"RoClearError",0},{"RoFailFastWithErrorContext",1},
+	{"CoUninitialize",0},{"GetErrorInfo",2},{"GetRestrictedErrorInfo",1},{"RoActivateInstance",2},{"RoCaptureErrorContext",1},{"RoClearError",0},{"RoFailFastWithErrorContext",1},
 	{"RoFailFastWithErrorContextInternal2",3},{"RoGetActivationFactory",3},{"RoGetErrorReportingFlags",1},{"RoGetParameterizedTypeInstanceIID",5},{"RoInitialize",1},{"RoOriginateError",2},{"RoOriginateErrorW",3},
 	{"RoOriginateLanguageException",3},{"RoParseTypeName",3},{"RoResolveNamespace",8},{"RoSetErrorReportingFlags",1},{"RoUninitialize",0},{"SetErrorInfo",2},{"SetRestrictedErrorInfo",1},
 	{"StringFromGUID2",3},{"WindowsCompareStringOrdinal",3},{"WindowsConcatString",3},{"WindowsCreateString",3},{"WindowsCreateStringReference",4},{"WindowsDeleteString",1},

@@ -7138,7 +7138,8 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     # The Windows Runtime's error of a thread: originated, handed out once, put back, cleared, with a language's exception.
                     set(restricted_error_client ${CMAKE_CURRENT_BINARY_DIR}/restricted-error${width}.exe)
                     add_custom_command(OUTPUT ${restricted_error_client}
-                        COMMAND ${twinapi_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${twinapi_entry},--no-insert-timestamp
+                        COMMAND ${twinapi_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -fno-omit-frame-pointer
+                            -Wl,--entry,${twinapi_entry},--no-insert-timestamp
                             -o ${restricted_error_client} ${LOADER_SOURCES}/restricted_error_client.c -lruntimeobject -loleaut32 -lkernel32 -lgcc
                         DEPENDS ${LOADER_SOURCES}/restricted_error_client.c VERBATIM)
                     add_custom_target(restricted_error_fixture${width} ALL DEPENDS ${restricted_error_client})
@@ -7237,6 +7238,8 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_custom_target(fail_fast_context_fixture${width} ALL DEPENDS ${fail_fast_context_client} twinapi_component)
                     add_test(NAME native_fail_fast_context_x${width} COMMAND raven --run-process --execution=native ${fail_fast_context_client})
                     set_tests_properties(native_fail_fast_context_x${width} PROPERTIES TIMEOUT 60 PASS_REGULAR_EXPRESSION "fail fast exception c000027b ")
+                    add_test(NAME native_fail_fast_capture_x${width} COMMAND raven --run-process --execution=native ${fail_fast_context_client} -- --capture)
+                    set_tests_properties(native_fail_fast_capture_x${width} PROPERTIES TIMEOUT 60 PASS_REGULAR_EXPRESSION "errors 80004005 at ")
                     # RoGetAgileReference: a reference resolved on another thread, and the arguments it refuses.
                     set(agile_reference_client ${CMAKE_CURRENT_BINARY_DIR}/agile-reference-client${width}.exe)
                     add_custom_command(OUTPUT ${agile_reference_client}

@@ -17,6 +17,8 @@ static const IID iid_unknown = {0x00000000, 0x0000, 0x0000, {0xc0, 0x00, 0x00, 0
 static const IID iid_restricted = {0x82ba7092, 0x4c88, 0x427d, {0xa7, 0xbc, 0x16, 0xdd, 0x93, 0xfe, 0xb6, 0x7e}};
 static const IID iid_language = {0x04a2dbf3, 0xdf83, 0x116c, {0x09, 0x46, 0x08, 0x12, 0xab, 0xf6, 0xe0, 0x7d}};
 
+#define ERROR_STACK_FRAMES 32
+
 typedef struct restricted_error restricted_error;
 typedef struct {
 	const void *const *vtbl;
@@ -28,6 +30,8 @@ struct restricted_error {
 	HRESULT code;
 	BSTR description, message;
 	IUnknown *exception;
+	USHORT frame_count;
+	void *frames[ERROR_STACK_FRAMES];
 };
 
 static restricted_error *from_restricted(face *iface) { return CONTAINING_RECORD(iface, restricted_error, restricted); }
@@ -192,6 +196,41 @@ BOOL WINAPI RoOriginateLanguageException(HRESULT code, HSTRING message, IUnknown
 	UINT32 length = 0;
 	const WCHAR *text = WindowsGetStringRawBuffer(message, &length);
 	return originate(code, length, text, exception);
+}
+
+static restricted_error *current_error(HRESULT code)
+{
+	if (!InitOnceExecuteOnce(&slot_once, make_slot, NULL, NULL))
+		return NULL;
+	face *saved = TlsGetValue(slot);
+	if (!saved || saved->vtbl != restricted_vtbl)
+		return NULL;
+	restricted_error *error = from_restricted(saved);
+	return error->code == code ? error : NULL;
+}
+
+HRESULT WINAPI RoCaptureErrorContext(HRESULT code)
+{
+	if (SUCCEEDED(code))
+		return E_INVALIDARG;
+	restricted_error *error = current_error(code);
+	if (!error) {
+		if (!originate(code, 0, NULL, NULL) || !(error = current_error(code)))
+			return E_OUTOFMEMORY;
+	}
+	/* Omit the call into this routine so the first address is the error's caller. */
+	error->frame_count = CaptureStackBackTrace(1, ARRAYSIZE(error->frames), error->frames, NULL);
+	return S_OK;
+}
+
+ULONG restricted_frames(HRESULT code, void **frames, UINT32 capacity)
+{
+	const restricted_error *error = current_error(code);
+	if (!error)
+		return 0;
+	const UINT32 count = error->frame_count < capacity ? error->frame_count : capacity;
+	CopyMemory(frames, error->frames, count * sizeof(void *));
+	return count;
 }
 
 HRESULT WINAPI GetRestrictedErrorInfo(void **out)

@@ -23,6 +23,17 @@ typedef HRESULT (WINAPI *set_method)(object *);
 typedef void (WINAPI *clear_method)(void);
 typedef HRESULT (WINAPI *flags_method)(UINT32 *);
 typedef HRESULT (WINAPI *set_flags_method)(UINT32);
+typedef HRESULT (WINAPI *capture_method)(HRESULT);
+typedef USHORT (WINAPI *stack_method)(ULONG, ULONG, void **, ULONG *);
+
+static __attribute__((noinline)) BOOL check_stack(stack_method capture_stack)
+{
+	void *frames[8] = {0}, *skip[8] = {0};
+	if (!capture_stack || capture_stack(0, ARRAYSIZE(frames), frames, NULL) < 2 ||
+		!capture_stack(1, ARRAYSIZE(skip), skip, NULL))
+		return FALSE;
+	return frames[0] && frames[1] && frames[0] != frames[1] && skip[0] == frames[1];
+}
 
 static const GUID language_iid = {0x04a2dbf3, 0xdf83, 0x116c, {0x09, 0x46, 0x08, 0x12, 0xab, 0xf6, 0xe0, 0x7d}};
 
@@ -79,6 +90,12 @@ int raven_entry(void)
 	((release_method)info->table[2])(info);
 	if (thrown_refs != 1)
 		return 10;
+	if (!check_stack((stack_method)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlCaptureStackBackTrace")))
+		return 13;
+	capture_method capture = (capture_method)GetProcAddress(combase, "RoCaptureErrorContext");
+	if (!capture || !originate(E_FAIL, NULL) || capture(E_FAIL) != S_OK || get(&info) != S_OK || !info)
+		return 14;
+	((release_method)info->table[2])(info);
 	originate(E_FAIL, NULL);
 	clear();
 	if (get(&info) != S_FALSE || info)

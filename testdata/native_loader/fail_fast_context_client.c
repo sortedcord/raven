@@ -15,6 +15,13 @@ int raven_entry(void)
 	fail_fast_internal internal = (fail_fast_internal)GetProcAddress(combase, "RoFailFastWithErrorContextInternal2");
 	if (!internal)
 		return 2;
+	const WCHAR *line = GetCommandLineW();
+	const int length = lstrlenW(line);
+	if (length >= 9 && !lstrcmpW(line + length - 9, L"--capture")) {
+		HRESULT (WINAPI *capture)(HRESULT) = (void *)GetProcAddress(combase, "RoCaptureErrorContext");
+		if (!capture || capture(E_FAIL) != S_OK)
+			return 4;
+	}
 	internal(E_FAIL, 0, NULL);
 	return 3;
 }

@@ -5,6 +5,7 @@
 #include "kernel_context.h"
 #include "sandbox.h"
 #include "text.h"
+#include "unwind.h"
 #include "warm_host.h"
 
 #include <algorithm>
@@ -729,11 +730,64 @@ void register_process_info_api(ApiRegistry &registry, KernelContext &context)
 		const auto block = context.unloads->block(call.process, context.allocator, call.pointer_width() == 8);
 		call.ret(block ? block + UnloadTrace::ring : 0);
 	});
-	registry.add("RtlCaptureStackBackTrace", 4, [](ApiCall &call) {
-		if (call[3])
-			call.store<uint32_t>(call[3], 0);
-		call.ret(0);
-	});
+	for (const char *name : {"RtlCaptureStackBackTrace", "CaptureStackBackTrace"})
+		registry.add(name, 4, [&context](ApiCall &call) {
+			if (call.process.serving()) {
+				call.process.decline_served();
+				return;
+			}
+			constexpr uint32_t walk_limit = 1024;
+			const uint32_t skip = call.u32(0), capacity = std::min(call.u32(1), walk_limit);
+			std::vector<uint64_t> frames;
+			if (call[2] && capacity && skip < walk_limit) {
+				const NativeUnwinder unwind(call.process, context.modules);
+				const auto save = [&](uint32_t index, uint64_t pc) {
+					if (!unwind.module_at(pc))
+						return false;
+					if (index >= skip)
+						frames.push_back(pc);
+					return frames.size() < capacity;
+				};
+				try {
+					if (call.pointer_width() == 8) {
+						auto regs = context_from_process(call.process.context());
+						unwind.unwind_leaf(regs); // Skip the API stub itself.
+						for (uint32_t index = 0; index < walk_limit && save(index, context_rip(regs)); ++index) {
+							const uint64_t pc = context_rip(regs), previous = context_rsp(regs);
+							if (const auto function = unwind.lookup(pc))
+								unwind.unwind(0, pc, *function, regs);
+							else
+								unwind.unwind_leaf(regs);
+							if (context_rsp(regs) <= previous)
+								break;
+						}
+					} else {
+						// The x86 ABI has no unwind tables. Keep the direct return address, then follow the frame-pointer chain.
+						const auto regs = call.process.general_registers();
+						const uint32_t stack = uint32_t(regs.rsp);
+						uint32_t pc = call.load<uint32_t>(stack), frame = uint32_t(regs.rbp);
+						for (uint32_t index = 0; index < walk_limit && save(index, pc); ++index) {
+							if (frame < stack || frame > UINT32_MAX - 8 || (frame & 3) || frame - stack > 0x1000000)
+								break;
+							pc = call.load<uint32_t>(frame + 4);
+							const uint32_t next = call.load<uint32_t>(frame);
+							frame = next > frame ? next : 0;
+						}
+					}
+				} catch (const ApiFault &) {
+					// A truncated or absent frame ends the walk, without changing frames already captured.
+				} catch (const std::runtime_error &) {
+				}
+			}
+			uint32_t hash = 0;
+			for (size_t i = 0; i < frames.size(); ++i) {
+				call.store_pointer(call[2] + i * call.pointer_width(), frames[i]);
+				hash += uint32_t(frames[i]);
+			}
+			if (call[3])
+				call.store<uint32_t>(call[3], hash);
+			call.ret(frames.size());
+		});
 
 	// The window station and desktop: one of each, always visible.
 	auto station = std::make_shared<uint64_t>(0);
