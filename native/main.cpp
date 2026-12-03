@@ -792,9 +792,9 @@ int main(int argc, char **argv)
 						}
 						std::cerr << '\n';
 					};
-					// The guest heap component ships beside the runtime when the build provisioned it.
-					if (entry->image.is_64 && !modules.all().contains("raven-rtl.dll")) {
-						const auto component = std::filesystem::read_symlink("/proc/self/exe").parent_path() / "raven-rtl.dll";
+					// The x64 RTL supplies the guest heap and workers; the x86 RTL supplies the thread-pool worker.
+					if (!modules.all().contains("raven-rtl.dll")) {
+						const auto component = component_directory / "raven-rtl.dll";
 						if (std::filesystem::exists(component))
 							modules.add("raven-rtl.dll", read_file(component.c_str()));
 					}

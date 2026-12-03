@@ -4170,6 +4170,17 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                 endif()
             endforeach()
         endif()
+        if(RAVEN_MINGW32)
+            set(rtl32 ${CMAKE_CURRENT_BINARY_DIR}/x86/raven-rtl.dll)
+            set(threadpool_worker ${PROJECT_SOURCE_DIR}/native/guest/raven-rtl/threadpool.c)
+            add_custom_command(OUTPUT ${rtl32}
+                COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/x86
+                COMMAND ${RAVEN_MINGW32} -O2 -shared -nostdlib -fno-stack-protector -Wl,--entry,0,--kill-at,--no-insert-timestamp
+                    -o ${rtl32} ${threadpool_worker}
+                DEPENDS ${threadpool_worker} VERBATIM)
+            add_custom_target(raven_rtl32_component DEPENDS ${rtl32})
+            add_dependencies(raven raven_rtl32_component)
+        endif()
         set(RAVEN_RTL_COMPONENT_PATH "" CACHE FILEPATH "Guest RTL component built by scripts/provision-rtl.py")
         if(RAVEN_RTL_COMPONENT_PATH)
             if(NOT EXISTS "${RAVEN_RTL_COMPONENT_PATH}")
@@ -6602,7 +6613,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_custom_target(cowait_fixture${width} ALL DEPENDS ${cowait_client})
                     add_test(NAME native_cowait_x${width} COMMAND raven --run-process --execution=native --timeout-ms=20000 ${cowait_client})
                     set_tests_properties(native_cowait_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
-                    if(width EQUAL 64)
+                    if(width EQUAL 64 OR TARGET raven_rtl32_component)
                         set(timer_queue_client ${CMAKE_CURRENT_BINARY_DIR}/timer-queue-client${width}.exe)
                         add_custom_command(OUTPUT ${timer_queue_client}
                             COMMAND ${accprop_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${accprop_entry},--no-insert-timestamp
@@ -6611,6 +6622,8 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                         add_custom_target(timer_queue_fixture${width} ALL DEPENDS ${timer_queue_client})
                         add_test(NAME native_timer_queue_x${width} COMMAND raven --run-process --execution=native ${timer_queue_client})
                         set_tests_properties(native_timer_queue_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    endif()
+                    if(width EQUAL 64)
                         set(threadpool_timer_client ${CMAKE_CURRENT_BINARY_DIR}/threadpool-timer-client${width}.exe)
                         add_custom_command(OUTPUT ${threadpool_timer_client}
                             COMMAND ${accprop_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${accprop_entry},--no-insert-timestamp

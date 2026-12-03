@@ -1941,10 +1941,11 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 	// Submitted work is queued for the pool's worker threads, which the guest RTL runs: each takes one item after another from the pool's
 	// completion port. Windows keeps as many workers running as there are processors and adds one when every running worker waits, or
 	// when the queue has not moved for a while; a program that submits a request for a thread every time it takes an item, as .NET's
-	// dispatcher does, would otherwise start a thread for each of them, all contending for the same work. Without the guest RTL (a 32-bit
-	// process) every submission runs on a thread of its own.
+	// dispatcher does, would otherwise start a thread for each of them, all contending for the same work.
+	const unsigned worker_word = context.process.mode() == NativeMode::x86 ? 4 : 8;
+	const unsigned worker_pending = 3 * worker_word, queue_counts = 2 * worker_word;
 	struct WorkPool {
-		uint64_t queue = 0, worker = 0;
+		uint64_t queue = 0, worker = 0, port = 0;
 		bool unavailable = false;
 		std::vector<std::shared_ptr<GuestThread>> workers;
 		int32_t taken = 0;
@@ -1967,14 +1968,15 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 				return;
 		}
 	};
-	const auto work_finished = [load32](const std::shared_ptr<WorkObject> &work) {
+	const auto work_finished = [load32, worker_pending](const std::shared_ptr<WorkObject> &work) {
 		return std::all_of(work->running.begin(), work->running.end(), [](const auto &thread) { return thread->state == GuestThread::State::done; }) &&
-			(!work->block || load32(work->block + 24) <= 0);
+			(!work->block || load32(work->block + worker_pending) <= 0);
 	};
-	const auto grow = [pool, load32, &context, &threads] {
+	const auto grow = [pool, load32, &context, &threads, queue_counts] {
 		if (!pool->queue)
 			return;
-		const int32_t free = load32(pool->queue + 16), queued = load32(pool->queue + 20), taken = load32(pool->queue + 24);
+		const int32_t free = load32(pool->queue + queue_counts), queued = load32(pool->queue + queue_counts + 4),
+			taken = load32(pool->queue + queue_counts + 8);
 		const auto now = std::chrono::steady_clock::now();
 		if (taken != pool->taken || queued <= 0) {
 			pool->taken = taken;
@@ -2003,9 +2005,9 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 	};
 	threads.add_service(grow);
 	threads.add_pump(grow);
-	threads.add_external([pool, load32] { return pool->queue && load32(pool->queue + 20) > 0; });
-	const auto start_pool = [&registry, &context](ApiCall &call, WorkPool &target) {
-		if (target.queue || target.unavailable || call.pointer_width() != 8)
+	threads.add_external([pool, load32, queue_counts] { return pool->queue && load32(pool->queue + queue_counts + 4) > 0; });
+	const auto start_pool = [&registry, &context, worker_word, queue_counts](ApiCall &call, WorkPool &target) {
+		if (target.queue || target.unavailable)
 			return;
 		target.unavailable = true;
 		const auto associate = registry.find("CreateIoCompletionPort");
@@ -2030,10 +2032,11 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			return;
 		}
 		call.store_pointer(queue, dequeue);
-		call.store_pointer(queue + 8, made.result);
-		call.store<uint32_t>(queue + 16, 0);
-		call.store<uint32_t>(queue + 20, 0);
-		call.store<uint32_t>(queue + 24, 0);
+		call.store_pointer(queue + worker_word, made.result);
+		call.store<uint32_t>(queue + queue_counts, 0);
+		call.store<uint32_t>(queue + queue_counts + 4, 0);
+		call.store<uint32_t>(queue + queue_counts + 8, 0);
+		target.port = made.result;
 		target.queue = queue;
 		target.unavailable = false;
 	};
@@ -2048,7 +2051,8 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			if (const auto group = objects.object_as<CleanupGroupObject>(call.load_pointer(call[2] + 2 * call.pointer_width())))
 				group->members.push_back(made.value);
 	});
-	registry.add("SubmitThreadpoolWork", 1, [&registry, &objects, &threads, &context, pool, add32, grow, start_pool](ApiCall &call) {
+	registry.add("SubmitThreadpoolWork", 1, [&registry, &objects, &threads, &context, pool, add32, grow, start_pool, worker_word,
+		worker_pending, queue_counts](ApiCall &call) {
 		// A submission wakes a worker and may start one, which needs the thread stopped: answered without stopping, a call that gave up
 		// half way would run again and queue its work twice.
 		if (call.process.serving()) {
@@ -2071,13 +2075,13 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		if (!work->block) {
 			work->block = context.allocator.allocate(32);
 			call.store_pointer(work->block, work->callback);
-			call.store_pointer(work->block + 8, work->parameter);
-			call.store_pointer(work->block + 16, call[0]);
-			call.store<uint32_t>(work->block + 24, 0);
+			call.store_pointer(work->block + worker_word, work->parameter);
+			call.store_pointer(work->block + 2 * worker_word, call[0]);
+			call.store<uint32_t>(work->block + worker_pending, 0);
 		}
-		add32(work->block + 24, 1);
-		add32(pool->queue + 20, 1);
-		ApiCall posted(call.process, call.environment, {call.load_pointer(pool->queue + 8), 0, work->block, 0});
+		add32(work->block + worker_pending, 1);
+		add32(pool->queue + queue_counts + 4, 1);
+		ApiCall posted(call.process, call.environment, {pool->port, 0, work->block, 0});
 		post->second(posted);
 		grow();
 	});
@@ -2302,11 +2306,12 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		std::vector<std::pair<std::vector<std::shared_ptr<QueueTimer>>, uint64_t>> completions;
 	};
 	auto timer_state = std::make_shared<TimerState>();
-	const auto finished = [load32](const std::shared_ptr<QueueTimer> &timer) {
+	const auto finished = [load32, worker_pending](const std::shared_ptr<QueueTimer> &timer) {
 		return (!timer->running || timer->running->state == GuestThread::State::done) &&
-			(!timer->block || load32(timer->block + 24) == 0);
+			(!timer->block || load32(timer->block + worker_pending) == 0);
 	};
-	threads.add_pump([timer_state, &objects, &threads, &context, &registry, finished, pool, timer_thread, add32, grow] {
+	threads.add_pump([timer_state, &objects, &threads, &context, &registry, finished, pool, timer_thread, add32, grow, worker_pending,
+		queue_counts] {
 		const auto now = std::chrono::steady_clock::now();
 		std::erase_if(timer_state->timers, [](const auto &timer) { return timer->closed; });
 		for (const auto &timer : timer_state->timers) {
@@ -2326,19 +2331,16 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			if (timer->block) {
 				const auto &target = timer->serial ? timer_thread : pool;
 				const auto post = registry.find("PostQueuedCompletionStatus");
-				uint64_t port = 0;
-				const auto bytes = context.process.read_memory(target->queue + 8, sizeof port);
-				std::memcpy(&port, bytes.data(), sizeof port);
-				if (post && port) {
+				if (post && target->port) {
 					// One byte transferred identifies a timer-queue callback to the guest worker.
-					add32(timer->block + 24, 1);
-					add32(target->queue + 20, 1);
-					ApiCall posted(context.process, context.environment, {port, 1, timer->block, 0});
+					add32(timer->block + worker_pending, 1);
+					add32(target->queue + queue_counts + 4, 1);
+					ApiCall posted(context.process, context.environment, {target->port, 1, timer->block, 0});
 					post->second(posted);
 					queued = posted.result != 0;
 					if (!queued) {
-						add32(target->queue + 20, -1);
-						add32(timer->block + 24, -1);
+						add32(target->queue + queue_counts + 4, -1);
+						add32(timer->block + worker_pending, -1);
 					} else if (!timer->serial) {
 						grow();
 					}
@@ -2410,7 +2412,8 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		}
 		call.ret(made.value);
 	});
-	registry.add("CreateTimerQueueTimer", 7, [&objects, &threads, &context, timer_state, pool, timer_thread, start_pool](ApiCall &call) {
+	registry.add("CreateTimerQueueTimer", 7, [&objects, &threads, &context, timer_state, pool, timer_thread, start_pool, worker_word,
+		worker_pending](ApiCall &call) {
 		if (!call[0] || !call[2]) {
 			call.fail(87, 0);
 			return;
@@ -2424,7 +2427,7 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 		const bool serial = (flags & 0x20) != 0;
 		const auto &target = serial ? timer_thread : pool;
 		// I/O and persistent-thread callbacks are not redirected to the normal pool.
-		const bool use_worker = call.pointer_width() == 8 && !(flags & 0x81);
+		const bool use_worker = !(flags & 0x81);
 		if (use_worker && call.process.serving()) {
 			call.process.decline_served();
 			return;
@@ -2455,9 +2458,9 @@ void register_thread_api(ApiRegistry &registry, KernelContext &context)
 			}
 			if (timer->block) {
 				call.store_pointer(timer->block, timer->callback);
-				call.store_pointer(timer->block + 8, timer->parameter);
-				call.store_pointer(timer->block + 16, made.value);
-				call.store<uint32_t>(timer->block + 24, 0);
+				call.store_pointer(timer->block + worker_word, timer->parameter);
+				call.store_pointer(timer->block + 2 * worker_word, made.value);
+				call.store<uint32_t>(timer->block + worker_pending, 0);
 			}
 		}
 		if (queue)
