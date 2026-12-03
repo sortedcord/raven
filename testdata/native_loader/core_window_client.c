@@ -482,6 +482,51 @@ static HRESULT WINAPI view_load(object *self, void *entry_point)
 }
 
 /* ProcessEvents with ProcessAllIfPresent, a few times, as a game's loop calls it once a frame. */
+#ifdef MSIX_VIEW
+static object *suspension_dispatcher, *suspension_deferral;
+static HWND suspension_window;
+static int suspending_seen, suspension_completed;
+
+static HRESULT WINAPI finish_suspension(void *self)
+{
+	if (!IsWindow(suspension_window) || !suspension_deferral ||
+		METHOD(suspension_deferral, 6, HRESULT (WINAPI *)(object *))(suspension_deferral) != S_OK)
+		fail(112);
+	else
+		++suspension_completed;
+	if (suspension_deferral)
+		METHOD(suspension_deferral, 2, release_method)(suspension_deferral);
+	suspension_deferral = NULL;
+	return S_OK;
+}
+
+static ULONG WINAPI lifecycle_ref(void *self) { return 1; }
+static HRESULT WINAPI lifecycle_query(void *self, REFIID iid, void **out) { *out = self; return S_OK; }
+static const void *const lifecycle_completion_methods[] = {lifecycle_query, lifecycle_ref, lifecycle_ref, finish_suspension};
+static const void *const *lifecycle_completion = lifecycle_completion_methods;
+
+static HRESULT WINAPI on_suspending(void *self, void *sender, object *args)
+{
+	object *operation = NULL, *action = NULL;
+	INT64 deadline = 0;
+	++suspending_seen;
+	if (!args || METHOD(args, 6, object_method)(args, &operation) != S_OK || !operation ||
+		METHOD(operation, 7, HRESULT (WINAPI *)(object *, INT64 *))(operation, &deadline) != S_OK || !deadline ||
+		METHOD(operation, 6, object_method)(operation, &suspension_deferral) != S_OK || !suspension_deferral ||
+		METHOD(suspension_dispatcher, 8, HRESULT (WINAPI *)(object *, INT32, void *, object **))
+			(suspension_dispatcher, 0, &lifecycle_completion, &action) != S_OK)
+		fail(111);
+	if (action)
+		METHOD(action, 2, release_method)(action);
+	if (operation)
+		METHOD(operation, 2, release_method)(operation);
+	return S_OK;
+}
+
+static const void *const lifecycle_event_methods[] = {lifecycle_query, lifecycle_ref, lifecycle_ref, on_suspending};
+static const void *const *lifecycle_event = lifecycle_event_methods;
+#endif
+
 static void frames(object *dispatcher, int count)
 {
 	for (int frame = 0; frame < count; ++frame) {
@@ -682,6 +727,14 @@ static HRESULT WINAPI view_run(object *self)
 	if (view_failed)
 		fail(view_failed);
 	/* Closing the window ends ProcessUntilQuit even with show notifications still queued behind the close. */
+#ifdef MSIX_VIEW
+	object *lifecycle = statics(L"Windows.ApplicationModel.Core.CoreApplication", &core_application);
+	INT64 suspending_token = 0;
+	suspension_dispatcher = dispatcher;
+	suspension_window = handle;
+	if (!lifecycle || METHOD(lifecycle, 7, event_method)(lifecycle, (object *)&lifecycle_event, &suspending_token) != S_OK || !suspending_token)
+		fail(110);
+#endif
 	ShowWindow(handle, SW_HIDE);
 	const int visible_before_close = visible;
 	if (METHOD(window, 19, HRESULT (WINAPI *)(object *))(window) != S_OK)
@@ -691,6 +744,14 @@ static HRESULT WINAPI view_run(object *self)
 	METHOD(dispatcher, 7, HRESULT (WINAPI *)(object *, INT32))(dispatcher, 2);
 	if (closed != 1 || IsWindow(handle))
 		fail(50);
+#ifdef MSIX_VIEW
+	if (suspending_seen != 1 || suspension_completed != 1)
+		fail(113);
+	if (lifecycle) {
+		METHOD(lifecycle, 8, HRESULT (WINAPI *)(object *, INT64))(lifecycle, suspending_token);
+		METHOD(lifecycle, 2, release_method)(lifecycle);
+	}
+#endif
 	if (visible != visible_before_close)
 		fail(106);
 	if (consolidations != 1)

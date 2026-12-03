@@ -636,8 +636,9 @@ static HRESULT WINAPI core_private_window(void *iface, void *view, UINT32 *out)
 }
 
 TABLE(core_factory_table, 0, FACTORY);
-TABLE(core_table, 1, INSPECTABLE, (const void *)core_id, (const void *)event_add, (const void *)event_remove, (const void *)event_add,
-	(const void *)event_remove, (const void *)core_properties, (const void *)core_view, (const void *)core_run, (const void *)core_run_factories);
+TABLE(core_table, 1, INSPECTABLE, (const void *)core_id, (const void *)application_suspending_add, (const void *)application_suspending_remove,
+	(const void *)event_add, (const void *)event_remove, (const void *)core_properties, (const void *)core_view, (const void *)core_run,
+	(const void *)core_run_factories);
 TABLE(core2_table, 2, INSPECTABLE, (const void *)event_add, (const void *)event_remove, (const void *)event_add, (const void *)event_remove,
 	(const void *)event_add, (const void *)event_remove, (const void *)core_prelaunch);
 TABLE(core3_table, 3, INSPECTABLE, (const void *)core_restart, (const void *)core_restart_user);

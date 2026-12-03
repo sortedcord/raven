@@ -323,7 +323,8 @@ struct window {
 	struct dispatcher *dispatcher;
 	IUnknown *cursor;
 	INT32 flow_direction;
-	BOOL closed, pointer_inside, activated;
+	BOOL closed, closing, pointer_inside, activated;
+	struct suspension *suspension;
 	UINT32 activating, pending_notifications;
 	UINT32 frame;
 	BYTE buttons;
@@ -840,7 +841,7 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
 		return 0;
 	}
 	if (message == notification_message && notification_message) {
-		if (!self->closed && self->pending_notifications) {
+		if (!self->closed && !self->closing && self->pending_notifications) {
 			/* A handler's own resize must not overtake this notification for the remaining handlers. */
 			IUnknown *window = face_of(&self->base, 0);
 			reference(window);
@@ -858,7 +859,7 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
 	case WM_SIZE:
 	case WM_SHOWWINDOW:
 	case WM_ACTIVATE:
-		if (message != WM_SIZE || wparam != SIZE_MINIMIZED) {
+		if (!self->closing && (message != WM_SIZE || wparam != SIZE_MINIMIZED)) {
 			const WPARAM notification = MAKEWPARAM(message, message == WM_SIZE ? window_dpi(handle) : 0);
 			const LPARAM value = message == WM_SIZE ? lparam : (LPARAM)wparam;
 			if (self->activating || self->pending_notifications) {
@@ -951,10 +952,33 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
 		return 0;
 	}
 	case WM_CLOSE:
-		DestroyWindow(handle);
+		if (!self->closing) {
+			self->closing = TRUE;
+			struct suspension *suspension = application_suspend_begin();
+			if (self->closed) {
+				application_suspend_end(suspension);
+				return 0;
+			}
+			self->suspension = suspension;
+			/* Leave the dispatcher pumping so a deferral can finish even when its work is posted to this view. */
+			if (!application_suspend_pending(self->suspension) || !SetTimer(handle, (UINT_PTR)&self->suspension, 10, NULL))
+				DestroyWindow(handle);
+		}
 		return 0;
+	case WM_TIMER:
+		if (self->suspension && wparam == (UINT_PTR)&self->suspension) {
+			if (!application_suspend_pending(self->suspension))
+				DestroyWindow(handle);
+			return 0;
+		}
+		break;
 	case WM_DESTROY: {
 		self->closed = TRUE;
+		if (self->suspension) {
+			KillTimer(handle, (UINT_PTR)&self->suspension);
+			application_suspend_end(self->suspension);
+			self->suspension = NULL;
+		}
 		struct arguments *arguments = new_arguments(&event_kind, event_table.slots);
 		raise(self, &self->closed_handlers, arguments);
 		if (self->dispatcher)

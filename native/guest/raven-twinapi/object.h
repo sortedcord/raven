@@ -210,6 +210,14 @@ HRESULT xml_selected_texts(void *iface, const WCHAR *xpath, BSTR *texts, UINT32 
 extern struct object toast_manager_class, toast_notification_class;
 /* Primary tiles, from tiles.c. */
 extern struct object tile_manager_class, tile_notification_class;
+
+/* Close-time suspension of a packaged CoreApplication view. */
+struct suspension;
+HRESULT WINAPI application_suspending_add(void *iface, IUnknown *handler, INT64 *token);
+HRESULT WINAPI application_suspending_remove(void *iface, INT64 token);
+struct suspension *application_suspend_begin(void);
+BOOL application_suspend_pending(struct suspension *self);
+void application_suspend_end(struct suspension *self);
 /* A package resource index (resources.pri) opened, from pri.c.
  *
  * - Resources are chosen for a context: the languages in order, and one value of each other type of qualifier, numbered as the index
