@@ -4038,6 +4038,22 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_custom_target(thread_group_affinity_fixture${width} ALL DEPENDS ${thread_group_affinity_client})
                     add_test(NAME native_thread_group_affinity_x${width} COMMAND raven --run-process --execution=native ${thread_group_affinity_client})
                     set_tests_properties(native_thread_group_affinity_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    if((width EQUAL 64 AND RAVEN_CONTROLS_COMPONENT_DIR) OR (width EQUAL 32 AND RAVEN_CONTROLS32_COMPONENT_DIR))
+                        set(com_from_app_dir ${CMAKE_CURRENT_BINARY_DIR}/ComFromApp${width})
+                        set(com_from_app_source ${PROJECT_SOURCE_DIR}/testdata/native_loader/com_from_app_client.c)
+                        set(com_from_app_manifest ${PROJECT_SOURCE_DIR}/testdata/native_loader/com_from_app.manifest)
+                        add_custom_command(OUTPUT ${com_from_app_dir}/client.exe ${com_from_app_dir}/server.dll ${com_from_app_dir}/com_from_app.manifest
+                            COMMAND ${CMAKE_COMMAND} -E make_directory ${com_from_app_dir}
+                            COMMAND ${CMAKE_COMMAND} -E copy_if_different ${com_from_app_manifest} ${com_from_app_dir}/com_from_app.manifest
+                            COMMAND ${crt_compiler} -O1 -shared -nostdlib -fno-stack-protector -fno-builtin -DCOM_FROM_APP_SERVER
+                                -Wl,--entry,0,--kill-at,--no-insert-timestamp -o ${com_from_app_dir}/server.dll ${com_from_app_source}
+                            COMMAND ${crt_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${crt_entry},--no-insert-timestamp
+                                -o ${com_from_app_dir}/client.exe ${com_from_app_source} -lole32 -lkernel32
+                            DEPENDS ${com_from_app_source} ${com_from_app_manifest} VERBATIM)
+                        add_custom_target(com_from_app_fixture${width} ALL DEPENDS ${com_from_app_dir}/client.exe)
+                        add_test(NAME native_com_from_app_x${width} COMMAND raven --run-process --execution=native ${com_from_app_dir}/client.exe)
+                        set_tests_properties(native_com_from_app_x${width} PROPERTIES TIMEOUT 25 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    endif()
                     # The memory functions of an app of the Windows Runtime and the gaming device it runs on.
                     set(app_memory_client ${CMAKE_CURRENT_BINARY_DIR}/app-memory${width}.exe)
                     add_custom_command(OUTPUT ${app_memory_client}

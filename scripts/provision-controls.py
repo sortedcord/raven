@@ -172,7 +172,7 @@ def main():
                    "SHGetFileInfoW", "SHGetFileInfoA", "wnsprintfW", "wnsprintfA", "wvnsprintfW", "wvnsprintfA",
                    "RegisterDragDrop", "RevokeDragDrop", "DoDragDrop", "OleDuplicateData",
                    "RoOriginateError", "RoOriginateErrorW", "RoOriginateLanguageException", "RoCaptureErrorContext", "GetRestrictedErrorInfo", "SetRestrictedErrorInfo", "RoClearError",
-                   "RoGetErrorReportingFlags", "RoSetErrorReportingFlags")
+                   "RoGetErrorReportingFlags", "RoSetErrorReportingFlags", "CoCreateInstanceFromApp")
     (output / "raven-shell.def").write_text("NAME raven-shell.dll\nEXPORTS\n" + "".join(definition_line(name, shell_defined.get(name)) for name in shell_names))
     run([triple + "-gcc", "-shared", "-nostdlib", f"-Wl,--entry,{entry_point},--image-base,{bases['shell']:#x},--no-insert-timestamp", *link_extra,
          "-o", output / "raven-shell.dll", *shell_objects, output / "raven-shell.def", "-luser32", "-lgdi32", "-ladvapi32", "-lkernel32", "-lole32", "-loleaut32", "-luuid", "-lruntimeobject", "-lgcc"])

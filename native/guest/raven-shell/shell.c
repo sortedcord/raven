@@ -769,6 +769,7 @@ HRESULT raven_make_shell_link(REFIID iid, void **out);
 HRESULT raven_make_known_folder_manager(REFIID iid, void **out);
 HRESULT raven_make_global_interface_table(REFIID iid, void **out);
 HRESULT raven_create_registered(REFCLSID clsid, LPUNKNOWN outer, DWORD context, REFIID iid, void **out);
+HRESULT raven_create_from_app(REFCLSID clsid, IUnknown *outer, DWORD context, REFIID iid, void **out);
 HRESULT raven_registered_class_object(REFCLSID clsid, DWORD context, REFIID iid, void **out);
 
 /* Taskbar list ---------------------------------------------------------------------------------------------- */
@@ -1007,30 +1008,44 @@ HRESULT WINAPI CoGetClassObject(REFCLSID clsid, DWORD context, LPVOID server, RE
 	return raven_registered_class_object(clsid, context, iid, out);
 }
 
-/* One object asked for several interfaces at once. Every class here is served in the process, so a server name changes nothing. */
-HRESULT WINAPI CoCreateInstanceEx(REFCLSID clsid, LPUNKNOWN outer, DWORD context, COSERVERINFO *server, DWORD count, MULTI_QI *results)
+/* Both entry points ask one object for several interfaces. The app version uses a different class resolver. */
+typedef HRESULT (*instance_creator)(REFCLSID, IUnknown *, DWORD, REFIID, void **);
+static HRESULT create_instance_list(instance_creator create, REFCLSID clsid, IUnknown *outer, DWORD context, DWORD count, MULTI_QI *results)
 {
 	IUnknown *object;
 	DWORD found = 0;
-	if (!count || !results)
+	if (!clsid || !count || !results)
 		return E_INVALIDARG;
 	for (DWORD index = 0; index < count; ++index) {
 		results[index].pItf = NULL;
 		results[index].hr = E_NOINTERFACE;
 	}
-	const HRESULT result = create_instance(clsid, outer, context, &IID_IUnknown, (void **)&object);
+	const HRESULT result = create(clsid, outer, context, &IID_IUnknown, (void **)&object);
 	if (FAILED(result)) {
 		for (DWORD index = 0; index < count; ++index)
 			results[index].hr = result;
 		return result;
 	}
 	for (DWORD index = 0; index < count; ++index) {
-		results[index].hr = IUnknown_QueryInterface(object, results[index].pIID, (void **)&results[index].pItf);
+		results[index].hr = results[index].pIID ? IUnknown_QueryInterface(object, results[index].pIID, (void **)&results[index].pItf) :
+			E_INVALIDARG;
 		if (SUCCEEDED(results[index].hr))
 			++found;
 	}
 	IUnknown_Release(object);
 	return found == count ? S_OK : found ? CO_S_NOTALLINTERFACES : E_NOINTERFACE;
+}
+
+HRESULT WINAPI CoCreateInstanceEx(REFCLSID clsid, LPUNKNOWN outer, DWORD context, COSERVERINFO *server, DWORD count, MULTI_QI *results)
+{
+	return create_instance_list(create_instance, clsid, outer, context, count, results);
+}
+
+HRESULT WINAPI CoCreateInstanceFromApp(REFCLSID clsid, IUnknown *outer, DWORD context, void *reserved, DWORD count, MULTI_QI *results)
+{
+	if (reserved)
+		return E_INVALIDARG;
+	return create_instance_list(raven_create_from_app, clsid, outer, context, count, results);
 }
 
 /* shlwapi's table-driven QueryInterface: each entry gives an interface and the offset of its pointer from the object, a null identifier

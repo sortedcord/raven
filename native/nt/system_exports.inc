@@ -2615,7 +2615,7 @@ static constexpr std::string_view dsound_exports[]{
 	"DirectSoundEnumerateA","DirectSoundEnumerateW","DirectSoundFullDuplexCreate","DllCanUnloadNow","DllGetClassObject","GetDeviceID",
 };
 static constexpr std::string_view combase_exports[]{
-	"CLSIDFromString","CoCreateFreeThreadedMarshaler","CoCreateGuid","CoCreateInstance","CoDecrementMTAUsage","CoGetApartmentType",
+	"CLSIDFromString","CoCreateFreeThreadedMarshaler","CoCreateGuid","CoCreateInstance","CoCreateInstanceFromApp","CoDecrementMTAUsage","CoGetApartmentType",
 	"CoGetMalloc","CoIncrementMTAUsage","CoInitializeEx","CoTaskMemAlloc","CoTaskMemFree","CoTaskMemRealloc",
 	"CoUninitialize","GetErrorInfo","GetRestrictedErrorInfo","RoActivateInstance","RoCaptureErrorContext","RoClearError","RoFailFastWithErrorContext",
 	"RoFailFastWithErrorContextInternal2","RoGetActivationFactory","RoGetErrorReportingFlags","RoGetParameterizedTypeInstanceIID","RoInitialize","RoOriginateError","RoOriginateErrorW",

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <assemblyIdentity name="Raven.Test.ComFromApp" version="1.0.0.0" type="win32" processorArchitecture="*"/>
+  <file name="server.dll">
+    <comClass clsid="{6f1c9a3e-2b7d-4e15-9c80-3a5d7e2f4b11}" threadingModel="Both"/>
+  </file>
+</assembly>

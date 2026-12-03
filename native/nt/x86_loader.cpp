@@ -50,8 +50,9 @@ NativeX86Loader::NativeX86Loader(NativeProcess &process, NativeEnvironment &envi
 {
 }
 
-std::optional<std::vector<uint8_t>> NativeX86Loader::read_library(const std::string &name, std::string &identity, std::filesystem::path &file) const
+std::optional<std::vector<uint8_t>> NativeX86Loader::read_library(const std::string &requested, std::string &identity, std::filesystem::path &file) const
 {
+	const auto name = lowered(requested);
 	// The runtime's own components come from beside it, in their 32-bit builds.
 	if (std::find(std::begin(runtime_components), std::end(runtime_components), name) != std::end(runtime_components)) {
 		const auto component = std::filesystem::read_symlink("/proc/self/exe").parent_path() / "x86" / name;
@@ -79,7 +80,8 @@ std::optional<std::vector<uint8_t>> NativeX86Loader::read_library(const std::str
 					return read_all(entry.path());
 				}
 		}
-	const auto resolved = paths.find_library(application_directory + u"\\program.exe", from_utf8(name), false, library_flags);
+	// Preserve the spelling of the source path, especially for an absolute path on the host-backed Z: drive.
+	const auto resolved = paths.find_library(application_directory + u"\\program.exe", from_utf8(requested), false, library_flags);
 	if (!resolved || !resolved->exists || !std::filesystem::is_regular_file(resolved->host)) {
 		// The common controls, DirectSound and DirectInput resolve to the runtime's components when the program does not ship its own,
 		// however late it loads them.
@@ -111,15 +113,16 @@ std::optional<std::vector<uint8_t>> NativeX86Loader::read_library(const std::str
 // Brings one library into the process, with its dependencies; null when it is not available.
 PEModule *NativeX86Loader::bring(const std::string &requested)
 {
-	auto name = lowered(requested);
-	if (name.find('.') == std::string::npos)
-		name += ".dll";
+	auto lookup = requested;
+	if (lookup.find('.') == std::string::npos)
+		lookup += ".dll";
+	auto name = lowered(lookup);
 	if (const auto host = apiset_host(name); !host.empty()) {
 		if (!modules.all().contains(host) && !bring(host))
 			return nullptr;
 		if (!modules.all().contains(name))
 			modules.add_alias(name, host);
-		name = host;
+		lookup = name = host;
 	}
 	if (const auto found = modules.all().find(name); found != modules.all().end())
 		return found->second.get();
@@ -145,7 +148,7 @@ PEModule *NativeX86Loader::bring(const std::string &requested)
 	}
 	std::string identity;
 	std::filesystem::path file;
-	auto bytes = read_library(name, identity, file);
+	auto bytes = read_library(lookup, identity, file);
 	if (!bytes) {
 		if (const auto fallback = modules.all().find("system32-" + name); fallback != modules.all().end())
 			return fallback->second.get();
@@ -213,7 +216,7 @@ std::optional<std::string> NativeX86Loader::path_key(const std::string &name) co
 {
 	std::optional<NativePaths::Resolved> resolved;
 	if (name.find_first_of("/\\:") != std::string::npos)
-		resolved = paths.resolve(std::u16string(name.begin(), name.end()));
+		resolved = paths.resolve(from_utf8(name));
 	else if (!application_directory.empty())
 		resolved = paths.find_library(application_directory + u"\\program.exe", from_utf8(name), false, library_flags);
 	if (!resolved || !resolved->exists || !std::filesystem::is_regular_file(resolved->host))

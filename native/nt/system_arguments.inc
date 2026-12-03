@@ -2512,7 +2512,7 @@ static constexpr std::pair<std::string_view, uint8_t> dsound_words[]{
 	{"DirectSoundEnumerateA",2},{"DirectSoundEnumerateW",2},{"DirectSoundFullDuplexCreate",10},{"GetDeviceID",2},
 };
 static constexpr std::pair<std::string_view, uint8_t> combase_words[]{
-	{"CLSIDFromString",2},{"CoCreateFreeThreadedMarshaler",2},{"CoCreateGuid",1},{"CoCreateInstance",5},{"CoDecrementMTAUsage",1},{"CoGetApartmentType",2},
+	{"CLSIDFromString",2},{"CoCreateFreeThreadedMarshaler",2},{"CoCreateGuid",1},{"CoCreateInstance",5},{"CoCreateInstanceFromApp",6},{"CoDecrementMTAUsage",1},{"CoGetApartmentType",2},
 	{"CoGetMalloc",2},{"CoIncrementMTAUsage",1},{"CoInitializeEx",2},{"CoTaskMemAlloc",1},{"CoTaskMemFree",1},{"CoTaskMemRealloc",2},
 	{"CoUninitialize",0},{"GetErrorInfo",2},{"GetRestrictedErrorInfo",1},{"RoActivateInstance",2},{"RoCaptureErrorContext",1},{"RoClearError",0},{"RoFailFastWithErrorContext",1},
 	{"RoFailFastWithErrorContextInternal2",3},{"RoGetActivationFactory",3},{"RoGetErrorReportingFlags",1},{"RoGetParameterizedTypeInstanceIID",5},{"RoInitialize",1},{"RoOriginateError",2},{"RoOriginateErrorW",3},

@@ -436,6 +436,16 @@ static HRESULT local_server_object(REFCLSID clsid, REFIID iid, void **out)
 	return result;
 }
 
+static HRESULT class_object_from_library(const WCHAR *library, REFCLSID clsid, REFIID iid, void **out)
+{
+	/* The library stays loaded for the objects it makes, as COM keeps it until CoFreeUnusedLibraries. */
+	HMODULE module = LoadLibraryExW(library, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+	if (!module)
+		return CO_E_DLLNOTFOUND;
+	class_object_function get = (class_object_function)GetProcAddress(module, "DllGetClassObject");
+	return get ? get(clsid, iid, out) : CO_E_ERRORINDLL;
+}
+
 HRESULT raven_registered_class_object(REFCLSID clsid, DWORD context, REFIID iid, void **out)
 {
 	WCHAR key[MAX_PATH], library[MAX_PATH];
@@ -456,14 +466,24 @@ HRESULT raven_registered_class_object(REFCLSID clsid, DWORD context, REFIID iid,
 		}
 		return unregistered(clsid);
 	}
-	/* The library stays loaded for the objects it makes, as COM keeps it until CoFreeUnusedLibraries. */
-	HMODULE module = LoadLibraryExW(library, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-	if (!module)
-		return CO_E_DLLNOTFOUND;
-	class_object_function get = (class_object_function)GetProcAddress(module, "DllGetClassObject");
-	if (!get)
-		return CO_E_ERRORINDLL;
-	return get(clsid, iid, out);
+	return class_object_from_library(library, clsid, iid, out);
+}
+
+HRESULT raven_create_from_app(REFCLSID clsid, IUnknown *outer, DWORD context, REFIID iid, void **out)
+{
+	WCHAR library[MAX_PATH];
+	*out = NULL;
+	/* A registration-free server is explicitly part of the app's context. Do not consult HKCR, process class factories, or the
+	 * desktop's unrestricted built-in classes. Machine classes require an explicit app-container allowlist. */
+	if (!(context & CLSCTX_INPROC_SERVER) || !context_library(clsid, library, ARRAYSIZE(library)))
+		return REGDB_E_CLASSNOTREG;
+	IClassFactory *factory = NULL;
+	HRESULT result = class_object_from_library(library, clsid, &IID_IClassFactory, (void **)&factory);
+	if (SUCCEEDED(result)) {
+		result = IClassFactory_CreateInstance(factory, outer, iid, out);
+		IClassFactory_Release(factory);
+	}
+	return result;
 }
 
 HRESULT raven_create_registered(REFCLSID clsid, LPUNKNOWN outer, DWORD context, REFIID iid, void **out)
