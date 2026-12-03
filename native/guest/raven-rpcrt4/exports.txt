@@ -180,6 +180,7 @@ NdrSimpleTypeMarshall
 NdrSimpleTypeUnmarshall
 NdrStubCall
 NdrStubCall2
+NdrStubCall3
 NdrStubForwardingFunction
 NdrStubGetBuffer
 NdrStubInitialize

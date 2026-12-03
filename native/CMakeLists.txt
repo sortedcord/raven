@@ -6568,6 +6568,16 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     add_custom_target(rpc_auth_fixture${width} ALL DEPENDS ${rpc_auth_client})
                     add_test(NAME native_rpc_auth_x${width} COMMAND raven --run-process --execution=native ${rpc_auth_client})
                     set_tests_properties(native_rpc_auth_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    if((width EQUAL 64 AND RAVEN_INSTALLER_COMPONENT_DIR) OR (width EQUAL 32 AND RAVEN_INSTALLER32_COMPONENT_DIR))
+                        set(ndr_stub3_client ${CMAKE_CURRENT_BINARY_DIR}/ndr-stub3-${width}.exe)
+                        add_custom_command(OUTPUT ${ndr_stub3_client}
+                            COMMAND ${accprop_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${accprop_entry},--no-insert-timestamp
+                                -o ${ndr_stub3_client} ${LOADER_SOURCES}/ndr_stub3_client.c -lkernel32
+                            DEPENDS ${LOADER_SOURCES}/ndr_stub3_client.c VERBATIM)
+                        add_custom_target(ndr_stub3_fixture${width} ALL DEPENDS ${ndr_stub3_client} installer_components_${width})
+                        add_test(NAME native_ndr_stub3_x${width} COMMAND raven --run-process --execution=native ${ndr_stub3_client})
+                        set_tests_properties(native_ndr_stub3_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    endif()
                     # A server manager that frees what an [in, out] parameter points to and hands back its own block, through stubs the
                     # interpreter runs, generated from the IDL at build time.
                     if(width EQUAL 64)

@@ -824,6 +824,49 @@ LONG RPC_ENTRY NdrStubCall(struct IRpcStubBuffer *stub, struct IRpcChannelBuffer
 	return NdrStubCall2(stub, channel, rpc, phase);
 }
 
+static BOOL is_ndr32(const RPC_SYNTAX_IDENTIFIER *syntax)
+{
+	static const GUID ndr32 = {0x8a885d04, 0x1ceb, 0x11c9, {0x9f, 0xe8, 0x08, 0x00, 0x2b, 0x10, 0x48, 0x60}};
+	return !memcmp(&syntax->SyntaxGUID, &ndr32, sizeof ndr32) && syntax->SyntaxVersion.MajorVersion == 2 &&
+		!syntax->SyntaxVersion.MinorVersion;
+}
+
+/* MIDL's syntax-dispatch stub may carry both NDR32 and NDR64. Use the NDR32 format and its matching type table; never interpret
+ * an NDR64 descriptor as NDR32. */
+LONG RPC_ENTRY NdrStubCall3(struct IRpcStubBuffer *stub, struct IRpcChannelBuffer *channel, PRPC_MESSAGE rpc, DWORD *phase)
+{
+	if (!stub || !channel || !rpc)
+		return E_INVALIDARG;
+	if (phase)
+		*phase = STUB_UNMARSHAL;
+	const HRESULT unsupported = HRESULT_FROM_WIN32(RPC_S_UNSUPPORTED_TRANS_SYN);
+	if (rpc->TransferSyntax && !is_ndr32(rpc->TransferSyntax))
+		return unsupported;
+	const CInterfaceStubHeader *header = (const CInterfaceStubHeader *)((const BYTE *)((CStdStubBuffer *)stub)->lpVtbl - offsetof(CInterfaceStubVtbl, Vtbl));
+	const ULONG proc = rpc->ProcNum & 0x7fff;
+	if (!header->pServerInfo || !header->pServerInfo->pStubDesc || proc >= header->DispatchTableCount)
+		return HRESULT_FROM_WIN32(RPC_S_PROCNUM_OUT_OF_RANGE);
+	MIDL_SERVER_INFO selected = *header->pServerInfo;
+	MIDL_STUB_DESC description = *selected.pStubDesc;
+	if (selected.pSyntaxInfo && selected.nCount) {
+		const MIDL_SYNTAX_INFO *entry = selected.pSyntaxInfo, *end = entry + selected.nCount;
+		while (entry != end && !is_ndr32(&entry->TransferSyntax))
+			++entry;
+		if (entry == end)
+			return unsupported;
+		selected.ProcString = entry->ProcString;
+		selected.FmtStringOffset = entry->FmtStringOffset;
+		if (entry->TypeString)
+			description.pFormatTypes = entry->TypeString;
+		if (entry->aUserMarshalQuadruple)
+			description.aUserMarshalQuadruple = entry->aUserMarshalQuadruple;
+	}
+	if (!selected.ProcString || !selected.FmtStringOffset || selected.FmtStringOffset[proc] == 0xffff)
+		return HRESULT_FROM_WIN32(RPC_S_PROCNUM_OUT_OF_RANGE);
+	selected.pStubDesc = &description;
+	return interpret_stub(&selected, selected.ProcString + selected.FmtStringOffset[proc], rpc, stub, channel, proc);
+}
+
 // ---- COM proxies without generated code ----
 
 typedef struct object_call
