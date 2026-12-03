@@ -192,6 +192,7 @@
         "native/guest/raven-msxml3/document.c",
         "native/guest/raven-msxml3/exports.txt",
         "native/guest/raven-msxml3/http.c",
+        "native/guest/raven-msxml3/http2.c",
         "native/guest/raven-msxml3/legacy.c",
         "native/guest/raven-msxml3/lists.c",
         "native/guest/raven-msxml3/main.c",

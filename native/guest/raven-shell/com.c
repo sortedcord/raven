@@ -475,8 +475,21 @@ HRESULT raven_create_from_app(REFCLSID clsid, IUnknown *outer, DWORD context, RE
 	*out = NULL;
 	/* A registration-free server is explicitly part of the app's context. Do not consult HKCR, process class factories, or the
 	 * desktop's unrestricted built-in classes. Machine classes require an explicit app-container allowlist. */
-	if (!(context & CLSCTX_INPROC_SERVER) || !context_library(clsid, library, ARRAYSIZE(library)))
+	if (!(context & CLSCTX_INPROC_SERVER))
 		return REGDB_E_CLASSNOTREG;
+	if (!context_library(clsid, library, ARRAYSIZE(library))) {
+		/* MSXML 6's XHR classes are available to Windows Store apps. Only accept their built-in registrations. */
+		static const CLSID free_xmlhttp = {0x88d96a09, 0xf192, 0x11d4, {0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5}};
+		static const CLSID xmlhttp = {0x88d96a0a, 0xf192, 0x11d4, {0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5}};
+		if (!InlineIsEqualGUID(clsid, &free_xmlhttp) && !InlineIsEqualGUID(clsid, &xmlhttp))
+			return REGDB_E_CLASSNOTREG;
+		WCHAR key[MAX_PATH] = L"Software\\Classes\\";
+		class_key(clsid, L"\\InprocServer32", key + lstrlenW(key));
+		DWORD bytes = sizeof library;
+		if (RegGetValueW(HKEY_LOCAL_MACHINE, key, NULL, RRF_RT_REG_SZ, NULL, library, &bytes) ||
+			(lstrcmpiW(library, L"C:\\Windows\\System32\\msxml3.dll") && lstrcmpiW(library, L"C:\\Windows\\SysWOW64\\msxml3.dll")))
+			return REGDB_E_CLASSNOTREG;
+	}
 	IClassFactory *factory = NULL;
 	HRESULT result = class_object_from_library(library, clsid, &IID_IClassFactory, (void **)&factory);
 	if (SUCCEEDED(result)) {

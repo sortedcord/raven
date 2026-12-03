@@ -32,6 +32,7 @@ DEFINE_GUID(mx_clsid_sax_reader60, 0x88d96a0c, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00,
 DEFINE_GUID(mx_clsid_sax_attributes60, 0x88d96a0e, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5);
 DEFINE_GUID(mx_clsid_writer60, 0x88d96a0f, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5);
 DEFINE_GUID(mx_clsid_namespace_manager60, 0x88d96a11, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5);
+DEFINE_GUID(mx_clsid_freethreaded_xmlhttp60, 0x88d96a09, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5);
 DEFINE_GUID(mx_clsid_xmlhttp60, 0x88d96a0a, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5);
 DEFINE_GUID(mx_clsid_server_xmlhttp60, 0x88d96a0b, 0xf192, 0x11d4, 0xa6, 0x5f, 0x00, 0x40, 0x96, 0x32, 0x51, 0xe5);
 
@@ -78,7 +79,8 @@ static const class_entry classes[] = {
 	{&CLSID_XMLHTTP26, NULL, mx_http_create, MX_26, L"Msxml2.XMLHTTP.2.6", NULL, L"XML HTTP 2.6"},
 	{&CLSID_XMLHTTP30, NULL, mx_http_create, MX_3, L"Msxml2.XMLHTTP.3.0", NULL, L"XML HTTP 3.0"},
 	{&CLSID_XMLHTTP40, NULL, mx_http_create, MX_4, L"Msxml2.XMLHTTP.4.0", NULL, L"XML HTTP 4.0"},
-	{&mx_clsid_xmlhttp60, NULL, mx_http_create, MX_6, L"Msxml2.XMLHTTP.6.0", NULL, L"XML HTTP 6.0"},
+	{&mx_clsid_freethreaded_xmlhttp60, NULL, mx_http60_create, MX_6, L"Msxml2.FreeThreadedXMLHTTP.6.0", NULL, L"Free-threaded XML HTTP 6.0"},
+	{&mx_clsid_xmlhttp60, NULL, mx_http60_create, MX_6, L"Msxml2.XMLHTTP.6.0", NULL, L"XML HTTP 6.0"},
 	{&CLSID_ServerXMLHTTP, NULL, mx_server_http_create, MX_DEFAULT, L"Msxml2.ServerXMLHTTP", NULL, L"Server XML HTTP"},
 	{&CLSID_ServerXMLHTTP30, NULL, mx_server_http_create, MX_3, L"Msxml2.ServerXMLHTTP.3.0", NULL, L"Server XML HTTP 3.0"},
 	{&CLSID_ServerXMLHTTP40, NULL, mx_server_http_create, MX_4, L"Msxml2.ServerXMLHTTP.4.0", NULL, L"Server XML HTTP 4.0"},

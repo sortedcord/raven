@@ -21,6 +21,7 @@ typedef struct
 	const IBindStatusCallbackVtbl *callback_vtbl;
 	const IHttpNegotiateVtbl *negotiate_vtbl;
 	mx_dispex dispex;
+	mx_http2 *http2;
 	LONG refs;
 	BOOL server;
 	CRITICAL_SECTION lock;
@@ -83,7 +84,7 @@ static HRESULT WINAPI http_QueryInterface(IServerXMLHTTPRequest2 *iface, REFIID 
 		*out = &self->callback_vtbl;
 	else if (IsEqualGUID(riid, &IID_IHttpNegotiate))
 		*out = &self->negotiate_vtbl;
-	else
+	else if (!(*out = mx_http2_interface(self->http2, riid)))
 		return E_NOINTERFACE;
 	IUnknown_AddRef((IUnknown *)*out);
 	return S_OK;
@@ -135,6 +136,7 @@ static ULONG WINAPI http_Release(IServerXMLHTTPRequest2 *iface)
 	unsigned index;
 	if (left)
 		return left;
+	mx_http2_free(self->http2);
 	if (self->window)
 		DestroyWindow(self->window);
 	SysFreeString(self->verb);
@@ -1079,7 +1081,7 @@ static const ISupportErrorInfoVtbl errors_table = {
 	errors_QueryInterface, errors_AddRef, errors_Release, errors_InterfaceSupportsErrorInfo,
 };
 
-static HRESULT create(BOOL server, REFIID riid, void **out)
+static HRESULT create(BOOL server, BOOL modern, REFIID riid, void **out)
 {
 	http_request *self = mx_zalloc(sizeof(*self));
 	HRESULT status;
@@ -1095,17 +1097,25 @@ static HRESULT create(BOOL server, REFIID riid, void **out)
 	self->refs = 1;
 	self->server = server;
 	InitializeCriticalSection(&self->lock);
-	status = http_QueryInterface((IServerXMLHTTPRequest2 *)self, riid, out);
+	if (modern && !(self->http2 = mx_http2_new((IUnknown *)self)))
+		status = E_OUTOFMEMORY;
+	else
+		status = http_QueryInterface((IServerXMLHTTPRequest2 *)self, riid, out);
 	http_Release((IServerXMLHTTPRequest2 *)self);
 	return status;
 }
 
 HRESULT mx_http_create(REFIID riid, void **out)
 {
-	return create(FALSE, riid, out);
+	return create(FALSE, FALSE, riid, out);
+}
+
+HRESULT mx_http60_create(REFIID riid, void **out)
+{
+	return create(FALSE, TRUE, riid, out);
 }
 
 HRESULT mx_server_http_create(REFIID riid, void **out)
 {
-	return create(TRUE, riid, out);
+	return create(TRUE, FALSE, riid, out);
 }

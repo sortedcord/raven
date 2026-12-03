@@ -369,7 +369,7 @@ def main():
     # MinGW-w64's own support library brings the C99 formatting and the stat path handling its headers route those calls through.
     run([triple + "-gcc", "-shared", "-nostdlib", f"-Wl,--entry,{'_DllMain@12' if x86 else 'DllMain'},--image-base,{bases['msxml']:#x},--no-insert-timestamp,--allow-multiple-definition", *link_extra,
          "-o", output / "msxml3.dll", *msxml_objects, *xslt, *xml, *zlib, objects / "installer_support.o", output / "msxml3.def", output / "libcrtmath.a",
-         *runtime(f"-l{library}" for library in ("urlmon", "ws2_32", "shlwapi", "oleaut32", "ole32", "user32", "advapi32", "msvcrt", "mingwex", "kernel32", "ntdll", "uuid", "gcc", "kernel32", "msvcrt", "kernel32"))])
+         *runtime(f"-l{library}" for library in ("urlmon", "wininet", "ws2_32", "shlwapi", "oleaut32", "ole32", "user32", "advapi32", "msvcrt", "mingwex", "kernel32", "ntdll", "uuid", "gcc", "kernel32", "msvcrt", "kernel32"))])
     # atl100.dll: the ATL registrar, which reads the registration scripts libraries register their classes with, and the control host.
     own_atl = repo / "native/guest/raven-atl100"
     atl_objects = []
