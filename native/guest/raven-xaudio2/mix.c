@@ -6,7 +6,6 @@
  * adds them to the inputs of its sends through their matrices.
  */
 #include "xaudio2_private.h"
-#include "../raven-audio/samples.h"
 
 #define CALL(voice, method, ...) do { if ((voice)->callback) (voice)->callback->lpVtbl->method((voice)->callback, ##__VA_ARGS__); } while (0)
 
@@ -27,6 +26,7 @@ static float *scratch(engine *owner, UINT32 floats)
 static void finish_buffer(voice *self)
 {
 	const XAUDIO2_BUFFER finished = self->queue[self->head].buffer;
+	HeapFree(GetProcessHeap(), 0, self->queue[self->head].decoded);
 	self->head = (self->head + 1) % XAUDIO2_MAX_QUEUED_BUFFERS;
 	--self->count;
 	CALL(self, OnBufferEnd, finished.pContext);
@@ -42,7 +42,7 @@ static BOOL next_frame(voice *self, float *out)
 	while (self->count) {
 		queued *head = self->queue + self->head;
 		const XAUDIO2_BUFFER *buffer = &head->buffer;
-		const UINT32 end = buffer->PlayLength ? buffer->PlayBegin + buffer->PlayLength : buffer->AudioBytes / self->format.Format.nBlockAlign;
+		const UINT32 end = buffer->PlayLength ? buffer->PlayBegin + buffer->PlayLength : source_frames(self, buffer);
 		const UINT32 loop_end = buffer->LoopLength ? buffer->LoopBegin + buffer->LoopLength : end;
 		if (!head->started) {
 			head->started = TRUE;
@@ -59,9 +59,7 @@ static BOOL next_frame(voice *self, float *out)
 			finish_buffer(self);
 			continue;
 		}
-		const BYTE *at = buffer->pAudioData + (SIZE_T)head->cursor++ * self->format.Format.nBlockAlign;
-		for (UINT32 channel = 0; channel < self->channels; ++channel)
-			out[channel] = sample_of(at + channel * self->sample_bytes, self->sample_bytes, self->is_float);
+		source_frame(self, buffer->pAudioData, head->cursor++, out);
 		++self->played;
 		/* The buffer's last frame ends it at once, so that its OnBufferEnd comes before the voice reads past it. */
 		if (head->cursor >= end && !(buffer->LoopCount && head->loops_left && loop_end >= end))
@@ -79,10 +77,10 @@ static UINT32 bytes_required(const voice *self, double step, UINT32 frames)
 	for (UINT32 index = 0; index < self->count && available < needed; ++index) {
 		const queued *each = self->queue + (self->head + index) % XAUDIO2_MAX_QUEUED_BUFFERS;
 		const XAUDIO2_BUFFER *buffer = &each->buffer;
-		const UINT32 end = buffer->PlayLength ? buffer->PlayBegin + buffer->PlayLength : buffer->AudioBytes / self->format.Format.nBlockAlign;
+		const UINT32 end = buffer->PlayLength ? buffer->PlayBegin + buffer->PlayLength : source_frames(self, buffer);
 		available += end > each->cursor ? end - each->cursor : 0;
 	}
-	return available >= needed ? 0 : (UINT32)(needed - available) * self->format.Format.nBlockAlign;
+	return available >= needed ? 0 : (UINT32)source_bytes(self, needed - available);
 }
 
 /* The voice's filter as XAudio2 describes it, a state-variable filter whose frequency and 1/Q its parameters give. */
@@ -107,9 +105,10 @@ static void apply_filter(voice *self, float *frames, UINT32 count)
 /* Frames of the voice, filtered and scaled, into the inputs of its sends, all of which have count frames. */
 static void send_frames(voice *self, float *frames, UINT32 count)
 {
-	const UINT32 channels = self->channels;
+	const UINT32 channels = self->out_channels;
 	if (self->flags & XAUDIO2_VOICE_USEFILTER)
 		apply_filter(self, frames, count);
+	frames = effects_run(self, frames, count);
 	for (UINT32 index = 0; index < count; ++index)
 		for (UINT32 channel = 0; channel < channels; ++channel)
 			frames[index * channels + channel] *= self->volume * self->channel_volumes[channel];
@@ -208,9 +207,10 @@ void mix_pass(engine *owner, float *out)
 	const UINT32 channels = master->channels;
 	if (master->flags & XAUDIO2_VOICE_USEFILTER)
 		apply_filter(master, master->input, master->input_frames);
+	const float *mixed = effects_run(master, master->input, master->input_frames);
 	for (UINT32 index = 0; index < master->input_frames; ++index)
 		for (UINT32 channel = 0; channel < channels; ++channel) {
-			const float sample = master->input[index * channels + channel] * master->volume * master->channel_volumes[channel];
+			const float sample = mixed[index * channels + channel] * master->volume * master->channel_volumes[channel];
 			out[index * channels + channel] = sample > 1 ? 1 : sample < -1 ? -1 : sample;
 		}
 	for (UINT32 index = 0; index < owner->callback_count; ++index)

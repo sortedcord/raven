@@ -20,6 +20,7 @@
 #include <d2d1_3.h>
 #include <d2d1effectauthor.h>
 #include <d3d11.h>
+#include <dxgi1_2.h>
 #include <dwrite_3.h>
 #include <wincodec.h>
 #include <float.h>
@@ -84,6 +85,9 @@ static UINT wic_depth(IWICBitmap *wic)
 		return 16;
 	return 4;
 }
+
+/* The interface the DirectComposition WinUI ships asks a device context for, which no header declares (see composition_View). */
+static const GUID composition_iid = {0x2ea67ed7, 0xd42e, 0x4c07, {0x9d, 0xd5, 0xa9, 0x1e, 0xa2, 0x3e, 0x01, 0xd2}};
 
 /* The headers leave this one out. */
 DEFINE_GUID(IID_ID2D1HwndRenderTarget, 0x2cd90698, 0x12e2, 0x11dc, 0x9f, 0xed, 0x00, 0x11, 0x43, 0xa0, 0x55, 0xf9);
@@ -1519,6 +1523,26 @@ static HRESULT make_stops(IUnknown *factory, const D2D1_GRADIENT_STOP *stops, UI
 	return S_OK;
 }
 
+/* The texture behind a DXGI surface, as `iid`. A surface made for a subresource of a texture, as the compositor of the Windows App SDK draws
+ * through, leads to it only through GetResource. */
+static HRESULT dxgi_texture(IDXGISurface *surface, REFIID iid, void **out)
+{
+	IDXGISurface2 *part = NULL;
+	UINT index = 0;
+	HRESULT hr;
+	if (SUCCEEDED(hr = IDXGISurface_QueryInterface(surface, iid, out)) ||
+		FAILED(IDXGISurface_QueryInterface(surface, &IID_IDXGISurface2, (void **)&part)))
+		return hr;
+	hr = IDXGISurface2_GetResource(part, iid, out, &index);
+	IDXGISurface2_Release(part);
+	if (SUCCEEDED(hr) && index) {
+		IUnknown_Release((IUnknown *)*out);
+		*out = NULL;
+		return unimplemented("IDXGISurface", "a surface for a subresource other than the first");
+	}
+	return hr;
+}
+
 /* ---- bitmaps: a host surface, its size in pixels and its resolution ---- */
 /* A drawing an effect made that waits for the texture behind a bitmap. A program that shows its picture through an effect on a surface
  * of its swap chain draws it every frame: run aside, read back, written into the pixels kept here and sent to the texture again when
@@ -1529,6 +1553,10 @@ static HRESULT make_stops(IUnknown *factory, const D2D1_GRADIENT_STOP *stops, UI
 enum { HELD_DRAWS = 4 };
 
 struct held_draw {
+	/* A batch of the compositor's own Direct3D drawing (see composition_Batch), held, and the pixels it may draw in; or an effect's
+	 * shader and its inputs. */
+	IUnknown *batch;
+	D3D11_RECT scissor;
 	const BYTE *code;
 	UINT32 size;
 	BYTE *constants;
@@ -1588,6 +1616,8 @@ static void held_forget(struct bitmap *bitmap)
 {
 	UINT32 index, input;
 	for (index = 0; index < bitmap->held_count; ++index) {
+		if (bitmap->held[index].batch)
+			IUnknown_Release(bitmap->held[index].batch);
 		FREE(bitmap->held[index].constants);
 		for (input = 0; input < SHADER_INPUTS; ++input)
 			FREE(bitmap->held[index].bytes[input]);
@@ -2577,6 +2607,7 @@ struct target {
 	void **primary;
 	void **context;
 	void **gdi;
+	void **composition;
 	LONG refs;
 	int kind;
 	IUnknown *factory;
@@ -2602,6 +2633,11 @@ struct target {
 	BOOL drawn;
 	HRESULT error;
 	UINT32 pushed;
+	/* DirectComposition's clip, in pixels, under what the program pushes: the first of the pushes while it is set (see composition_Clip). */
+	BOOL composition_clipped;
+	D2D1_RECT_F composition_rect;
+	D2D1_ANTIALIAS_MODE composition_mode;
+	UINT32 base_pushes;
 	/* The clips and layers pushed, as they were sent and on the pixels they were pushed on, to push them again on pixels that grow
 	   under them. */
 	struct pushed_state {
@@ -2623,7 +2659,7 @@ static void target_failed(struct target *target)
 		target->error = D2DERR_INVALID_CALL;
 }
 
-static void **hwnd_table, **dcrt_table, **bitmaprt_table, **rt_table, **context_table, **context_secondary_table, **gdi_table;
+static void **hwnd_table, **dcrt_table, **bitmaprt_table, **rt_table, **context_table, **context_secondary_table, **gdi_table, **composition_table;
 
 static struct target *target_of(void *iface)
 {
@@ -2632,6 +2668,8 @@ static struct target *target_of(void *iface)
 		return CONTAINER(iface, struct target, context);
 	if (table == gdi_table)
 		return CONTAINER(iface, struct target, gdi);
+	if (table == composition_table)
+		return CONTAINER(iface, struct target, composition);
 	return iface;
 }
 
@@ -2654,6 +2692,8 @@ static HRESULT STDMETHODCALLTYPE target_QueryInterface(void *iface, REFIID riid,
 		found = &self->primary;
 	else if (same_guid(riid, &IID_ID2D1GdiInteropRenderTarget))
 		found = &self->gdi;
+	else if (same_guid(riid, &composition_iid) && self->kind == TARGET_CONTEXT)
+		found = &self->composition;
 	if (!found) {
 		*out = NULL;
 		return no_interface(riid);
@@ -3003,7 +3043,7 @@ static void read_texture(struct bitmap *bitmap, const RECT *wanted)
 	}
 	width = (UINT32)(area.right - area.left);
 	height = (UINT32)(area.bottom - area.top);
-	if (FAILED(IDXGISurface_QueryInterface(bitmap->dxgi, &IID_ID3D11Texture2D, (void **)&texture)))
+	if (FAILED(dxgi_texture(bitmap->dxgi, &IID_ID3D11Texture2D, (void **)&texture)))
 		return;
 	ID3D11Texture2D_GetDesc(texture, &desc);
 	if (desc.SampleDesc.Count != 1 || desc.Width != bitmap->pixels.width || desc.Height != bitmap->pixels.height
@@ -3356,13 +3396,56 @@ static void STDMETHODCALLTYPE target_PushLayer1(void *iface, const D2D1_LAYER_PA
 static void pop(struct target *self)
 {
 	struct command command;
-	if (!self->pushed)
+	if (self->pushed <= self->base_pushes)
 		return;
 	command_start(self, &command, OP_POP);
 	send(self, &command, NULL);
 	if (self->pushed <= ARRAYSIZE(self->pushes) && self->pushes[self->pushed - 1].data)
 		FREE(self->pushes[self->pushed - 1].data);
 	--self->pushed;
+}
+
+/* Pushes the composition clip under nothing else, in pixels whatever the transform. */
+static void push_composition_clip(struct target *self)
+{
+	static const float still[6] = {1, 0, 0, 1, 0, 0};
+	struct command command;
+	command_start(self, &command, OP_PUSH_CLIP);
+	memcpy(command.transform, still, sizeof(still));
+	command.antialias = self->composition_mode == D2D1_ANTIALIAS_MODE_PER_PRIMITIVE;
+	command.rect[0] = self->composition_rect.left;
+	command.rect[1] = self->composition_rect.top;
+	command.rect[2] = self->composition_rect.right;
+	command.rect[3] = self->composition_rect.bottom;
+	send(self, &command, NULL);
+	keep_push(self, &command, NULL);
+	self->base_pushes = 1;
+}
+
+/* Takes off what the program pushed and the composition clip under it, keeping the program's pushes in `above`, top first; returns how
+   many it kept. */
+static UINT32 lift_pushes(struct target *self, struct pushed_state *above)
+{
+	UINT32 count = 0;
+	while (self->pushed > self->base_pushes) {
+		above[count] = self->pushes[self->pushed - 1];
+		self->pushes[self->pushed - 1].data = NULL;
+		pop(self);
+		++count;
+	}
+	self->base_pushes = 0;
+	pop(self);
+	return count;
+}
+
+static void restore_pushes(struct target *self, struct pushed_state *above, UINT32 count)
+{
+	while (count) {
+		struct pushed_state *state = &above[--count];
+		struct bytes data = {state->data, state->size, state->size};
+		send(self, &state->command, state->data ? &data : NULL);
+		keep_push(self, &state->command, state->data ? &data : NULL);
+	}
 }
 
 static void STDMETHODCALLTYPE target_PopLayer(void *iface) { pop(target_of(iface)); }
@@ -3513,6 +3596,32 @@ static void share_back(struct bitmap *bitmap)
 	FREE(pixels);
 }
 
+/* A batch draws where Direct2D's own drawing leaves the context's device: the texture behind the target bound, the whole of it in view,
+ * and the scissor rectangle its rasterizer states clip to over the pixels it may draw in. The batch's fourth method renders it. */
+static void render_batch(const struct held_draw *held, ID3D11Texture2D *texture)
+{
+	ID3D11Device *device = NULL;
+	ID3D11DeviceContext *context = NULL;
+	ID3D11RenderTargetView *view = NULL;
+	D3D11_TEXTURE2D_DESC desc;
+	ID3D11Texture2D_GetDesc(texture, &desc);
+	ID3D11Texture2D_GetDevice(texture, &device);
+	ID3D11Device_GetImmediateContext(device, &context);
+	if (SUCCEEDED(ID3D11Device_CreateRenderTargetView(device, (ID3D11Resource *)texture, NULL, &view))) {
+		const D3D11_VIEWPORT viewport = {0, 0, (FLOAT)desc.Width, (FLOAT)desc.Height, 0, 1};
+		ID3D11DeviceContext_OMSetRenderTargets(context, 1, &view, NULL);
+		ID3D11DeviceContext_RSSetViewports(context, 1, &viewport);
+		ID3D11DeviceContext_RSSetScissorRects(context, 1, &held->scissor);
+		if (FAILED(((HRESULT (STDMETHODCALLTYPE *)(IUnknown *))(*(void ***)held->batch)[3])(held->batch)))
+			unimplemented("composition", "a batch that failed to render");
+		ID3D11DeviceContext_OMSetRenderTargets(context, 0, NULL, NULL);
+		ID3D11RenderTargetView_Release(view);
+	} else
+		unimplemented("composition", "a batch over a texture that cannot be drawn into");
+	ID3D11DeviceContext_Release(context);
+	ID3D11Device_Release(device);
+}
+
 /* What a finished frame turns into: the window's pixels, the bound device context's, the Direct3D texture's or the WIC bitmap's. */
 /* The drawings kept for a texture are made in it, in their order, over the pixels that have just gone there; then what was drawn
  * after them is laid over, clear where nothing was (see held_draw). */
@@ -3523,6 +3632,10 @@ static void held_draw_each(struct bitmap *bitmap, ID3D11Texture2D *texture)
 		const struct held_draw *held = &bitmap->held[index];
 		struct shader_image images[SHADER_INPUTS];
 		UINT32 input;
+		if (held->batch) {
+			render_batch(held, texture);
+			continue;
+		}
 		for (input = 0; input < held->count; ++input) {
 			images[input] = held->images[input];
 			images[input].bytes = held->bytes[input];
@@ -3595,7 +3708,7 @@ static BOOL present_layers(struct bitmap *bitmap)
 {
 	ID3D11Texture2D *texture = NULL;
 	BOOL shown = FALSE;
-	if (!texture_drawable(bitmap) || FAILED(IDXGISurface_QueryInterface(bitmap->dxgi, &IID_ID3D11Texture2D, (void **)&texture)))
+	if (!texture_drawable(bitmap) || FAILED(dxgi_texture(bitmap->dxgi, &IID_ID3D11Texture2D, (void **)&texture)))
 		return FALSE;
 	if (layer_show(bitmap->surface, &bitmap->shown, texture, FALSE)) {
 		shown = TRUE;
@@ -3691,7 +3804,7 @@ static void present(struct target *self)
 		/* The texture behind the surface takes the pixels through its device's immediate context; RGBA textures get their red and blue
 		 * swapped on the way. */
 		ID3D11Resource *resource = NULL;
-		if (SUCCEEDED(IDXGISurface_QueryInterface(bitmap->dxgi, &IID_ID3D11Resource, (void **)&resource))) {
+		if (SUCCEEDED(dxgi_texture(bitmap->dxgi, &IID_ID3D11Resource, (void **)&resource))) {
 			ID3D11Device *device = NULL;
 			ID3D11DeviceContext *context = NULL;
 			DXGI_SURFACE_DESC desc;
@@ -3722,6 +3835,12 @@ static void present(struct target *self)
 						ID3D11DeviceContext_UpdateSubresource(context, resource, 0, NULL, halves, width * 8, 0);
 						FREE(halves);
 					}
+				} else if (context && desc.Format == DXGI_FORMAT_A8_UNORM) {
+					/* An alpha-only texture takes the coverage alone, a byte a pixel; each pixel's byte lands at or before its own. */
+					UINT32 index;
+					for (index = 0; index < width * height; ++index)
+						pixels[index] = pixels[index * 4 + 3];
+					ID3D11DeviceContext_UpdateSubresource(context, resource, 0, NULL, pixels, width, 0);
 				} else if (context)
 					ID3D11DeviceContext_UpdateSubresource(context, resource, 0, NULL, pixels, width * 4, 0);
 				if (context)
@@ -3779,6 +3898,8 @@ static void STDMETHODCALLTYPE target_BeginDraw(void *iface)
 	if (self->kind == TARGET_WIC && self->wic && self->bitmap == self->own)
 		read_wic(self);
 	self->drawn = FALSE;
+	if (self->composition_clipped && !self->pushed)
+		push_composition_clip(self);
 }
 
 static HRESULT STDMETHODCALLTYPE target_EndDraw(void *iface, D2D1_TAG *tag1, D2D1_TAG *tag2)
@@ -3787,10 +3908,12 @@ static HRESULT STDMETHODCALLTYPE target_EndDraw(void *iface, D2D1_TAG *tag1, D2D
 	HRESULT result;
 	flush_queue();
 	result = self->drawing ? self->error : D2DERR_WRONG_STATE;
-	if (self->pushed && SUCCEEDED(result))
+	if (self->pushed > self->base_pushes && SUCCEEDED(result))
 		result = D2DERR_POP_CALL_DID_NOT_MATCH_PUSH;
-	while (self->pushed)
+	while (self->pushed > self->base_pushes)
 		pop(self);
+	self->base_pushes = 0;
+	pop(self);
 	present(self);
 	self->drawing = FALSE;
 	if (tag1) *tag1 = self->tag1;
@@ -3964,6 +4087,113 @@ static HRESULT STDMETHODCALLTYPE target_CreateBitmapFromDxgiSurface(void *iface,
 {
 	return bitmap_from_dxgi(target_of(iface), surface, properties, (struct bitmap **)out);
 }
+
+/* The composition interface of a device context. DirectComposition keeps its glyphs and small surfaces in atlases, textures it draws into
+   with Direct2D: it makes a bitmap over an atlas, asks this interface for another view of that bitmap's texture with properties of its
+   own (an alpha-only target over the atlas, for one), and names the area of the atlas it is about to draw into, and then no area, around
+   each drawing. The area only bounds what the drawing touches, which it already does. It also clips what is drawn to a rectangle in
+   pixels. It sets the context's target, and takes batches of the compositor's own Direct3D drawing, which run in their place among what
+   the context draws. Its other methods have not been seen called: each says so in the trace. The unseen ones are named in octal. */
+enum { COMPOSITION_METHODS = 32, COMPOSITION_TARGET_SLOT = 7, COMPOSITION_DRAWING_AREA_SLOT = 9, COMPOSITION_CLIP_SLOT = 10,
+	COMPOSITION_VIEW_SLOT = 12, COMPOSITION_BATCH_SLOT = 15 };
+
+static void STDMETHODCALLTYPE context_SetTarget(void *iface, ID2D1Image *image);
+static BOOL hold_start(struct target *self);
+static LONG float_edge(float value, BOOL up);
+
+/* The compositor gives its target with a second argument it has been seen to leave out. */
+static void STDMETHODCALLTYPE composition_Target(void *iface, ID2D1Bitmap1 *bitmap, const void *more)
+{
+	if (more)
+		unimplemented("composition", "a target with its second argument");
+	context_SetTarget(iface, (ID2D1Image *)bitmap);
+}
+
+/* A batch is an object whose fourth method renders Direct3D drawing the compositor set up, into the texture behind the target. It is held
+   with the drawings that wait for the texture, and runs among them when the frame ends: over what was drawn before it, under what is
+   drawn after it (see held_draw). */
+static void STDMETHODCALLTYPE composition_Batch(void *iface, IUnknown *batch)
+{
+	struct target *self = target_of(iface);
+	struct bitmap *onto = self->bitmap;
+	struct held_draw held;
+	if (!batch)
+		return;
+	if (!onto || !onto->dxgi) {
+		unimplemented("composition", "a batch for a target without a texture");
+		return;
+	}
+	/* With no room left, the frame so far goes to the texture first. */
+	if (onto->held_count == HELD_DRAWS) {
+		flush_queue();
+		present(self);
+	}
+	if (!hold_start(self)) {
+		unimplemented("composition", "a batch without pixels to draw after it");
+		return;
+	}
+	memset(&held, 0, sizeof(held));
+	held.batch = batch;
+	/* The pixels of the target within the composition clip in force. */
+	held.scissor.right = (LONG)onto->pixels.width;
+	held.scissor.bottom = (LONG)onto->pixels.height;
+	if (self->composition_clipped) {
+		held.scissor.left = max(held.scissor.left, float_edge(self->composition_rect.left, FALSE));
+		held.scissor.top = max(held.scissor.top, float_edge(self->composition_rect.top, FALSE));
+		held.scissor.right = min(held.scissor.right, float_edge(self->composition_rect.right, TRUE));
+		held.scissor.bottom = min(held.scissor.bottom, float_edge(self->composition_rect.bottom, TRUE));
+	}
+	IUnknown_AddRef(batch);
+	onto->held[onto->held_count++] = held;
+	self->drawn = TRUE;
+}
+
+static void STDMETHODCALLTYPE composition_DrawingArea(void *iface, ID2D1Bitmap1 *bitmap, const RECT *area)
+{
+}
+
+/* A clip in pixels under everything the program pushes, kept from one drawing to the next until it is given none. */
+static void STDMETHODCALLTYPE composition_Clip(void *iface, const D2D1_RECT_F *rect, D2D1_ANTIALIAS_MODE mode)
+{
+	struct target *self = target_of(iface);
+	struct pushed_state above[ARRAYSIZE(self->pushes)];
+	if (self->pushed > ARRAYSIZE(self->pushes)) {
+		unimplemented("composition", "a clip under more pushes than are kept");
+		return;
+	}
+	const BOOL drawing = self->drawing;
+	const UINT32 count = drawing ? lift_pushes(self, above) : 0;
+	self->composition_clipped = rect != NULL;
+	if (rect) {
+		self->composition_rect = *rect;
+		self->composition_mode = mode;
+	}
+	if (drawing && rect)
+		push_composition_clip(self);
+	restore_pushes(self, above, count);
+}
+
+static HRESULT STDMETHODCALLTYPE composition_View(void *iface, ID2D1Bitmap1 *source, const D2D1_BITMAP_PROPERTIES1 *properties, ID2D1Bitmap1 **out)
+{
+	struct bitmap *bitmap = (struct bitmap *)source;
+	if (!out)
+		return E_POINTER;
+	*out = NULL;
+	if (!bitmap || bitmap->base.vtbl != bitmap_table || !bitmap->dxgi)
+		return E_INVALIDARG;
+	return bitmap_from_dxgi(target_of(iface), bitmap->dxgi, properties, (struct bitmap **)out);
+}
+
+#define COMPOSITION_UNSEEN(n) static HRESULT STDMETHODCALLTYPE composition_unseen##n(void *iface) \
+	{ RavenTrace("d2d1: composition method " #n " is not implemented"); return E_NOTIMPL; }
+#define COMPOSITION_UNSEEN8(t) COMPOSITION_UNSEEN(t##0) COMPOSITION_UNSEEN(t##1) COMPOSITION_UNSEEN(t##2) COMPOSITION_UNSEEN(t##3) \
+	COMPOSITION_UNSEEN(t##4) COMPOSITION_UNSEEN(t##5) COMPOSITION_UNSEEN(t##6) COMPOSITION_UNSEEN(t##7)
+COMPOSITION_UNSEEN8() COMPOSITION_UNSEEN8(1) COMPOSITION_UNSEEN8(2) COMPOSITION_UNSEEN8(3)
+#define COMPOSITION_ENTRIES8(t) (void *)composition_unseen##t##0, (void *)composition_unseen##t##1, (void *)composition_unseen##t##2, \
+	(void *)composition_unseen##t##3, (void *)composition_unseen##t##4, (void *)composition_unseen##t##5, (void *)composition_unseen##t##6, \
+	(void *)composition_unseen##t##7
+static void *const composition_unseen[COMPOSITION_METHODS] = {COMPOSITION_ENTRIES8(), COMPOSITION_ENTRIES8(1), COMPOSITION_ENTRIES8(2),
+	COMPOSITION_ENTRIES8(3)};
 
 static HRESULT STDMETHODCALLTYPE target_CreateSharedBitmap(void *iface, REFIID riid, void *data, const D2D1_BITMAP_PROPERTIES *properties, ID2D1Bitmap **out)
 {
@@ -4615,6 +4845,11 @@ static void STDMETHODCALLTYPE context_SetTarget(void *iface, ID2D1Image *image)
 	} else if (image && FAILED(IUnknown_QueryInterface((IUnknown *)image, &IID_ID2D1Bitmap, (void **)&bitmap))) {
 		unimplemented("ID2D1DeviceContext", "SetTarget to an image that is neither a bitmap nor a command list");
 		return;
+	}
+	/* What was drawn reaches the old target before another takes its place in the middle of a draw, as XAML leaves its text. */
+	if (self->drawing && self->bitmap && (ID2D1Bitmap *)self->bitmap != bitmap) {
+		flush_queue();
+		present(self);
 	}
 	if (self->bitmap)
 		object_Release(self->bitmap);
@@ -7687,7 +7922,7 @@ static BOOL texture_drawable(struct bitmap *bitmap)
 	ID3D11Texture2D *texture = NULL;
 	D3D11_TEXTURE2D_DESC desc;
 	BOOL fits = FALSE;
-	if (!bitmap->dxgi || FAILED(IDXGISurface_QueryInterface(bitmap->dxgi, &IID_ID3D11Texture2D, (void **)&texture)))
+	if (!bitmap->dxgi || FAILED(dxgi_texture(bitmap->dxgi, &IID_ID3D11Texture2D, (void **)&texture)))
 		return FALSE;
 	ID3D11Texture2D_GetDesc(texture, &desc);
 	fits = (desc.BindFlags & D3D11_BIND_RENDER_TARGET) && desc.SampleDesc.Count == 1 && desc.Width == bitmap->pixels.width &&
@@ -7699,6 +7934,27 @@ static BOOL texture_drawable(struct bitmap *bitmap)
 
 /* What DrawImage draws of an effect: the part of its output that falls on the target, rendered and then drawn as a bitmap at its place,
  * through the target's transform as any image is. The corner of the part asked for goes to the offset, as for a bitmap. */
+/* The first drawing held for the target's texture sends what is drawn from then on to pixels of their own, clear, with the clips in
+ * force pushed on them too (see held_draw). False when there are no such pixels. */
+static BOOL hold_start(struct target *self)
+{
+	struct bitmap *onto = self->bitmap;
+	struct command clear;
+	UINT32 at;
+	if (onto->held_count)
+		return TRUE;
+	if (!onto->over && !(onto->over = RavenCanvasCreate(onto->pixels.width, onto->pixels.height)))
+		return FALSE;
+	command_start(self, &clear, OP_CLEAR);
+	put_matrix(clear.transform, &identity);
+	queue_command(self, onto->over, &clear, NULL, 0);
+	for (at = 0; at < self->pushed; ++at)
+		queue_command(self, onto->over, &self->pushes[at].command, self->pushes[at].data, self->pushes[at].size);
+	onto->over_shared = self->pushed;
+	onto->over_drawn = FALSE;
+	return TRUE;
+}
+
 static void draw_effect(struct target *self, struct effect *effect, const D2D1_POINT_2F *offset, const D2D1_RECT_F *rect,
 	D2D1_INTERPOLATION_MODE interpolation)
 {
@@ -7773,25 +8029,13 @@ static void draw_effect(struct target *self, struct effect *effect, const D2D1_P
 		if (held.count) {
 			held.x = held.drawn.left + (INT32)world._31;
 			held.y = held.drawn.top + (INT32)world._32;
-			if (!onto->held_count) {
-				/* What is drawn from here on starts on clear pixels of the target's size. */
-				struct command clear;
-				if (!onto->over && !(onto->over = RavenCanvasCreate(onto->pixels.width, onto->pixels.height))) {
-					FREE(held.constants);
-					for (at = 0; at < SHADER_INPUTS; ++at)
-						FREE(held.bytes[at]);
-					memset(&held, 0, sizeof(held));
-					bytes = effect_bytes(effect, links, count, &area, NULL);
-					goto drawn_aside;
-				}
-				command_start(self, &clear, OP_CLEAR);
-				put_matrix(clear.transform, &identity);
-				queue_command(self, onto->over, &clear, NULL, 0);
-				/* The clips in force hold for what is drawn from here on as well. */
-				for (at = 0; at < self->pushed; ++at)
-					queue_command(self, onto->over, &self->pushes[at].command, self->pushes[at].data, self->pushes[at].size);
-				onto->over_shared = self->pushed;
-				onto->over_drawn = FALSE;
+			if (!hold_start(self)) {
+				FREE(held.constants);
+				for (at = 0; at < SHADER_INPUTS; ++at)
+					FREE(held.bytes[at]);
+				memset(&held, 0, sizeof(held));
+				bytes = effect_bytes(effect, links, count, &area, NULL);
+				goto drawn_aside;
 			}
 			onto->held[onto->held_count++] = held;
 			self->drawn = TRUE;
@@ -7884,6 +8128,65 @@ static HRESULT STDMETHODCALLTYPE context_GetImageWorldBounds(void *iface, ID2D1I
 	return S_OK;
 }
 
+/* The box of a glyph run's ink in the program's coordinates after the world transform: each glyph's black box from the font's design
+   metrics at the run's size, placed by the advances and offsets as the run is drawn, right to left when its level is odd. */
+static HRESULT STDMETHODCALLTYPE context_GetGlyphRunWorldBounds(void *iface, D2D1_POINT_2F baseline, const DWRITE_GLYPH_RUN *run,
+	DWRITE_MEASURING_MODE measuring, D2D1_RECT_F *bounds)
+{
+	DWRITE_GLYPH_METRICS *metrics;
+	DWRITE_FONT_METRICS font;
+	struct path path = {0};
+	D2D1_MATRIX_3X2_F m = target_of(iface)->transform;
+	D2D1_RECT_F box = {0};
+	const float direction = run && (run->bidiLevel & 1) ? -1.0f : 1.0f;
+	float pen = baseline.x, scale;
+	BOOL any = FALSE;
+	UINT32 index;
+	if (!bounds || !run || (run->glyphCount && (!run->fontFace || !run->glyphIndices)))
+		return E_INVALIDARG;
+	memset(bounds, 0, sizeof(*bounds));
+	if (!run->glyphCount)
+		return S_OK;
+	if (!(metrics = ALLOC(run->glyphCount * sizeof(*metrics))))
+		return E_OUTOFMEMORY;
+	IDWriteFontFace_GetMetrics(run->fontFace, &font);
+	scale = run->fontEmSize / (float)font.designUnitsPerEm;
+	if (FAILED(IDWriteFontFace_GetDesignGlyphMetrics(run->fontFace, run->glyphIndices, run->glyphCount, metrics, run->isSideways))) {
+		FREE(metrics);
+		return E_FAIL;
+	}
+	for (index = 0; index < run->glyphCount; ++index) {
+		const DWRITE_GLYPH_METRICS *glyph = &metrics[index];
+		const float advance = run->glyphAdvances ? run->glyphAdvances[index] : (float)glyph->advanceWidth * scale;
+		const float along = run->glyphOffsets ? run->glyphOffsets[index].advanceOffset : 0.0f;
+		const float up = run->glyphOffsets ? run->glyphOffsets[index].ascenderOffset : 0.0f;
+		/* A right to left glyph stands to the left of the pen. */
+		const float origin = direction > 0 ? pen + along : pen - advance - along;
+		const float left = origin + (float)glyph->leftSideBearing * scale, right = origin + ((float)glyph->advanceWidth - (float)glyph->rightSideBearing) * scale;
+		const float top = baseline.y - up + ((float)glyph->topSideBearing - (float)glyph->verticalOriginY) * scale;
+		const float bottom = baseline.y - up + ((float)glyph->advanceHeight - (float)glyph->bottomSideBearing - (float)glyph->verticalOriginY) * scale;
+		pen += direction * advance;
+		if (right <= left || bottom <= top)
+			continue;
+		if (!any || left < box.left)
+			box.left = left;
+		if (!any || top < box.top)
+			box.top = top;
+		if (!any || right > box.right)
+			box.right = right;
+		if (!any || bottom > box.bottom)
+			box.bottom = bottom;
+		any = TRUE;
+	}
+	FREE(metrics);
+	if (!any)
+		return S_OK;
+	path_rectangle(&path, &box);
+	*bounds = path_bounds(&path, &m);
+	path_free(&path);
+	return S_OK;
+}
+
 static struct target *make_target(IUnknown *factory, int kind, const D2D1_RENDER_TARGET_PROPERTIES *properties)
 {
 	struct target *self = ALLOC(sizeof(*self));
@@ -7893,6 +8196,7 @@ static struct target *make_target(IUnknown *factory, int kind, const D2D1_RENDER
 		kind == TARGET_CONTEXT ? context_table : rt_table;
 	self->context = context_secondary_table;
 	self->gdi = gdi_table;
+	self->composition = composition_table;
 	self->refs = 1;
 	self->kind = kind;
 	self->factory = factory;
@@ -7914,7 +8218,42 @@ struct device {
 	IUnknown *dxgi;
 	UINT64 texture_memory;
 	D2D1_RENDERING_PRIORITY priority;
+	void **private_face;
 };
+
+/* An interface of the device that Windows does not document, which the compositor of the Windows App SDK asks for: its third method trims
+ * the device's caches within a time and a size and its fourth lets the resources of protected content go. Raven's device keeps neither,
+ * so it is always under both. The methods before them say so when called. */
+static const GUID IID_device_private = {0x46fdbfea, 0x53f8, 0x440c, {0xb9, 0xe2, 0x81, 0xdf, 0xec, 0x61, 0x2a, 0x72}};
+static void **device_private_table;
+
+static struct device *device_of(void *iface)
+{
+	return *(void ***)iface == device_private_table ? CONTAINER(iface, struct device, private_face) : iface;
+}
+
+static HRESULT STDMETHODCALLTYPE device_QueryInterface(void *iface, REFIID riid, void **out)
+{
+	struct device *self = device_of(iface);
+	if (out && same_guid(riid, &IID_device_private)) {
+		InterlockedIncrement(&self->base.refs);
+		*out = &self->private_face;
+		return S_OK;
+	}
+	return object_QueryInterface(self, riid, out);
+}
+
+static ULONG STDMETHODCALLTYPE device_private_AddRef(void *iface) { return object_AddRef(device_of(iface)); }
+static ULONG STDMETHODCALLTYPE device_private_Release(void *iface) { return object_Release(device_of(iface)); }
+static HRESULT STDMETHODCALLTYPE device_private_method3(void *iface) { return unimplemented("device private interface", "method 3"); }
+static HRESULT STDMETHODCALLTYPE device_private_method4(void *iface) { return unimplemented("device private interface", "method 4"); }
+static HRESULT STDMETHODCALLTYPE device_private_TrimCaches(void *iface, UINT milliseconds, UINT bytes, BOOL *under)
+{
+	if (under)
+		*under = TRUE;
+	return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE device_private_ClearProtectedResources(void *iface) { return S_OK; }
 
 static void device_destroy(struct object *base)
 {
@@ -7965,6 +8304,7 @@ static HRESULT make_device(IUnknown *factory, IUnknown *dxgi, ID2D1Device **out)
 	if (!self)
 		return E_OUTOFMEMORY;
 	object_init(&self->base, device_table, device_destroy, device_iids, 8, factory);
+	self->private_face = device_private_table;
 	self->dxgi = dxgi;
 	if (dxgi)
 		IUnknown_AddRef(dxgi);
@@ -7977,17 +8317,26 @@ static HRESULT make_device(IUnknown *factory, IUnknown *dxgi, ID2D1Device **out)
 struct factory {
 	void **vtbl;
 	void **multithread;
+	void **private_face;
 	LONG refs;
 	D2D1_FACTORY_TYPE type;
 	CRITICAL_SECTION lock;
+	BOOL private_flag;
 };
 
-static void **factory_table, **multithread_table;
+static void **factory_table, **multithread_table, **private_table;
 
 static struct factory *factory_of(void *iface)
 {
-	return *(void ***)iface == multithread_table ? CONTAINER(iface, struct factory, multithread) : iface;
+	if (*(void ***)iface == multithread_table)
+		return CONTAINER(iface, struct factory, multithread);
+	return *(void ***)iface == private_table ? CONTAINER(iface, struct factory, private_face) : iface;
 }
+
+/* An interface of the factory that Windows does not document, which the compositor of the Windows App SDK asks for: it gives a flag
+ * through the fourth method and does not look at the result, and makes its Direct2D device through the thirteenth. The flag is kept, and
+ * draws nothing differently here; the other methods say so when called. */
+static const GUID IID_factory_private = {0x6f72c0a2, 0x6db7, 0x46e9, {0x9b, 0x62, 0xb5, 0x8a, 0x23, 0xf4, 0x92, 0x8b}};
 
 static const GUID *const factory_iids[] = {&IID_ID2D1Factory, &IID_ID2D1Factory1, &IID_ID2D1Factory2, &IID_ID2D1Factory3, &IID_ID2D1Factory4,
 	&IID_ID2D1Factory5, &IID_ID2D1Factory6, &IID_ID2D1Factory7};
@@ -8000,6 +8349,8 @@ static HRESULT STDMETHODCALLTYPE factory_QueryInterface(void *iface, REFIID riid
 		found = self;
 	else if (same_guid(riid, &IID_ID2D1Multithread))
 		found = &self->multithread;
+	else if (same_guid(riid, &IID_factory_private))
+		found = &self->private_face;
 	if (!found) {
 		*out = NULL;
 		return no_interface(riid);
@@ -8315,6 +8666,38 @@ static BOOL STDMETHODCALLTYPE multithread_GetMultithreadProtected(void *iface) {
 static void STDMETHODCALLTYPE multithread_Enter(void *iface) { EnterCriticalSection(&factory_of(iface)->lock); }
 static void STDMETHODCALLTYPE multithread_Leave(void *iface) { LeaveCriticalSection(&factory_of(iface)->lock); }
 
+static HRESULT STDMETHODCALLTYPE private_method3(void *iface) { return unimplemented("factory private interface", "method 3"); }
+static HRESULT STDMETHODCALLTYPE private_method4(void *iface) { return unimplemented("factory private interface", "method 4"); }
+static HRESULT STDMETHODCALLTYPE private_method5(void *iface) { return unimplemented("factory private interface", "method 5"); }
+static HRESULT STDMETHODCALLTYPE private_method7(void *iface) { return unimplemented("factory private interface", "method 7"); }
+static HRESULT STDMETHODCALLTYPE private_method8(void *iface) { return unimplemented("factory private interface", "method 8"); }
+static HRESULT STDMETHODCALLTYPE private_method9(void *iface) { return unimplemented("factory private interface", "method 9"); }
+static HRESULT STDMETHODCALLTYPE private_method10(void *iface) { return unimplemented("factory private interface", "method 10"); }
+static HRESULT STDMETHODCALLTYPE private_method11(void *iface) { return unimplemented("factory private interface", "method 11"); }
+static HRESULT STDMETHODCALLTYPE private_method12(void *iface) { return unimplemented("factory private interface", "method 12"); }
+static HRESULT STDMETHODCALLTYPE private_method13(void *iface) { return unimplemented("factory private interface", "method 13"); }
+static HRESULT STDMETHODCALLTYPE private_method14(void *iface) { return unimplemented("factory private interface", "method 14"); }
+
+/* The compositor's device on a DXGI device, with flags of its own that change nothing drawn here. */
+static HRESULT STDMETHODCALLTYPE private_CreateDevice(void *iface, UINT flags, IDXGIDevice *dxgi, ID2D1Device **out)
+{
+	if (!out)
+		return E_POINTER;
+	*out = NULL;
+	if (!dxgi)
+		return E_INVALIDARG;
+	return make_device((IUnknown *)factory_of(iface), (IUnknown *)dxgi, out);
+}
+
+static HRESULT STDMETHODCALLTYPE private_SetFlag(void *iface, BOOL flag)
+{
+	struct factory *self = factory_of(iface);
+	EnterCriticalSection(&self->lock);
+	self->private_flag = flag;
+	LeaveCriticalSection(&self->lock);
+	return S_OK;
+}
+
 /* ---- the method tables ---- */
 static void set_target(void **table)
 {
@@ -8399,6 +8782,7 @@ static void set_context(void **table)
 	table[ID2D1DeviceContext5_GetImageLocalBounds_slot] = (void *)context_GetImageLocalBounds;
 	table[ID2D1DeviceContext5_CreateEffect_slot] = (void *)context_CreateEffect;
 	table[ID2D1DeviceContext5_GetImageWorldBounds_slot] = (void *)context_GetImageWorldBounds;
+	table[ID2D1DeviceContext5_GetGlyphRunWorldBounds_slot] = (void *)context_GetGlyphRunWorldBounds;
 	table[ID2D1DeviceContext5_GetDevice_slot] = (void *)context_GetDevice;
 	table[ID2D1DeviceContext5_SetTarget_slot] = (void *)context_SetTarget;
 	table[ID2D1DeviceContext5_GetTarget_slot] = (void *)context_GetTarget;
@@ -8469,6 +8853,16 @@ static void build_tables(void)
 	gdi_table[2] = (void *)target_Release;
 	gdi_table[ID2D1GdiInteropRenderTarget_GetDC_slot] = (void *)gdi_GetDC;
 	gdi_table[ID2D1GdiInteropRenderTarget_ReleaseDC_slot] = (void *)gdi_ReleaseDC;
+	composition_table = ALLOC(COMPOSITION_METHODS * sizeof(void *));
+	memcpy(composition_table, composition_unseen, sizeof(composition_unseen));
+	composition_table[0] = (void *)target_QueryInterface;
+	composition_table[1] = (void *)target_AddRef;
+	composition_table[2] = (void *)target_Release;
+	composition_table[COMPOSITION_TARGET_SLOT] = (void *)composition_Target;
+	composition_table[COMPOSITION_BATCH_SLOT] = (void *)composition_Batch;
+	composition_table[COMPOSITION_DRAWING_AREA_SLOT] = (void *)composition_DrawingArea;
+	composition_table[COMPOSITION_VIEW_SLOT] = (void *)composition_View;
+	composition_table[COMPOSITION_CLIP_SLOT] = (void *)composition_Clip;
 	bitmap_table[ID2D1Bitmap1_CopyFromRenderTarget_slot] = (void *)bitmap_CopyFromRenderTarget;
 
 	device_table = ALLOC(device_methods * sizeof(void *));
@@ -8476,6 +8870,11 @@ static void build_tables(void)
 	device_table[ID2D1Device5_CreateDeviceContext_slot] = (void *)device_CreateDeviceContext;
 	device_table[ID2D1Device6_CreateDeviceContext_slot] = (void *)device_CreateDeviceContext;
 	set_resource(device_table);
+	device_table[0] = (void *)device_QueryInterface;
+	static void *const device_private_methods[] = {(void *)device_QueryInterface, (void *)device_private_AddRef,
+		(void *)device_private_Release, (void *)device_private_method3, (void *)device_private_method4, (void *)device_private_TrimCaches,
+		(void *)device_private_ClearProtectedResources};
+	device_private_table = make_table(device_private_methods, ARRAYSIZE(device_private_methods));
 	device_table[ID2D1Device4_CreateDeviceContext_slot] = (void *)device_CreateDeviceContext;
 	device_table[ID2D1Device4_SetMaximumTextureMemory_slot] = (void *)device_SetMaximumTextureMemory;
 	device_table[ID2D1Device4_GetMaximumTextureMemory_slot] = (void *)device_GetMaximumTextureMemory;
@@ -8531,6 +8930,11 @@ static void build_tables(void)
 	multithread_table[ID2D1Multithread_GetMultithreadProtected_slot] = (void *)multithread_GetMultithreadProtected;
 	multithread_table[ID2D1Multithread_Enter_slot] = (void *)multithread_Enter;
 	multithread_table[ID2D1Multithread_Leave_slot] = (void *)multithread_Leave;
+	static void *const private_methods[] = {(void *)factory_QueryInterface, (void *)factory_AddRef, (void *)factory_Release,
+		(void *)private_method3, (void *)private_method4, (void *)private_method5, (void *)private_SetFlag, (void *)private_method7,
+		(void *)private_method8, (void *)private_method9, (void *)private_method10, (void *)private_method11, (void *)private_method12,
+		(void *)private_method13, (void *)private_method14, (void *)private_CreateDevice};
+	private_table = make_table(private_methods, ARRAYSIZE(private_methods));
 }
 
 /* ---- the exports ---- */
@@ -8554,6 +8958,7 @@ HRESULT WINAPI D2D1CreateFactory(D2D1_FACTORY_TYPE type, REFIID riid, const D2D1
 		return E_OUTOFMEMORY;
 	factory->vtbl = factory_table;
 	factory->multithread = multithread_table;
+	factory->private_face = private_table;
 	factory->refs = 1;
 	factory->type = type;
 	InitializeCriticalSection(&factory->lock);

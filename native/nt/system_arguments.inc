@@ -561,7 +561,7 @@ static constexpr std::pair<std::string_view, uint8_t> kernel32_words[]{
 	{"GetCurrentThreadId",0},{"GetCurrentThreadStackLimits",2},{"GetDateFormatA",6},{"GetDateFormatAWorker",7},{"GetDateFormatEx",7},{"GetDateFormatW",6},
 	{"GetDateFormatWWorker",7},{"GetDefaultCommConfigA",3},{"GetDefaultCommConfigW",3},{"GetDevicePowerState",2},{"GetDiskFreeSpaceA",5},{"GetDiskFreeSpaceExA",4},
 	{"GetDiskFreeSpaceExW",4},{"GetDiskFreeSpaceW",5},{"GetDiskSpaceInformationA",2},{"GetDiskSpaceInformationW",2},{"GetDllDirectoryA",2},{"GetDllDirectoryW",2},
-	{"GetDriveTypeA",1},{"GetDriveTypeW",1},{"GetDurationFormat",8},{"GetDurationFormatEx",8},{"GetDynamicTimeZoneInformation",1},{"GetEnabledXStateFeatures",0},
+	{"GetDriveTypeA",1},{"GetDriveTypeW",1},{"GetDurationFormat",8},{"GetDurationFormatEx",8},{"GetDynamicTimeZoneInformation",1},{"GetEffectivePackageStatusForUserSid",3},{"GetEnabledXStateFeatures",0},
 	{"GetEncryptedFileVersionExt",2},{"GetEnvironmentStrings",0},{"GetEnvironmentStringsA",0},{"GetEnvironmentStringsW",0},{"GetEnvironmentVariableA",3},{"GetEnvironmentVariableW",3},
 	{"GetEraNameCountedString",4},{"GetErrorMode",0},{"GetExitCodeProcess",2},{"GetExitCodeThread",2},{"GetExpandedNameA",2},{"GetExpandedNameW",2},
 	{"GetFileAttributesA",1},{"GetFileAttributesExA",3},{"GetFileAttributesExFromAppW",3},{"GetFileAttributesExW",3},{"GetFileAttributesTransactedA",4},{"GetFileAttributesTransactedW",4},{"GetFileAttributesW",1},
@@ -592,7 +592,7 @@ static constexpr std::pair<std::string_view, uint8_t> kernel32_words[]{
 	{"GetStagedPackagePathByFullName",3},{"GetStartupInfoA",1},{"GetStartupInfoW",1},{"GetStateFolder",4},{"GetStdHandle",1},{"GetStringScripts",5},
 	{"GetStringTypeA",5},{"GetStringTypeExA",5},{"GetStringTypeExW",5},{"GetStringTypeW",4},{"GetSystemAppDataKey",4},{"GetSystemCpuSetInformation",5},
 	{"GetSystemDEPPolicy",0},{"GetSystemDefaultLCID",0},{"GetSystemDefaultLangID",0},{"GetSystemDefaultLocaleName",2},{"GetSystemDefaultUILanguage",0},{"GetSystemDirectoryA",2},
-	{"GetSystemDirectoryW",2},{"GetSystemFileCacheSize",3},{"GetSystemFirmwareTable",4},{"GetSystemInfo",1},{"GetSystemPowerStatus",1},{"GetSystemPreferredUILanguages",4},
+	{"GetSystemDirectoryW",2},{"GetSystemFileCacheSize",3},{"GetSystemFirmwareTable",4},{"GetSystemInfo",1},{"GetSystemMetadataPathForPackage",3},{"GetSystemPowerStatus",1},{"GetSystemPreferredUILanguages",4},
 	{"GetSystemRegistryQuota",2},{"GetSystemTime",1},{"GetSystemTimeAdjustment",3},{"GetSystemTimeAsFileTime",1},{"GetSystemTimePreciseAsFileTime",1},{"GetSystemTimes",3},
 	{"GetSystemWindowsDirectoryA",2},{"GetSystemWindowsDirectoryW",2},{"GetSystemWow64DirectoryA",2},{"GetSystemWow64DirectoryW",2},{"GetTapeParameters",4},{"GetTapePosition",5},
 	{"GetTapeStatus",1},{"GetTempFileNameA",4},{"GetTempFileNameW",4},{"GetTempPath2A",2},{"GetTempPath2W",2},{"GetTempPathA",2},
@@ -1251,7 +1251,7 @@ static constexpr std::pair<std::string_view, uint8_t> user32_words[]{
 	{"MonitorFromRect",2},{"MonitorFromWindow",2},{"MoveWindow",6},{"MsgWaitForMultipleObjects",5},{"MsgWaitForMultipleObjectsEx",5},{"NotifyOverlayWindow",2},
 	{"NotifyWinEvent",4},{"OemKeyScan",1},{"OemToCharA",2},{"OemToCharBuffA",3},{"OemToCharBuffW",3},{"OemToCharW",2},
 	{"OffsetRect",3},{"OpenClipboard",1},{"OpenDesktopA",4},{"OpenDesktopW",4},{"OpenIcon",1},{"OpenInputDesktop",3},
-	{"OpenThreadDesktop",4},{"OpenWindowStationA",3},{"OpenWindowStationW",3},{"Ordinal2503",6},{"Ordinal2505",2},{"Ordinal2546",1},{"Ordinal2561",1},{"Ordinal2582",1},{"PackDDElParam",3},{"PackTouchHitTestingProximityEvaluation",2},{"PaintDesktop",1},
+	{"OpenThreadDesktop",4},{"OpenWindowStationA",3},{"OpenWindowStationW",3},{"Ordinal2503",6},{"Ordinal2505",2},{"Ordinal2546",1},{"Ordinal2557",3},{"Ordinal2561",1},{"Ordinal2582",1},{"PackDDElParam",3},{"PackTouchHitTestingProximityEvaluation",2},{"PaintDesktop",1},
 	{"PaintMenuBar",6},{"PaintMonitor",3},{"PeekMessageA",5},{"PeekMessageW",5},{"PhysicalToLogicalPoint",2},{"PhysicalToLogicalPointForPerMonitorDPI",2},
 	{"PostMessageA",4},{"PostMessageW",4},{"PostQuitMessage",1},{"PostThreadMessageA",4},{"PostThreadMessageW",4},{"PrintWindow",3},
 	{"PrivateExtractIconExA",5},{"PrivateExtractIconExW",5},{"PrivateExtractIconsA",8},{"PrivateExtractIconsW",8},{"PrivateRegisterICSProc",1},{"PrivateSetDbgTag",2},
@@ -2379,12 +2379,12 @@ static constexpr std::pair<std::string_view, uint8_t> winspool_words[]{
 	{"XcvDataW",8},
 };
 static constexpr std::pair<std::string_view, uint8_t> ravenhost_words[]{
-	{"RavenAppDiscard",1},{"RavenAppList",2},{"RavenAudioClose",1},{"RavenAudioOpen",6},{"RavenAudioReset",1},{"RavenAudioSetEvent",2},{"RavenAudioStart",1},{"RavenAudioStop",1},{"RavenCanvasBatch",2},{"RavenCanvasBounds",2},{"RavenCanvasChanged",3},{"RavenCanvasCreate",2},{"RavenCanvasDestroy",1},{"RavenCanvasDraw",4},
+	{"RavenActivationUri",2},{"RavenAppDiscard",1},{"RavenAppList",2},{"RavenAudioClose",1},{"RavenAudioOpen",6},{"RavenAudioReset",1},{"RavenAudioSetEvent",2},{"RavenAudioStart",1},{"RavenAudioStop",1},{"RavenCanvasBatch",2},{"RavenCanvasBounds",2},{"RavenCanvasChanged",3},{"RavenCanvasCreate",2},{"RavenCanvasDestroy",1},{"RavenCanvasDraw",4},
 	{"RavenCanvasPixels",8},{"RavenCanvasSize",2},{"RavenCreateSharedVisual",1},{"RavenEmbedWindow",2},{"RavenFontClose",1},{"RavenFontGlyphs",4},{"RavenFontInfo",2},{"RavenFontMetrics",3},
 	{"RavenFontName",4},{"RavenFontOpen",3},{"RavenFontOutline",4},{"RavenFontRender",10},{"RavenFontScan",2},{"RavenFontTable",5},
 	{"RavenGrantPath",2},{"RavenHostApps",2},{"RavenHostOpen",1},{"RavenInputRead",4},{"RavenLinkMap",1},{"RavenLinkWait",3},{"RavenLinkWake",1},{"RavenNotify",3},{"RavenPathCombine",8},{"RavenPathWiden",7},{"RavenPublishPackage",2},{"RavenSandboxLog",2},
 	{"RavenSandboxRead",2},{"RavenSandboxWrite",1},{"RavenShaderRelease",1},{"RavenShaderRequest",2},{"RavenShaderResult",4},{"RavenSnapshotDelete",1},
-	{"RavenSnapshotList",2},{"RavenSnapshotRestore",1},{"RavenSnapshotTake",1},{"RavenTrace",1},{"RavenVerifyPackageSignature",5},{"RavenWinRTClassLibrary",3},
+	{"RavenSnapshotList",2},{"RavenSnapshotRestore",1},{"RavenSnapshotTake",1},{"RavenTrace",1},{"RavenVerifyPackageSignature",5},{"RavenWinRTClassLibrary",3},{"RavenWmaDecode",5},
 };
 static constexpr std::pair<std::string_view, uint8_t> secur32_words[]{
 	{"AcceptSecurityContext",9},{"AcquireCredentialsHandleA",9},{"AcquireCredentialsHandleW",9},{"AddCredentialsA",8},{"AddCredentialsW",8},{"AddSecurityPackageA",2},
@@ -2514,10 +2514,13 @@ static constexpr std::pair<std::string_view, uint8_t> dsound_words[]{
 static constexpr std::pair<std::string_view, uint8_t> combase_words[]{
 	{"CLSIDFromString",2},{"CoCreateFreeThreadedMarshaler",2},{"CoCreateGuid",1},{"CoCreateInstance",5},{"CoDecrementMTAUsage",1},{"CoGetApartmentType",2},
 	{"CoGetMalloc",2},{"CoIncrementMTAUsage",1},{"CoInitializeEx",2},{"CoTaskMemAlloc",1},{"CoTaskMemFree",1},{"CoTaskMemRealloc",2},
-	{"CoUninitialize",0},{"GetErrorInfo",2},{"RoActivateInstance",2},{"RoFailFastWithErrorContext",1},{"RoFailFastWithErrorContextInternal2",3},{"RoGetActivationFactory",3},
-	{"RoGetParameterizedTypeInstanceIID",5},{"RoInitialize",1},{"RoOriginateError",2},{"RoOriginateErrorW",3},{"RoOriginateLanguageException",3},{"RoParseTypeName",3},
-	{"RoResolveNamespace",8},{"RoUninitialize",0},{"SetErrorInfo",2},{"StringFromGUID2",3},{"WindowsCompareStringOrdinal",3},{"WindowsCreateString",3},
-	{"WindowsCreateStringReference",4},{"WindowsDeleteString",1},{"WindowsDuplicateString",2},{"WindowsGetStringLen",1},{"WindowsGetStringRawBuffer",2},{"WindowsIsStringEmpty",1},
+	{"CoUninitialize",0},{"GetErrorInfo",2},{"GetRestrictedErrorInfo",1},{"RoActivateInstance",2},{"RoClearError",0},{"RoFailFastWithErrorContext",1},
+	{"RoFailFastWithErrorContextInternal2",3},{"RoGetActivationFactory",3},{"RoGetErrorReportingFlags",1},{"RoGetParameterizedTypeInstanceIID",5},{"RoInitialize",1},{"RoOriginateError",2},{"RoOriginateErrorW",3},
+	{"RoOriginateLanguageException",3},{"RoParseTypeName",3},{"RoResolveNamespace",8},{"RoSetErrorReportingFlags",1},{"RoUninitialize",0},{"SetErrorInfo",2},{"SetRestrictedErrorInfo",1},
+	{"StringFromGUID2",3},{"WindowsCompareStringOrdinal",3},{"WindowsConcatString",3},{"WindowsCreateString",3},{"WindowsCreateStringReference",4},{"WindowsDeleteString",1},
+	{"WindowsDeleteStringBuffer",1},{"WindowsDuplicateString",2},{"WindowsGetStringLen",1},{"WindowsGetStringRawBuffer",2},{"WindowsInspectString",6},{"WindowsIsStringEmpty",1},
+	{"WindowsPreallocateStringBuffer",3},{"WindowsPromoteStringBuffer",2},{"WindowsReplaceString",4},{"WindowsStringHasEmbeddedNull",2},{"WindowsSubstring",3},{"WindowsSubstringWithSpecifiedLength",4},
+	{"WindowsTrimStringEnd",3},{"WindowsTrimStringStart",3},
 };
 static constexpr std::pair<std::string_view, uint8_t> wer_words[]{
 	{"WerAddExcludedApplication",2},{"WerFreeString",1},{"WerRemoveExcludedApplication",2},{"WerReportAddDump",7},{"WerReportAddFile",4},{"WerReportCloseHandle",1},

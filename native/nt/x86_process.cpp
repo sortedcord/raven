@@ -16,6 +16,7 @@
 #include "guest_allocator.h"
 #include "heap.h"
 #include "kernel_context.h"
+#include "text.h"
 #include "event_pulse.h"
 #include "actctx.h"
 #include "child_process.h"
@@ -276,7 +277,8 @@ const std::map<std::string_view, uint32_t> &desktop_arguments()
 	for (const auto module : {"user32.dll", "gdi32.dll"})
 		for (const auto &item : host_exports(module))
 			counts.emplace(item.name, item.words);
-	// The display driver thunks each take one pointer to their parameter structure.
+	// The display driver thunks each take one pointer to their parameter structure, except the one that shares objects.
+	counts.emplace("D3DKMTShareObjects", 5);
 	for (const auto name : system_export_names("gdi32.dll"))
 		if (name.starts_with("D3DKMT"))
 			counts.emplace(name, 1);
@@ -288,12 +290,6 @@ const std::map<std::string_view, uint32_t> &desktop_arguments()
 // Services of libraries Raven does not implement yet fail visibly instead of reporting success.
 bool unsupported_library(NativeProcess &process, NativeEnvironment &environment, std::string_view name)
 {
-	// There is no kernel graphics subsystem behind the host's display: the thunks report that the request is not supported (STATUS_NOT_SUPPORTED).
-	if (name.starts_with("D3DKMT")) {
-		process.api_arguments(0);
-		process.return_api(0xC00000BBU);
-		return true;
-	}
 	const bool known = name == "PlaySoundW" || name == "ShellAboutW" || name == "InitCommonControlsEx";
 	if (!known)
 		return false;
@@ -767,7 +763,6 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 		add_library(library.c_str(), {}, {}, [](std::string_view name) { return registry_words(name) != UINT32_MAX ? registry_words(name) : uint32_t(0); },
 			system_export_ordinals(library));
 	}
-	const auto import_probes = add_import_probes(modules, true);
 	alias_api_sets(modules);
 	modules.bind_imports();
 	std::vector<LoadedImage *> images;
@@ -777,8 +772,6 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 	NativeProcess process(images, bootstrap, timeout, NativeMode::x86, entry.image.stack_reserve);
 	for (const auto &[address, api] : traps)
 		process.add_api_trap(address, api.second);
-	for (const auto &[address, name] : import_probes)
-		process.add_api_trap(address, 0);
 	// Stubs of exports forwarded to a component keep their breakpoint; trapping them lets callers that read the export table directly
 	// reach the component's implementation with their own stack frame intact.
 	std::unordered_map<uint64_t, uint64_t> forwarded_traps;
@@ -915,6 +908,15 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 		return known;
 	});
 	module_api.set_path_lookup([&](const std::string &path) { return library_loader.find(path); });
+	// An empty name asks only whether the process has a package.
+	module_api.set_package_search([&](const std::string &name) -> std::variant<uint32_t, std::string> {
+		if (!paths.packaged())
+			return 15700u;
+		if (name.empty())
+			return std::string();
+		const auto found = paths.find_library(launch ? launch->image_path : std::u16string(), from_utf8(name), true, 0x200);
+		return found && found->exists ? std::variant<uint32_t, std::string>(to_utf8(paths.dos(found->host))) : 126u;
+	});
 	library_loader.set_threads([&guest_threads] { return guest_threads.current_id(); }, [&guest_threads](std::function<bool()> ready) {
 		HostWait waiting;
 		guest_threads.block(std::move(ready), std::nullopt);
@@ -960,6 +962,7 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 	windows.set_deadline(deadline);
 #ifdef RAVEN_VULKAN_THUNK32
 	VulkanBridge vulkan(process, modules);
+	vulkan.set_handle_table(kernel_objects);
 	vulkan.set_surface_source({[&windows](uint64_t window) { return windows.host_surface(window,true); },
 		[&windows](uint64_t window) { windows.release_host_surface(window); },
 		[&windows](uint64_t window) { return windows.client_size(window); }, [&windows](uint64_t window) { return windows.shown(window); },
@@ -1130,7 +1133,6 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 			}
 			const auto found = traps.find(result.value);
 			if (found == traps.end()) {
-				trace_import_probe(import_probes, modules, process, result.value, true);
 				return result;
 			}
 			const auto api = found->second.first;
@@ -1523,6 +1525,7 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 		return windows.post_message(window, message, wparam, lparam);
 	};
 	register_alpc_api(shared_api, kernel);
+	register_d3dkmt_api(shared_api, kernel);
 #ifdef RAVEN_OPENSSL
 	register_wininet_api(shared_api, kernel);
 #endif
@@ -1537,6 +1540,7 @@ NativeResult run_native_process_x86(ModuleSet &modules, PEModule &entry,
 	register_sandbox_api(shared_api, kernel);
 	register_shader_service(shared_api, kernel);
 	register_audio_service(shared_api, kernel);
+	register_wma_service(shared_api);
 	// A 32-bit program runs under WOW64 on the 64-bit system Raven presents, its System32 being SysWOW64 until it switches redirection
 	// off. The value it keeps for the switch back is 1 when redirection was on.
 	shared_api.add("Wow64DisableWow64FsRedirection", 1, [&paths](ApiCall &call) {

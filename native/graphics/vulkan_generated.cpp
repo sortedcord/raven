@@ -1,6 +1,7 @@
 // Commands marshaled from the Vulkan registry; see scripts/generate-vulkan-marshal.py.
 #include "vulkan_marshal.h"
 #include "desktop/foreign_surface.h"
+#include "nt/gpu_share.h"
 #include <vulkan/vulkan_wayland.h>
 #ifdef RAVEN_XCB
 #include <xcb/xcb.h>
@@ -31,6 +32,36 @@ static const GeneratedCommand *generated_command(std::string_view name)
 	return found != std::end(generated_commands) && name == found->name ? found : nullptr;
 }
 
+constexpr uint32_t windows_memory_handles = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT | VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT;
+
+uint32_t Marshal::host_memory_handle_types(uint32_t guest)
+{
+	return (guest & ~(windows_memory_handles | VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT)) |
+		(guest & windows_memory_handles ? VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT : 0);
+}
+
+uint32_t Marshal::guest_memory_handle_types(uint32_t host)
+{
+	return (host & ~(windows_memory_handles | VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT)) |
+		(host & VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT ? windows_memory_handles : 0);
+}
+
+VkBaseOutStructure *Marshal::import_win32_memory(uint64_t guest)
+{
+	// VkImportMemoryWin32HandleInfoKHR: sType, pNext, handleType, then the handle and the name. A global handle is a 32-bit number;
+	// memory shared by name is not supported.
+	const uint32_t type = load<uint32_t>(guest + 16);
+	const uint64_t handle = load<uint64_t>(guest + 24);
+	if (type == VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT)
+		imported = global_gpu_share(static_cast<uint32_t>(handle));
+	else if (type == VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT && bridge.handle_table)
+		imported = bridge.handle_table->object_as<GpuShare>(handle);
+	auto *info = make<VkImportMemoryFdInfoKHR>(1);
+	*info = {VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR, nullptr, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT, imported ? imported->duplicate() : -1};
+	import_failed = info->fd < 0;
+	return reinterpret_cast<VkBaseOutStructure *>(info);
+}
+
 uint64_t Marshal::allocate_memory(const std::vector<uint64_t> &a)
 {
 	context(H::VkDevice, a[0]);
@@ -54,13 +85,21 @@ uint64_t Marshal::allocate_memory(const std::vector<uint64_t> &a)
 		record.coherent = false;
 	// Shared memory holds what its other owners write.
 	for (auto *next = static_cast<const VkBaseInStructure *>(info->pNext); next; next = next->pNext)
-		if (next->sType == VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO)
+		if (next->sType == VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO || next->sType == VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR)
 			record.fresh = false;
+	if (import_failed)
+		return static_cast<uint32_t>(VK_ERROR_INVALID_EXTERNAL_HANDLE);
 	// Importing host memory would require matching external-memory flags on every bound resource.
 	const auto status = vkAllocateMemory(host_device, info, nullptr, &memory);
+	// The driver owns an imported descriptor once the import succeeds.
+	if (status != VK_SUCCESS)
+		for (auto *next = static_cast<const VkBaseInStructure *>(info->pNext); next; next = next->pNext)
+			if (next->sType == VK_STRUCTURE_TYPE_IMPORT_MEMORY_FD_INFO_KHR)
+				::close(reinterpret_cast<const VkImportMemoryFdInfoKHR *>(next)->fd);
 	if (status == VK_SUCCESS) {
 		const auto token_value = bridge.next_handle++;
 		record.handle = memory;
+		record.share = imported;
 		bridge.memories.emplace(token_value, record);
 		store<uint64_t>(a[3], token_value);
 	}
@@ -179,10 +218,51 @@ bool VulkanBridge::dispatch_hand(std::string_view name)
 		process.return_api(status);
 		return true;
 	}
-	// Memory and semaphores are not exchanged as Windows handles: the host devices offer file descriptors, which no handle stands for
-	// yet. Translation layers ask for the handles of every shared resource whether or not the extensions were enabled, so they get a
-	// clean failure.
-	if (name == "vkGetMemoryWin32HandleKHR" || name == "vkGetSemaphoreWin32HandleKHR" || name == "vkImportSemaphoreWin32HandleKHR") {
+	// vkGetMemoryWin32HandleKHR(device, VkMemoryGetWin32HandleInfoKHR {sType, pNext, memory, handleType}, handle out): the memory's
+	// descriptor from the host driver becomes a shared resource, named by a new NT handle in the process or by its global number.
+	if (name == "vkGetMemoryWin32HandleKHR") {
+		const auto a = process.api_arguments(3);
+		Marshal marshal(*this, process);
+		marshal.context(H::VkDevice, a[0]);
+		marshal.check_writable(a[2], 8);
+		const uint64_t token = marshal.load<uint64_t>(a[1] + 16);
+		const uint32_t type = marshal.load<uint32_t>(a[1] + 24);
+		const auto found = memories.find(token);
+		if (found == memories.end() || found->second.device != a[0])
+			throw std::runtime_error("invalid Vulkan memory handle");
+		auto &memory = found->second;
+		if (!(type & windows_memory_handles) || !handle_table) {
+			process.return_api(static_cast<uint32_t>(VK_ERROR_INVALID_EXTERNAL_HANDLE));
+			return true;
+		}
+		if (!memory.share) {
+			const VkMemoryGetFdInfoKHR info{VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR, nullptr, memory.handle, VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT};
+			int descriptor = -1;
+			const auto status = marshal.proc<PFN_vkGetMemoryFdKHR>("vkGetMemoryFdKHR")(marshal.host_device, &info, &descriptor);
+			if (status != VK_SUCCESS) {
+				process.return_api(static_cast<uint32_t>(status));
+				return true;
+			}
+			memory.share = std::make_shared<GpuShare>(descriptor);
+		}
+		uint64_t handle = 0;
+		if (type == VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_KMT_BIT)
+			handle = memory.share->global();
+		else {
+			const auto made = handle_table->add_object(memory.share);
+			if (made.status) {
+				process.return_api(static_cast<uint32_t>(VK_ERROR_TOO_MANY_OBJECTS));
+				return true;
+			}
+			handle = made.value;
+		}
+		marshal.store<uint64_t>(a[2], handle);
+		process.return_api(VK_SUCCESS);
+		return true;
+	}
+	// Semaphores are not exchanged as Windows handles yet. Translation layers ask for the handles of every shared resource whether or not
+	// the extensions were enabled, so they get a clean failure.
+	if (name == "vkGetSemaphoreWin32HandleKHR" || name == "vkImportSemaphoreWin32HandleKHR") {
 		const bool import = name == "vkImportSemaphoreWin32HandleKHR";
 		const auto a = process.api_arguments(import ? 2 : 3);
 		Marshal marshal(*this, process);

@@ -209,6 +209,34 @@ static DWORD cached_render(DWORD font, DWORD glyph, INT32 em16, const INT32 *mat
 	return size;
 }
 
+/* The weight, width and slope that font axis values stand for, as the fonts of a family are chosen by them. */
+static void axis_style(const DWRITE_FONT_AXIS_VALUE *values, UINT32 count, DWRITE_FONT_WEIGHT *weight_out, DWRITE_FONT_STRETCH *stretch_out,
+	DWRITE_FONT_STYLE *style_out)
+{
+	static const float widths[] = {50.0f, 62.5f, 75.0f, 87.5f, 100.0f, 112.5f, 125.0f, 150.0f, 200.0f};
+	DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL;
+	DWRITE_FONT_STRETCH stretch = DWRITE_FONT_STRETCH_NORMAL;
+	DWRITE_FONT_STYLE style = DWRITE_FONT_STYLE_NORMAL;
+	UINT32 index, step;
+	for (index = 0; index < count; ++index) {
+		float value = values[index].value;
+		if (values[index].axisTag == DWRITE_FONT_AXIS_TAG_WEIGHT)
+			weight = (DWRITE_FONT_WEIGHT)(value < 1.0f ? 1 : value > 1000.0f ? 1000 : (int)(value + 0.5f));
+		else if (values[index].axisTag == DWRITE_FONT_AXIS_TAG_WIDTH) {
+			/* The nearest of the widths the stretches stand for. */
+			for (step = 0, stretch = DWRITE_FONT_STRETCH_ULTRA_CONDENSED; step + 1 < 9; ++step)
+				if (value >= (widths[step] + widths[step + 1]) / 2.0f)
+					stretch = (DWRITE_FONT_STRETCH)(step + 2);
+		} else if (values[index].axisTag == DWRITE_FONT_AXIS_TAG_ITALIC && value >= 0.5f)
+			style = DWRITE_FONT_STYLE_ITALIC;
+		else if (values[index].axisTag == DWRITE_FONT_AXIS_TAG_SLANT && value != 0.0f && style != DWRITE_FONT_STYLE_ITALIC)
+			style = DWRITE_FONT_STYLE_OBLIQUE;
+	}
+	*weight_out = weight;
+	*stretch_out = stretch;
+	*style_out = style;
+}
+
 /* A refused interface goes to the trace by its GUID, so a program that needs one more interface shows which. */
 static HRESULT no_interface(REFIID iid)
 {
@@ -339,27 +367,50 @@ static FamilyEntry *families;
 static UINT32 family_count;
 static INIT_ONCE system_once = INIT_ONCE_STATIC_INIT;
 
-static FamilyEntry *find_family(const WCHAR *name)
+static FamilyEntry *list_find(FamilyEntry *list, UINT32 count, const WCHAR *name)
 {
 	UINT32 index;
-	for (index = 0; index < family_count; ++index)
-		if (wequal_fold(families[index].name, name))
-			return &families[index];
+	for (index = 0; index < count; ++index)
+		if (wequal_fold(list[index].name, name))
+			return &list[index];
 	return NULL;
 }
 
-static FamilyEntry *add_family(const WCHAR *name)
+/* A new family at the end of a list, which can move the list. */
+static FamilyEntry *list_add(FamilyEntry **list, UINT32 *count, const WCHAR *name)
 {
-	FamilyEntry *grown = families ? HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, families, (family_count + 1) * sizeof(FamilyEntry))
+	FamilyEntry *grown = *list ? HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, *list, (*count + 1) * sizeof(FamilyEntry))
 		: ALLOC(sizeof(FamilyEntry));
 	if (!grown)
 		return NULL;
-	families = grown;
-	families[family_count].name = wdup(name);
-	families[family_count].entries = NULL;
-	families[family_count].count = families[family_count].capacity = 0;
-	return &families[family_count++];
+	*list = grown;
+	grown[*count].name = wdup(name);
+	grown[*count].entries = NULL;
+	grown[*count].count = grown[*count].capacity = 0;
+	return &grown[(*count)++];
 }
+
+/* Families are listed in name order, as DirectWrite does. */
+static void list_sort(FamilyEntry *list, UINT32 count)
+{
+	UINT32 outer, inner;
+	for (outer = 1; outer < count; ++outer)
+		for (inner = outer; inner > 0; --inner) {
+			WCHAR *a = list[inner - 1].name, *b = list[inner].name;
+			size_t position = 0;
+			FamilyEntry swap;
+			while (a[position] && fold(a[position]) == fold(b[position]))
+				++position;
+			if (fold(a[position]) <= fold(b[position]))
+				break;
+			swap = list[inner - 1];
+			list[inner - 1] = list[inner];
+			list[inner] = swap;
+		}
+}
+
+static FamilyEntry *find_family(const WCHAR *name) { return list_find(families, family_count, name); }
+static FamilyEntry *add_family(const WCHAR *name) { return list_add(&families, &family_count, name); }
 
 static void family_add(FamilyEntry *family, FontEntry *entry)
 {
@@ -490,24 +541,7 @@ static BOOL CALLBACK build_system(PINIT_ONCE once, PVOID parameter, PVOID *conte
 		if (records)
 			FREE(records);
 	}
-	/* Families are listed in name order, as DirectWrite does. */
-	{
-		UINT32 outer, inner;
-		for (outer = 1; outer < family_count; ++outer)
-			for (inner = outer; inner > 0; --inner) {
-				WCHAR *a = families[inner - 1].name, *b = families[inner].name;
-				size_t position = 0;
-				while (a[position] && fold(a[position]) == fold(b[position]))
-					++position;
-				if (fold(a[position]) > fold(b[position])) {
-					FamilyEntry swap = families[inner - 1];
-					families[inner - 1] = families[inner];
-					families[inner] = swap;
-				} else {
-					break;
-				}
-			}
-	}
+	list_sort(families, family_count);
 	/* A design whose regular face is missing still answers by its typographic name: Office installs Segoe UI Semilight and Calibri
 	   Light without Segoe UI or Calibri, and those faces keep the metrics of the design, which a free stand-in does not. */
 	for (index = 0; index < font_count; ++index) {
@@ -542,6 +576,59 @@ static BOOL CALLBACK build_system(PINIT_ONCE once, PVOID parameter, PVOID *conte
 static void ensure_system(void)
 {
 	InitOnceExecuteOnce(&system_once, build_system, NULL, NULL);
+}
+
+/* The families of the typographic model: every weight and width of a design in one family, named as the fonts name their design, or by
+   their weight-stretch-style family when they name none. The names programs ask for answer here too, as the family of the design the
+   font they stand for belongs to. */
+static FamilyEntry *typographic_families;
+static UINT32 typographic_count;
+static INIT_ONCE typographic_once = INIT_ONCE_STATIC_INIT;
+
+static const WCHAR *design_of(const FontEntry *entry)
+{
+	return entry->typographic && entry->typographic[0] ? entry->typographic : entry->family;
+}
+
+static BOOL CALLBACK build_typographic(PINIT_ONCE once, PVOID parameter, PVOID *context)
+{
+	UINT32 index;
+	ensure_system();
+	for (index = 0; index < font_count; ++index) {
+		const WCHAR *name = design_of(&font_entries[index]);
+		FamilyEntry *family;
+		if (!name || !name[0])
+			continue;
+		if (!(family = list_find(typographic_families, typographic_count, name)))
+			family = list_add(&typographic_families, &typographic_count, name);
+		if (family)
+			family_add(family, &font_entries[index]);
+	}
+	list_sort(typographic_families, typographic_count);
+	for (index = 0; index < sizeof(aliases) / sizeof(aliases[0]); ++index) {
+		FamilyEntry *target = alias_target(aliases[index][1]), *design, *alias;
+		UINT32 entry;
+		if (!target || !target->count || list_find(typographic_families, typographic_count, aliases[index][0]))
+			continue;
+		/* Adding a family can move the list, so the design is looked up again afterwards. */
+		if (!(alias = list_add(&typographic_families, &typographic_count, aliases[index][0])))
+			continue;
+		design = list_find(typographic_families, typographic_count, design_of(target->entries[0]));
+		for (entry = 0; design && entry < design->count; ++entry)
+			family_add(alias, design->entries[entry]);
+	}
+	return TRUE;
+}
+
+static void ensure_typographic(void)
+{
+	InitOnceExecuteOnce(&typographic_once, build_typographic, NULL, NULL);
+}
+
+/* Whether a family is one of the typographic model, whose fonts are named by their typographic face names. */
+static BOOL typographic_family(const FamilyEntry *family)
+{
+	return typographic_families && family >= typographic_families && family < typographic_families + typographic_count;
 }
 
 /* ---- font files: the bytes of one file, which every face opened from it shares ---- */
@@ -1244,7 +1331,7 @@ static HRESULT STDMETHODCALLTYPE face_query(IDWriteFontFace *self, REFIID iid, v
 		return E_POINTER;
 	*out = NULL;
 	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFace) || same_guid(iid, &IID_IDWriteFontFace1) || same_guid(iid, &IID_IDWriteFontFace2) ||
-		same_guid(iid, &IID_IDWriteFontFace3))
+		same_guid(iid, &IID_IDWriteFontFace3) || same_guid(iid, &IID_IDWriteFontFace4) || same_guid(iid, &IID_IDWriteFontFace5))
 		*out = face;
 	else
 		return no_interface(iid);
@@ -1653,8 +1740,64 @@ static HRESULT STDMETHODCALLTYPE face3_glyphs_local(IDWriteFontFace1 *self, cons
 	return S_OK;
 }
 
-static void *Face1_table_[IDWriteFontFace1_methods + 19];
+/* IDWriteFontFace4: the faces are drawn from their outlines, TrueType or CFF, as IsColorFont says; there is no image data to give. */
+static DWRITE_GLYPH_IMAGE_FORMATS STDMETHODCALLTYPE face4_formats(IDWriteFontFace1 *self)
+{
+	static const UINT32 tags[] = {DWRITE_MAKE_OPENTYPE_TAG('g', 'l', 'y', 'f'), DWRITE_MAKE_OPENTYPE_TAG('C', 'F', 'F', ' '), DWRITE_MAKE_OPENTYPE_TAG('C', 'F', 'F', '2')};
+	static const DWRITE_GLYPH_IMAGE_FORMATS formats[] = {DWRITE_GLYPH_IMAGE_FORMATS_TRUETYPE, DWRITE_GLYPH_IMAGE_FORMATS_CFF, DWRITE_GLYPH_IMAGE_FORMATS_CFF};
+	DWRITE_GLYPH_IMAGE_FORMATS found = DWRITE_GLYPH_IMAGE_FORMATS_NONE;
+	UINT32 index;
+	for (index = 0; index < 3; ++index) {
+		DWORD length = RavenFontTable(FACE_OF1(self)->data->host, swap_tag(tags[index]), 0, NULL, 0);
+		if (length && length != 0xffffffffU)
+			found |= formats[index];
+	}
+	return found;
+}
+static HRESULT STDMETHODCALLTYPE face4_glyph_formats(IDWriteFontFace1 *self, UINT16 glyph, UINT32 first_ppem, UINT32 last_ppem, DWRITE_GLYPH_IMAGE_FORMATS *formats)
+{
+	*formats = face4_formats(self);
+	return S_OK;
+}
+static HRESULT STDMETHODCALLTYPE face4_image_data(IDWriteFontFace1 *self, UINT16 glyph, UINT32 ppem, DWRITE_GLYPH_IMAGE_FORMATS format, DWRITE_GLYPH_IMAGE_DATA *data,
+	void **context)
+{
+	memset(data, 0, sizeof(*data));
+	*context = NULL;
+	return E_INVALIDARG;
+}
+static void STDMETHODCALLTYPE face4_release_image(IDWriteFontFace1 *self, void *context) {}
+
+/* IDWriteFontFace5: the host reads every font at its default instance, so a face has no axes of its own to vary. */
+static IDWriteFontResource *make_resource(IDWriteFontFile *file, UINT32 index);
+static UINT32 STDMETHODCALLTYPE face5_axis_count(IDWriteFontFace1 *self) { return 0; }
+static HRESULT STDMETHODCALLTYPE face5_axis_values(IDWriteFontFace1 *self, DWRITE_FONT_AXIS_VALUE *values, UINT32 count) { return S_OK; }
+static WINBOOL STDMETHODCALLTYPE face5_has_variations(IDWriteFontFace1 *self) { return FALSE; }
+static HRESULT STDMETHODCALLTYPE face5_resource(IDWriteFontFace1 *self, IDWriteFontResource **resource)
+{
+	IDWriteFontFile *file = NULL;
+	UINT32 count = 1;
+	HRESULT result = face_files((IDWriteFontFace *)self, &count, &file);
+	*resource = NULL;
+	if (FAILED(result))
+		return result;
+	*resource = make_resource(file, FACE_OF1(self)->data->index);
+	IDWriteFontFile_Release(file);
+	return *resource ? S_OK : E_OUTOFMEMORY;
+}
 static const IDWriteFontFace1Vtbl *face_vtbl;
+/* Two faces are equal when they are of the same font, by its data or its system path, with the same simulations. */
+static WINBOOL STDMETHODCALLTYPE face5_equals(IDWriteFontFace1 *self, IDWriteFontFace *other)
+{
+	const Face *one = FACE_OF1(self), *two = FACE_OF(other);
+	if (!other || two->vtbl != face_vtbl || one->simulations != two->simulations || one->data->index != two->data->index)
+		return FALSE;
+	if (one->data == two->data || (one->data->file && one->data->file == two->data->file))
+		return TRUE;
+	return one->data->path && two->data->path && wequal_fold(one->data->path, two->data->path);
+}
+
+static void *Face1_table_[IDWriteFontFace1_methods + 28];
 
 static void init_face_tables(void)
 {
@@ -1670,7 +1813,10 @@ static void init_face_tables(void)
 		static void *const face3_methods[] = {(void *)face3_reference, (void *)face3_panose, (void *)face3_weight, (void *)face3_stretch, (void *)face3_style,
 			(void *)face3_family_names, (void *)face3_face_names, (void *)face3_strings, (void *)face3_has_character, (void *)face3_recommended,
 			(void *)face3_character_local, (void *)face3_glyph_local, (void *)face3_characters_local, (void *)face3_glyphs_local};
+		static void *const face45_methods[] = {(void *)face4_glyph_formats, (void *)face4_formats, (void *)face4_image_data, (void *)face4_release_image,
+			(void *)face5_axis_count, (void *)face5_axis_values, (void *)face5_has_variations, (void *)face5_resource, (void *)face5_equals};
 		memcpy(Face1_table_ + IDWriteFontFace1_methods + 5, face3_methods, sizeof(face3_methods));
+		memcpy(Face1_table_ + IDWriteFontFace1_methods + 19, face45_methods, sizeof(face45_methods));
 	}
 	Face1_table_[IDWriteFontFace_QueryInterface] = (void *)face_query;
 	Face1_table_[IDWriteFontFace_AddRef] = (void *)face_add_ref;
@@ -1722,6 +1868,25 @@ static IDWriteFontFace *make_face(FaceData *data, IDWriteFontFile *file, DWRITE_
 	return (IDWriteFontFace *)face;
 }
 
+/* A face of a font file the program serves. */
+static HRESULT face_from_file(IDWriteFontFile *source, UINT32 index, DWRITE_FONT_SIMULATIONS simulations, IDWriteFontFace **face)
+{
+	FontBytes *file = font_bytes_of_file((FontFile *)source);
+	FaceData *data;
+	*face = NULL;
+	if (!file)
+		return DWRITE_E_FILENOTFOUND;
+	data = face_data_create(file, index, NULL);
+	font_bytes_release(file);
+	if (!data)
+		return DWRITE_E_FILEFORMAT;
+	if (!(*face = make_face(data, source, simulations))) {
+		face_data_release(data);
+		return E_OUTOFMEMORY;
+	}
+	return S_OK;
+}
+
 /* ---- fonts and families ---- */
 typedef struct {
 	const IDWriteFont1Vtbl *vtbl;
@@ -1738,10 +1903,13 @@ typedef struct {
 
 typedef struct {
 	const IDWriteFontCollectionVtbl *vtbl;
+	DWRITE_FONT_FAMILY_MODEL model;
 } Collection;
 
-static Collection system_collection;
+static Collection system_collection = {NULL, DWRITE_FONT_FAMILY_MODEL_WEIGHT_STRETCH_STYLE},
+	typographic_collection = {NULL, DWRITE_FONT_FAMILY_MODEL_TYPOGRAPHIC};
 static IDWriteFontCollection *get_collection(void);
+static IDWriteFontCollection *get_model_collection(DWRITE_FONT_FAMILY_MODEL model);
 static IDWriteFont *make_font(FontEntry *entry, FamilyEntry *family);
 static IDWriteFontFamily *make_family(FamilyEntry *family);
 static IDWriteFontFaceReference *make_reference(FontEntry *entry);
@@ -1781,7 +1949,11 @@ static DWRITE_FONT_STYLE STDMETHODCALLTYPE font_style(IDWriteFont *self) { retur
 static WINBOOL STDMETHODCALLTYPE font_symbol(IDWriteFont *self) { return (FONT_OF(self)->entry->flags & 1) != 0; }
 static HRESULT STDMETHODCALLTYPE font_face_names(IDWriteFont *self, IDWriteLocalizedStrings **names)
 {
-	*names = make_strings(FONT_OF(self)->entry->face ? FONT_OF(self)->entry->face : L"Regular");
+	const FontEntry *entry = FONT_OF(self)->entry;
+	if (typographic_family(FONT_OF(self)->family) && entry->typographic_face && entry->typographic_face[0])
+		*names = make_strings(entry->typographic_face);
+	else
+		*names = make_strings(entry->face ? entry->face : L"Regular");
 	return *names ? S_OK : E_OUTOFMEMORY;
 }
 static HRESULT STDMETHODCALLTYPE font_info_strings(IDWriteFont *self, DWRITE_INFORMATIONAL_STRING_ID id, IDWriteLocalizedStrings **strings, WINBOOL *exists)
@@ -2001,7 +2173,8 @@ static ULONG STDMETHODCALLTYPE family_release(IDWriteFontFamily *self)
 }
 static HRESULT STDMETHODCALLTYPE family_collection(IDWriteFontFamily *self, IDWriteFontCollection **collection)
 {
-	*collection = get_collection();
+	*collection = get_model_collection(typographic_family(FAMILY_OF(self)->family) ? DWRITE_FONT_FAMILY_MODEL_TYPOGRAPHIC
+		: DWRITE_FONT_FAMILY_MODEL_WEIGHT_STRETCH_STYLE);
 	return S_OK;
 }
 static UINT32 STDMETHODCALLTYPE family_count_fonts(IDWriteFontFamily *self) { return FAMILY_OF(self)->family->count; }
@@ -2150,45 +2323,53 @@ static HRESULT STDMETHODCALLTYPE collection_query(IDWriteFontCollection *self, R
 }
 static ULONG STDMETHODCALLTYPE collection_add_ref(IDWriteFontCollection *self) { return 2; }
 static ULONG STDMETHODCALLTYPE collection_release(IDWriteFontCollection *self) { return 1; }
+/* The families of the collection's model. */
+static FamilyEntry *collection_list(IDWriteFontCollection *self, UINT32 *count)
+{
+	if (((Collection *)self)->model == DWRITE_FONT_FAMILY_MODEL_TYPOGRAPHIC) {
+		ensure_typographic();
+		*count = typographic_count;
+		return typographic_families;
+	}
+	ensure_system();
+	*count = family_count;
+	return families;
+}
 static UINT32 STDMETHODCALLTYPE collection_count(IDWriteFontCollection *self)
 {
-	ensure_system();
-	return family_count;
+	UINT32 count;
+	collection_list(self, &count);
+	return count;
 }
 static HRESULT STDMETHODCALLTYPE collection_family(IDWriteFontCollection *self, UINT32 index, IDWriteFontFamily **family)
 {
-	ensure_system();
+	UINT32 count;
+	FamilyEntry *list = collection_list(self, &count);
 	*family = NULL;
-	if (index >= family_count)
+	if (index >= count)
 		return E_INVALIDARG;
-	*family = make_family(&families[index]);
+	*family = make_family(&list[index]);
 	return *family ? S_OK : E_OUTOFMEMORY;
 }
 static HRESULT STDMETHODCALLTYPE collection_find(IDWriteFontCollection *self, const WCHAR *name, UINT32 *index, WINBOOL *exists)
 {
-	UINT32 position;
-	ensure_system();
-	*index = UINT32_MAX;
-	*exists = FALSE;
-	for (position = 0; position < family_count; ++position)
-		if (wequal_fold(families[position].name, name)) {
-			*index = position;
-			*exists = TRUE;
-			break;
-		}
+	UINT32 count;
+	FamilyEntry *list = collection_list(self, &count), *found = list_find(list, count, name);
+	*index = found ? (UINT32)(found - list) : UINT32_MAX;
+	*exists = found != NULL;
 	return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE collection_from_face(IDWriteFontCollection *self, IDWriteFontFace *face, IDWriteFont **font)
 {
 	Face *source = (Face *)face;
-	UINT32 position, entry;
-	ensure_system();
+	UINT32 position, entry, count;
+	FamilyEntry *list = collection_list(self, &count);
 	*font = NULL;
-	for (position = 0; position < family_count && source->data->path; ++position)
-		for (entry = 0; entry < families[position].count; ++entry) {
-			FontEntry *candidate = families[position].entries[entry];
+	for (position = 0; position < count && source->data->path; ++position)
+		for (entry = 0; entry < list[position].count; ++entry) {
+			FontEntry *candidate = list[position].entries[entry];
 			if (candidate->index == source->data->index && wequal_fold(candidate->path, source->data->path)) {
-				*font = make_font(candidate, &families[position]);
+				*font = make_font(candidate, &list[position]);
 				return *font ? S_OK : E_OUTOFMEMORY;
 			}
 		}
@@ -2209,7 +2390,8 @@ static HRESULT STDMETHODCALLTYPE collection_set(IDWriteFontCollection *self, IDW
 static HRESULT STDMETHODCALLTYPE collection2_matching(IDWriteFontCollection *self, const WCHAR *name, const DWRITE_FONT_AXIS_VALUE *values,
 	UINT32 count, IDWriteFontList2 **out)
 {
-	FamilyEntry *found = name ? find_family(name) : NULL;
+	UINT32 listed;
+	FamilyEntry *list = collection_list(self, &listed), *found = name ? list_find(list, listed, name) : NULL;
 	IDWriteFontFamily *family;
 	HRESULT result;
 	if (!out)
@@ -2223,7 +2405,7 @@ static HRESULT STDMETHODCALLTYPE collection2_matching(IDWriteFontCollection *sel
 	IDWriteFontFamily_Release(family);
 	return result;
 }
-static DWRITE_FONT_FAMILY_MODEL STDMETHODCALLTYPE collection2_model(IDWriteFontCollection *self) { return DWRITE_FONT_FAMILY_MODEL_WEIGHT_STRETCH_STYLE; }
+static DWRITE_FONT_FAMILY_MODEL STDMETHODCALLTYPE collection2_model(IDWriteFontCollection *self) { return ((Collection *)self)->model; }
 static HANDLE STDMETHODCALLTYPE collection3_expiration(IDWriteFontCollection *self)
 {
 	static HANDLE never;
@@ -2258,8 +2440,16 @@ static IDWriteFontCollection *get_collection(void)
 		Collection_table_[IDWriteFontCollection1_GetFontSet] = (void *)collection_set;
 		Collection_table_[IDWriteFontCollection1_IDWriteFontCollection1_GetFontFamily] = (void *)collection_family;
 		system_collection.vtbl = (const IDWriteFontCollectionVtbl *)Collection_table_;
+		typographic_collection.vtbl = (const IDWriteFontCollectionVtbl *)Collection_table_;
 	}
 	return (IDWriteFontCollection *)&system_collection;
+}
+
+/* The system collection with its families grouped by weight, stretch and style, or by typographic family. */
+static IDWriteFontCollection *get_model_collection(DWRITE_FONT_FAMILY_MODEL model)
+{
+	IDWriteFontCollection *grouped = get_collection();
+	return model == DWRITE_FONT_FAMILY_MODEL_TYPOGRAPHIC ? (IDWriteFontCollection *)&typographic_collection : grouped;
 }
 
 /* ---- font sets ---- */
@@ -2277,10 +2467,16 @@ typedef struct {
 	UINT32 count;
 } FontSet;
 
+/* A reference names a system font by its entry, or a program's font by its file and index; either can carry simulations. */
 typedef struct {
 	const IDWriteFontFaceReferenceVtbl *vtbl;
 	LONG refs;
 	FontEntry *entry;
+	IDWriteFontFile *file;
+	UINT32 index;
+	DWRITE_FONT_SIMULATIONS simulations;
+	DWRITE_FONT_AXIS_VALUE *axes;
+	UINT32 axis_count;
 } Reference;
 
 typedef struct {
@@ -2390,11 +2586,27 @@ static StringList *make_list(void)
 }
 
 /* ---- font face references ---- */
+/* Whether two files are one: the same key of the same loader. */
+static BOOL same_file(IDWriteFontFile *one, IDWriteFontFile *two)
+{
+	IDWriteFontFileLoader *first = NULL, *second = NULL;
+	const void *key_one = NULL, *key_two = NULL;
+	UINT32 size_one = 0, size_two = 0;
+	BOOL same = one == two;
+	if (!same && one && two && SUCCEEDED(IDWriteFontFile_GetLoader(one, &first)) && SUCCEEDED(IDWriteFontFile_GetLoader(two, &second)) &&
+		SUCCEEDED(IDWriteFontFile_GetReferenceKey(one, &key_one, &size_one)) && SUCCEEDED(IDWriteFontFile_GetReferenceKey(two, &key_two, &size_two)))
+		same = first == second && size_one == size_two && !memcmp(key_one, key_two, size_one);
+	if (first)
+		IDWriteFontFileLoader_Release(first);
+	if (second)
+		IDWriteFontFileLoader_Release(second);
+	return same;
+}
 static HRESULT STDMETHODCALLTYPE reference_query(IDWriteFontFaceReference *self, REFIID iid, void **out)
 {
 	if (!out)
 		return E_POINTER;
-	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFaceReference)) {
+	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFaceReference) || same_guid(iid, &IID_IDWriteFontFaceReference1)) {
 		InterlockedIncrement(&((Reference *)self)->refs);
 		*out = self;
 		return S_OK;
@@ -2405,41 +2617,61 @@ static HRESULT STDMETHODCALLTYPE reference_query(IDWriteFontFaceReference *self,
 static ULONG STDMETHODCALLTYPE reference_add_ref(IDWriteFontFaceReference *self) { return (ULONG)InterlockedIncrement(&((Reference *)self)->refs); }
 static ULONG STDMETHODCALLTYPE reference_release(IDWriteFontFaceReference *self)
 {
-	LONG left = InterlockedDecrement(&((Reference *)self)->refs);
-	if (!left)
-		FREE(self);
+	Reference *reference = (Reference *)self;
+	LONG left = InterlockedDecrement(&reference->refs);
+	if (!left) {
+		if (reference->file)
+			IDWriteFontFile_Release(reference->file);
+		if (reference->axes)
+			FREE(reference->axes);
+		FREE(reference);
+	}
 	return (ULONG)left;
-}
-static HRESULT STDMETHODCALLTYPE reference_face(IDWriteFontFaceReference *self, IDWriteFontFace3 **face)
-{
-	FontEntry *entry = ((Reference *)self)->entry;
-	IDWriteFont *font = make_font(entry, family_of_entry(entry));
-	HRESULT result;
-	if (!face)
-		return E_POINTER;
-	*face = NULL;
-	if (!font)
-		return E_OUTOFMEMORY;
-	result = IDWriteFont_CreateFontFace(font, (IDWriteFontFace **)face);
-	IDWriteFont_Release(font);
-	return result;
 }
 static HRESULT STDMETHODCALLTYPE reference_face_simulated(IDWriteFontFaceReference *self, DWRITE_FONT_SIMULATIONS simulations, IDWriteFontFace3 **face)
 {
-	return reference_face(self, face);
+	Reference *reference = (Reference *)self;
+	FaceData *data;
+	if (!face)
+		return E_POINTER;
+	*face = NULL;
+	if (!reference->entry)
+		return face_from_file(reference->file, reference->index, simulations, (IDWriteFontFace **)face);
+	if (!(data = face_data_for_entry(reference->entry)))
+		return DWRITE_E_FILENOTFOUND;
+	if (!(*face = (IDWriteFontFace3 *)make_face(data, reference->entry->file, simulations))) {
+		face_data_release(data);
+		return E_OUTOFMEMORY;
+	}
+	return S_OK;
 }
+static HRESULT STDMETHODCALLTYPE reference_face(IDWriteFontFaceReference *self, IDWriteFontFace3 **face)
+{
+	return reference_face_simulated(self, ((Reference *)self)->simulations, face);
+}
+/* Two references are equal when they name the same font, by its entry or by the same key of the same loader, with the same simulations. */
 static WINBOOL STDMETHODCALLTYPE reference_equals(IDWriteFontFaceReference *self, IDWriteFontFaceReference *other)
 {
-	return other && ((Reference *)other)->vtbl == ((Reference *)self)->vtbl && ((Reference *)other)->entry == ((Reference *)self)->entry;
+	Reference *one = (Reference *)self, *two = (Reference *)other;
+	if (!other || two->vtbl != one->vtbl || two->index != one->index || two->simulations != one->simulations)
+		return FALSE;
+	if (one->entry || two->entry)
+		return one->entry == two->entry;
+	return same_file(one->file, two->file);
 }
-static UINT32 STDMETHODCALLTYPE reference_index(IDWriteFontFaceReference *self) { return ((Reference *)self)->entry->index; }
-static DWRITE_FONT_SIMULATIONS STDMETHODCALLTYPE reference_simulations(IDWriteFontFaceReference *self) { return DWRITE_FONT_SIMULATIONS_NONE; }
+static UINT32 STDMETHODCALLTYPE reference_index(IDWriteFontFaceReference *self) { return ((Reference *)self)->index; }
+static DWRITE_FONT_SIMULATIONS STDMETHODCALLTYPE reference_simulations(IDWriteFontFaceReference *self) { return ((Reference *)self)->simulations; }
 static HRESULT STDMETHODCALLTYPE reference_file(IDWriteFontFaceReference *self, IDWriteFontFile **file)
 {
 	FontEntry *entry = ((Reference *)self)->entry;
 	if (!file)
 		return E_POINTER;
 	*file = NULL;
+	if (!entry) {
+		IDWriteFontFile_AddRef(((Reference *)self)->file);
+		*file = ((Reference *)self)->file;
+		return S_OK;
+	}
 	if (entry->file) {
 		IDWriteFontFile_AddRef(entry->file);
 		*file = entry->file;
@@ -2450,10 +2682,34 @@ static HRESULT STDMETHODCALLTYPE reference_file(IDWriteFontFaceReference *self, 
 	*file = make_file(entry->path, (UINT32)((wlen(entry->path) + 1) * sizeof(WCHAR)), get_system_loader());
 	return *file ? S_OK : E_OUTOFMEMORY;
 }
+/* A program's file answers its size and time through the stream its loader opens. */
+static IDWriteFontFileStream *stream_of(IDWriteFontFile *file)
+{
+	IDWriteFontFileLoader *loader = NULL;
+	IDWriteFontFileStream *stream = NULL;
+	const void *key = NULL;
+	UINT32 key_size = 0;
+	if (SUCCEEDED(IDWriteFontFile_GetReferenceKey(file, &key, &key_size)) && SUCCEEDED(IDWriteFontFile_GetLoader(file, &loader))) {
+		if (FAILED(IDWriteFontFileLoader_CreateStreamFromKey(loader, key, key_size, &stream)))
+			stream = NULL;
+		IDWriteFontFileLoader_Release(loader);
+	}
+	return stream;
+}
 static UINT64 STDMETHODCALLTYPE reference_file_size(IDWriteFontFaceReference *self)
 {
 	WIN32_FILE_ATTRIBUTE_DATA attributes;
 	FontEntry *entry = ((Reference *)self)->entry;
+	IDWriteFontFileStream *stream;
+	UINT64 size = 0;
+	if (!entry) {
+		if ((stream = stream_of(((Reference *)self)->file))) {
+			if (FAILED(IDWriteFontFileStream_GetFileSize(stream, &size)))
+				size = 0;
+			IDWriteFontFileStream_Release(stream);
+		}
+		return size;
+	}
 	if (!entry->path || !GetFileAttributesExW(entry->path, GetFileExInfoStandard, &attributes))
 		return 0;
 	return ((UINT64)attributes.nFileSizeHigh << 32) | attributes.nFileSizeLow;
@@ -2462,9 +2718,21 @@ static HRESULT STDMETHODCALLTYPE reference_file_time(IDWriteFontFaceReference *s
 {
 	WIN32_FILE_ATTRIBUTE_DATA attributes;
 	FontEntry *entry = ((Reference *)self)->entry;
+	IDWriteFontFileStream *stream;
+	UINT64 written = 0;
 	if (!time)
 		return E_POINTER;
 	memset(time, 0, sizeof(*time));
+	if (!entry) {
+		if ((stream = stream_of(((Reference *)self)->file))) {
+			if (SUCCEEDED(IDWriteFontFileStream_GetLastWriteTime(stream, &written))) {
+				time->dwLowDateTime = (DWORD)written;
+				time->dwHighDateTime = (DWORD)(written >> 32);
+			}
+			IDWriteFontFileStream_Release(stream);
+		}
+		return S_OK;
+	}
 	if (entry->path && GetFileAttributesExW(entry->path, GetFileExInfoStandard, &attributes))
 		*time = attributes.ftLastWriteTime;
 	return S_OK;
@@ -2476,13 +2744,29 @@ static HRESULT STDMETHODCALLTYPE reference_download_characters(IDWriteFontFaceRe
 static HRESULT STDMETHODCALLTYPE reference_download_glyphs(IDWriteFontFaceReference *self, const UINT16 *glyphs, UINT32 count) { return S_OK; }
 static HRESULT STDMETHODCALLTYPE reference_download_fragment(IDWriteFontFaceReference *self, UINT64 offset, UINT64 size) { return S_OK; }
 
-static void *Reference_table_[IDWriteFontFaceReference_methods];
+/* IDWriteFontFaceReference1 keeps the axis values the reference was made with. */
+static UINT32 STDMETHODCALLTYPE reference1_axis_count(IDWriteFontFaceReference *self) { return ((Reference *)self)->axis_count; }
+static HRESULT STDMETHODCALLTYPE reference1_axis_values(IDWriteFontFaceReference *self, DWRITE_FONT_AXIS_VALUE *values, UINT32 count)
+{
+	Reference *reference = (Reference *)self;
+	if (count < reference->axis_count)
+		return E_NOT_SUFFICIENT_BUFFER;
+	if (reference->axis_count)
+		memcpy(values, reference->axes, reference->axis_count * sizeof(*values));
+	return S_OK;
+}
 
-static IDWriteFontFaceReference *make_reference(FontEntry *entry)
+enum { Reference1_CreateFontFace = IDWriteFontFaceReference_methods, Reference1_GetFontAxisValueCount, Reference1_GetFontAxisValues, Reference1_methods };
+static void *Reference_table_[Reference1_methods];
+
+static IDWriteFontFaceReference *new_reference(FontEntry *entry, IDWriteFontFile *file, UINT32 index, DWRITE_FONT_SIMULATIONS simulations)
 {
 	Reference *reference;
 	if (!Reference_table_[0]) {
-		memcpy(Reference_table_, IDWriteFontFaceReference_table, sizeof(Reference_table_));
+		memcpy(Reference_table_, IDWriteFontFaceReference_table, sizeof(IDWriteFontFaceReference_table));
+		Reference_table_[Reference1_CreateFontFace] = (void *)reference_face;
+		Reference_table_[Reference1_GetFontAxisValueCount] = (void *)reference1_axis_count;
+		Reference_table_[Reference1_GetFontAxisValues] = (void *)reference1_axis_values;
 		Reference_table_[IDWriteFontFaceReference_QueryInterface] = (void *)reference_query;
 		Reference_table_[IDWriteFontFaceReference_AddRef] = (void *)reference_add_ref;
 		Reference_table_[IDWriteFontFaceReference_Release] = (void *)reference_release;
@@ -2507,7 +2791,129 @@ static IDWriteFontFaceReference *make_reference(FontEntry *entry)
 	reference->vtbl = (const IDWriteFontFaceReferenceVtbl *)Reference_table_;
 	reference->refs = 1;
 	reference->entry = entry;
+	reference->file = file;
+	if (file)
+		IDWriteFontFile_AddRef(file);
+	reference->index = index;
+	reference->simulations = simulations;
 	return (IDWriteFontFaceReference *)reference;
+}
+
+static IDWriteFontFaceReference *make_reference(FontEntry *entry) { return new_reference(entry, NULL, entry->index, DWRITE_FONT_SIMULATIONS_NONE); }
+/* A reference to a face of a program's file, with the axis values it is made with. */
+static HRESULT file_reference(IDWriteFontFile *file, UINT32 index, DWRITE_FONT_SIMULATIONS simulations, const DWRITE_FONT_AXIS_VALUE *values,
+	UINT32 count, IDWriteFontFaceReference1 **out)
+{
+	Reference *reference;
+	if (!out)
+		return E_POINTER;
+	*out = NULL;
+	if (!file || (count && !values) || (simulations & ~(DWRITE_FONT_SIMULATIONS_BOLD | DWRITE_FONT_SIMULATIONS_OBLIQUE)))
+		return E_INVALIDARG;
+	if (!(reference = (Reference *)new_reference(NULL, file, index, simulations)))
+		return E_OUTOFMEMORY;
+	if (count && !(reference->axes = ALLOC(count * sizeof(*values)))) {
+		reference_release((IDWriteFontFaceReference *)reference);
+		return E_OUTOFMEMORY;
+	}
+	if (count)
+		memcpy(reference->axes, values, count * sizeof(*values));
+	reference->axis_count = count;
+	*out = (IDWriteFontFaceReference1 *)reference;
+	return S_OK;
+}
+
+/* ---- font resources: one face of a file, before it is made with simulations and axis values ---- */
+typedef struct {
+	const IDWriteFontResourceVtbl *vtbl;
+	LONG refs;
+	IDWriteFontFile *file;
+	UINT32 index;
+} Resource;
+
+static HRESULT STDMETHODCALLTYPE resource_query(IDWriteFontResource *self, REFIID iid, void **out)
+{
+	if (!out)
+		return E_POINTER;
+	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontResource)) {
+		InterlockedIncrement(&((Resource *)self)->refs);
+		*out = self;
+		return S_OK;
+	}
+	*out = NULL;
+	return no_interface(iid);
+}
+static ULONG STDMETHODCALLTYPE resource_add_ref(IDWriteFontResource *self) { return (ULONG)InterlockedIncrement(&((Resource *)self)->refs); }
+static ULONG STDMETHODCALLTYPE resource_release(IDWriteFontResource *self)
+{
+	Resource *resource = (Resource *)self;
+	LONG left = InterlockedDecrement(&resource->refs);
+	if (!left) {
+		IDWriteFontFile_Release(resource->file);
+		FREE(resource);
+	}
+	return (ULONG)left;
+}
+static HRESULT STDMETHODCALLTYPE resource_file(IDWriteFontResource *self, IDWriteFontFile **file)
+{
+	IDWriteFontFile_AddRef(((Resource *)self)->file);
+	*file = ((Resource *)self)->file;
+	return S_OK;
+}
+static UINT32 STDMETHODCALLTYPE resource_index(IDWriteFontResource *self) { return ((Resource *)self)->index; }
+/* The host reads every font at its default instance, so a resource has no axes: what is asked of an axis is out of range. */
+static UINT32 STDMETHODCALLTYPE resource_axis_count(IDWriteFontResource *self) { return 0; }
+static HRESULT STDMETHODCALLTYPE resource_axis_values(IDWriteFontResource *self, void *values, UINT32 count) { return count ? E_INVALIDARG : S_OK; }
+static DWRITE_FONT_AXIS_ATTRIBUTES STDMETHODCALLTYPE resource_axis_attributes(IDWriteFontResource *self, UINT32 axis) { return DWRITE_FONT_AXIS_ATTRIBUTES_NONE; }
+static HRESULT STDMETHODCALLTYPE resource_axis_names(IDWriteFontResource *self, UINT32 axis, IDWriteLocalizedStrings **names)
+{
+	*names = NULL;
+	return E_INVALIDARG;
+}
+static UINT32 STDMETHODCALLTYPE resource_value_name_count(IDWriteFontResource *self, UINT32 axis) { return 0; }
+static HRESULT STDMETHODCALLTYPE resource_value_names(IDWriteFontResource *self, UINT32 axis, UINT32 value, DWRITE_FONT_AXIS_RANGE *range,
+	IDWriteLocalizedStrings **names)
+{
+	*names = NULL;
+	return E_INVALIDARG;
+}
+static WINBOOL STDMETHODCALLTYPE resource_has_variations(IDWriteFontResource *self) { return FALSE; }
+static HRESULT STDMETHODCALLTYPE resource_face(IDWriteFontResource *self, DWRITE_FONT_SIMULATIONS simulations, const DWRITE_FONT_AXIS_VALUE *values,
+	UINT32 count, IDWriteFontFace5 **face)
+{
+	if (!face)
+		return E_POINTER;
+	*face = NULL;
+	if (count && !values)
+		return E_INVALIDARG;
+	return face_from_file(((Resource *)self)->file, ((Resource *)self)->index, simulations, (IDWriteFontFace **)face);
+}
+static HRESULT STDMETHODCALLTYPE resource_reference(IDWriteFontResource *self, DWRITE_FONT_SIMULATIONS simulations, const DWRITE_FONT_AXIS_VALUE *values,
+	UINT32 count, IDWriteFontFaceReference1 **reference)
+{
+	return file_reference(((Resource *)self)->file, ((Resource *)self)->index, simulations, values, count, reference);
+}
+
+static void *Resource_table_[IDWriteFontResource_methods];
+
+static IDWriteFontResource *make_resource(IDWriteFontFile *file, UINT32 index)
+{
+	Resource *resource;
+	if (!Resource_table_[0]) {
+		void *methods[] = {(void *)resource_query, (void *)resource_add_ref, (void *)resource_release, (void *)resource_file, (void *)resource_index,
+			(void *)resource_axis_count, (void *)resource_axis_values, (void *)resource_axis_values, (void *)resource_axis_attributes,
+			(void *)resource_axis_names, (void *)resource_value_name_count, (void *)resource_value_names, (void *)resource_has_variations,
+			(void *)resource_face, (void *)resource_reference};
+		memcpy(Resource_table_, methods, sizeof(Resource_table_));
+	}
+	if (!(resource = ALLOC(sizeof(*resource))))
+		return NULL;
+	resource->vtbl = (const IDWriteFontResourceVtbl *)Resource_table_;
+	resource->refs = 1;
+	IDWriteFontFile_AddRef(file);
+	resource->file = file;
+	resource->index = index;
+	return (IDWriteFontResource *)resource;
 }
 
 /* ---- the sets ---- */
@@ -3702,7 +4108,7 @@ static HRESULT STDMETHODCALLTYPE fallback_query(IDWriteFontFallback *self, REFII
 {
 	if (!out)
 		return E_POINTER;
-	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFallback)) {
+	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFallback) || same_guid(iid, &IID_IDWriteFontFallback1)) {
 		*out = self;
 		return S_OK;
 	}
@@ -3761,17 +4167,45 @@ static HRESULT STDMETHODCALLTYPE fallback_map(IDWriteFontFallback *self, IDWrite
 	return *mapped_font ? S_OK : E_OUTOFMEMORY;
 }
 
-static void *Fallback_table_[IDWriteFontFallback_methods];
+/* IDWriteFontFallback1 maps by axis values: they stand for the weight, width and slope that the first mapping takes, and the font it finds
+   is given as its face. Both the system fallback and those a program builds answer it the same way. */
+static HRESULT STDMETHODCALLTYPE fallback1_map(IDWriteFontFallback *self, IDWriteTextAnalysisSource *source, UINT32 position, UINT32 length,
+	IDWriteFontCollection *collection, const WCHAR *base_name, const DWRITE_FONT_AXIS_VALUE *values, UINT32 count, UINT32 *mapped_length, FLOAT *scale,
+	IDWriteFontFace5 **face)
+{
+	DWRITE_FONT_WEIGHT weight;
+	DWRITE_FONT_STRETCH stretch;
+	DWRITE_FONT_STYLE style;
+	IDWriteFont *font = NULL;
+	HRESULT result;
+	if (!face)
+		return E_POINTER;
+	*face = NULL;
+	if (count && !values)
+		return E_INVALIDARG;
+	axis_style(values, count, &weight, &stretch, &style);
+	result = ((HRESULT (STDMETHODCALLTYPE *)(IDWriteFontFallback *, IDWriteTextAnalysisSource *, UINT32, UINT32, IDWriteFontCollection *, const WCHAR *,
+		DWRITE_FONT_WEIGHT, DWRITE_FONT_STYLE, DWRITE_FONT_STRETCH, UINT32 *, IDWriteFont **, FLOAT *))(*(void ***)self)[IDWriteFontFallback_MapCharacters])(
+		self, source, position, length, collection, base_name, weight, style, stretch, mapped_length, &font, scale);
+	if (FAILED(result) || !font)
+		return result;
+	result = IDWriteFont_CreateFontFace(font, (IDWriteFontFace **)face);
+	IDWriteFont_Release(font);
+	return result;
+}
+
+static void *Fallback_table_[IDWriteFontFallback1_methods];
 static IDWriteFontFallback fallback_object;
 
 static IDWriteFontFallback *get_fallback(void)
 {
 	if (!fallback_object.lpVtbl) {
-		memcpy(Fallback_table_, IDWriteFontFallback_table, sizeof(Fallback_table_));
+		memcpy(Fallback_table_, IDWriteFontFallback_table, sizeof(IDWriteFontFallback_table));
 		Fallback_table_[IDWriteFontFallback_QueryInterface] = (void *)fallback_query;
 		Fallback_table_[IDWriteFontFallback_AddRef] = (void *)fallback_add_ref;
 		Fallback_table_[IDWriteFontFallback_Release] = (void *)fallback_release;
 		Fallback_table_[IDWriteFontFallback_MapCharacters] = (void *)fallback_map;
+		Fallback_table_[IDWriteFontFallback1_IDWriteFontFallback1_MapCharacters] = (void *)fallback1_map;
 		fallback_object.lpVtbl = (IDWriteFontFallbackVtbl *)Fallback_table_;
 	}
 	return &fallback_object;
@@ -3861,7 +4295,7 @@ static HRESULT STDMETHODCALLTYPE built_query(IDWriteFontFallback *self, REFIID i
 {
 	if (!out)
 		return E_POINTER;
-	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFallback)) {
+	if (same_guid(iid, &IID_IUnknown) || same_guid(iid, &IID_IDWriteFontFallback) || same_guid(iid, &IID_IDWriteFontFallback1)) {
 		InterlockedIncrement(&((BuiltFallback *)self)->refs);
 		*out = self;
 		return S_OK;
@@ -3919,7 +4353,7 @@ static HRESULT STDMETHODCALLTYPE built_map(IDWriteFontFallback *self, IDWriteTex
 	return fallback_map(get_fallback(), source, position, length, collection, base_name, weight, style, stretch, mapped_length, mapped_font, scale);
 }
 
-static void *Built_table_[IDWriteFontFallback_methods];
+static void *Built_table_[IDWriteFontFallback1_methods];
 
 static HRESULT STDMETHODCALLTYPE builder_query(IDWriteFontFallbackBuilder *self, REFIID iid, void **out)
 {
@@ -4002,7 +4436,8 @@ static HRESULT STDMETHODCALLTYPE builder_create(IDWriteFontFallbackBuilder *self
 		return E_POINTER;
 	*out = NULL;
 	if (!Built_table_[0]) {
-		memcpy(Built_table_, IDWriteFontFallback_table, sizeof(Built_table_));
+		memcpy(Built_table_, IDWriteFontFallback_table, sizeof(IDWriteFontFallback_table));
+		Built_table_[IDWriteFontFallback1_IDWriteFontFallback1_MapCharacters] = (void *)fallback1_map;
 		Built_table_[IDWriteFontFallback_QueryInterface] = (void *)built_query;
 		Built_table_[IDWriteFontFallback_AddRef] = (void *)built_add_ref;
 		Built_table_[IDWriteFontFallback_Release] = (void *)built_release;
@@ -4130,24 +4565,10 @@ static HRESULT STDMETHODCALLTYPE factory_custom_file_reference(IDWriteFactory2 *
 static HRESULT STDMETHODCALLTYPE factory_create_face(IDWriteFactory2 *self, DWRITE_FONT_FACE_TYPE type, UINT32 count, IDWriteFontFile *const *files, UINT32 index,
 	DWRITE_FONT_SIMULATIONS simulations, IDWriteFontFace **face)
 {
-	FontBytes *file;
-	FaceData *data;
 	*face = NULL;
 	if (count != 1 || !files || !files[0])
 		return E_INVALIDARG;
-	file = font_bytes_of_file((FontFile *)files[0]);
-	if (!file)
-		return DWRITE_E_FILENOTFOUND;
-	data = face_data_create(file, index, NULL);
-	font_bytes_release(file);
-	if (!data)
-		return DWRITE_E_FILEFORMAT;
-	*face = make_face(data, files[0], simulations);
-	if (!*face) {
-		face_data_release(data);
-		return E_OUTOFMEMORY;
-	}
-	return S_OK;
+	return face_from_file(files[0], index, simulations, face);
 }
 static HRESULT STDMETHODCALLTYPE factory_rendering_params(IDWriteFactory2 *self, IDWriteRenderingParams **params)
 {
@@ -4173,6 +4594,66 @@ static HRESULT STDMETHODCALLTYPE factory_glyph_analysis(IDWriteFactory2 *self, c
 	DWRITE_RENDERING_MODE mode, DWRITE_MEASURING_MODE measuring, FLOAT origin_x, FLOAT origin_y, IDWriteGlyphRunAnalysis **analysis)
 {
 	return create_analysis(run, transform, mode, origin_x, origin_y, analysis);
+}
+/* The queue of fonts waiting to be downloaded, one for the process. Every font is on the disk, so the queue stays empty and a download
+ * has nothing to do; the listeners are kept by token only so that they can be taken away again. */
+#define QUEUE_LISTENERS 32
+static IDWriteFontDownloadListener *queue_listeners[QUEUE_LISTENERS];
+static SRWLOCK queue_lock = SRWLOCK_INIT;
+
+static HRESULT STDMETHODCALLTYPE queue_query(IDWriteFontDownloadQueue *self, REFIID iid, void **out)
+{
+	if (!out)
+		return E_POINTER;
+	*out = IsEqualIID(iid, &IID_IUnknown) || IsEqualIID(iid, &IID_IDWriteFontDownloadQueue) ? self : NULL;
+	return *out ? S_OK : E_NOINTERFACE;
+}
+static ULONG STDMETHODCALLTYPE queue_add_ref(IDWriteFontDownloadQueue *self) { return 2; }
+static ULONG STDMETHODCALLTYPE queue_release(IDWriteFontDownloadQueue *self) { return 1; }
+static HRESULT STDMETHODCALLTYPE queue_add_listener(IDWriteFontDownloadQueue *self, IDWriteFontDownloadListener *listener, UINT32 *token)
+{
+	UINT32 index;
+	if (!listener || !token)
+		return E_INVALIDARG;
+	AcquireSRWLockExclusive(&queue_lock);
+	for (index = 0; index < QUEUE_LISTENERS && queue_listeners[index]; ++index)
+		;
+	if (index < QUEUE_LISTENERS) {
+		IDWriteFontDownloadListener_AddRef(listener);
+		queue_listeners[index] = listener;
+	}
+	ReleaseSRWLockExclusive(&queue_lock);
+	*token = index;
+	return index < QUEUE_LISTENERS ? S_OK : E_OUTOFMEMORY;
+}
+static HRESULT STDMETHODCALLTYPE queue_remove_listener(IDWriteFontDownloadQueue *self, UINT32 token)
+{
+	IDWriteFontDownloadListener *listener = NULL;
+	AcquireSRWLockExclusive(&queue_lock);
+	if (token < QUEUE_LISTENERS) {
+		listener = queue_listeners[token];
+		queue_listeners[token] = NULL;
+	}
+	ReleaseSRWLockExclusive(&queue_lock);
+	if (!listener)
+		return E_INVALIDARG;
+	IDWriteFontDownloadListener_Release(listener);
+	return S_OK;
+}
+static WINBOOL STDMETHODCALLTYPE queue_is_empty(IDWriteFontDownloadQueue *self) { return TRUE; }
+static HRESULT STDMETHODCALLTYPE queue_begin(IDWriteFontDownloadQueue *self, IUnknown *context) { return S_FALSE; }
+static HRESULT STDMETHODCALLTYPE queue_cancel(IDWriteFontDownloadQueue *self) { return S_OK; }
+static UINT64 STDMETHODCALLTYPE queue_generation(IDWriteFontDownloadQueue *self) { return 0; }
+static const IDWriteFontDownloadQueueVtbl queue_vtbl = {queue_query, queue_add_ref, queue_release, queue_add_listener, queue_remove_listener,
+	queue_is_empty, queue_begin, queue_cancel, queue_generation};
+static IDWriteFontDownloadQueue download_queue = {(IDWriteFontDownloadQueueVtbl *)&queue_vtbl};
+
+static HRESULT STDMETHODCALLTYPE factory3_download_queue(IDWriteFactory2 *self, IDWriteFontDownloadQueue **queue)
+{
+	if (!queue)
+		return E_INVALIDARG;
+	*queue = &download_queue;
+	return S_OK;
 }
 /* No end-user defined characters are installed; the collection of them is there and holds no family. */
 static HRESULT STDMETHODCALLTYPE factory1_eudc(IDWriteFactory2 *self, IDWriteFontCollection **collection, WINBOOL update)
@@ -4307,6 +4788,91 @@ static HRESULT STDMETHODCALLTYPE factory6_system_set(IDWriteFactory2 *self, WINB
 {
 	return factory3_system_set(self, set);
 }
+/* The system collection in either family model; every font is local, so with downloadable fonts it is the same. The collection answers
+   as IDWriteFontCollection2 and IDWriteFontCollection3 alike, so the newer factory's call is this one too. */
+static HRESULT STDMETHODCALLTYPE factory6_GetSystemFontCollection(IDWriteFactory2 *self, WINBOOL downloadable, DWRITE_FONT_FAMILY_MODEL model,
+	IDWriteFontCollection2 **collection)
+{
+	if (!collection)
+		return E_POINTER;
+	*collection = NULL;
+	if (model != DWRITE_FONT_FAMILY_MODEL_TYPOGRAPHIC && model != DWRITE_FONT_FAMILY_MODEL_WEIGHT_STRETCH_STYLE)
+		return E_INVALIDARG;
+	*collection = (IDWriteFontCollection2 *)get_model_collection(model);
+	return S_OK;
+}
+#define factory7_GetSystemFontCollection factory6_GetSystemFontCollection
+
+/* A text format asked for by axis values: its fonts are chosen by the weight, width and slope they stand for, and it keeps the values. */
+static HRESULT STDMETHODCALLTYPE factory6_CreateTextFormat(IDWriteFactory2 *self, const WCHAR *family, IDWriteFontCollection *collection,
+	const DWRITE_FONT_AXIS_VALUE *values, UINT32 count, FLOAT size, const WCHAR *locale, IDWriteTextFormat3 **format)
+{
+	DWRITE_FONT_WEIGHT weight;
+	DWRITE_FONT_STRETCH stretch;
+	DWRITE_FONT_STYLE style;
+	HRESULT result;
+	if (!format)
+		return E_POINTER;
+	*format = NULL;
+	if (count && !values)
+		return E_INVALIDARG;
+	axis_style(values, count, &weight, &stretch, &style);
+	if (FAILED(result = factory_create_format(self, family, collection, weight, style, stretch, size, locale, (IDWriteTextFormat **)format)))
+		return result;
+	if (count && FAILED(result = f3_set_axes((IDWriteTextLayout *)*format, values, count))) {
+		IDWriteTextFormat3_Release(*format);
+		*format = NULL;
+	}
+	return result;
+}
+
+/* References to a program's font file, by the file or by its path, and a resource for one of its faces. */
+static HRESULT STDMETHODCALLTYPE factory3_file_face_reference(IDWriteFactory2 *self, IDWriteFontFile *file, UINT32 index, DWRITE_FONT_SIMULATIONS simulations,
+	IDWriteFontFaceReference **reference)
+{
+	return file_reference(file, index, simulations, NULL, 0, (IDWriteFontFaceReference1 **)reference);
+}
+static HRESULT STDMETHODCALLTYPE factory3_path_face_reference(IDWriteFactory2 *self, const WCHAR *path, const FILETIME *time, UINT32 index,
+	DWRITE_FONT_SIMULATIONS simulations, IDWriteFontFaceReference **reference)
+{
+	IDWriteFontFile *file = NULL;
+	HRESULT result;
+	if (!reference)
+		return E_POINTER;
+	*reference = NULL;
+	if (FAILED(result = factory_file_reference(self, path, time, &file)))
+		return result;
+	result = file_reference(file, index, simulations, NULL, 0, (IDWriteFontFaceReference1 **)reference);
+	IDWriteFontFile_Release(file);
+	return result;
+}
+static HRESULT STDMETHODCALLTYPE factory6_CreateFontFaceReference(IDWriteFactory2 *self, IDWriteFontFile *file, UINT32 index, DWRITE_FONT_SIMULATIONS simulations,
+	const DWRITE_FONT_AXIS_VALUE *values, UINT32 count, IDWriteFontFaceReference1 **reference)
+{
+	return file_reference(file, index, simulations, values, count, reference);
+}
+static HRESULT STDMETHODCALLTYPE factory6_CreateFontResource(IDWriteFactory2 *self, IDWriteFontFile *file, UINT32 index, IDWriteFontResource **resource)
+{
+	WINBOOL supported = FALSE;
+	DWRITE_FONT_FILE_TYPE file_type;
+	DWRITE_FONT_FACE_TYPE face_type;
+	UINT32 faces = 0;
+	HRESULT result;
+	if (!resource)
+		return E_POINTER;
+	*resource = NULL;
+	if (!file)
+		return E_INVALIDARG;
+	/* A resource is of a face the file has. */
+	if (FAILED(result = IDWriteFontFile_Analyze(file, &supported, &file_type, &face_type, &faces)))
+		return result;
+	if (!supported)
+		return DWRITE_E_FILEFORMAT;
+	if (index >= faces)
+		return E_INVALIDARG;
+	*resource = make_resource(file, index);
+	return *resource ? S_OK : E_OUTOFMEMORY;
+}
 #define FACTORY_STUB(version, method) \
 	static HRESULT STDMETHODCALLTYPE factory##version##_##method(IDWriteFactory2 *self) { return unimplemented("IDWriteFactory" #version, #method); }
 FACTORY_STUB(4, ComputeGlyphOrigins)
@@ -4314,13 +4880,8 @@ FACTORY_STUB(5, CreateFontSetBuilder)
 FACTORY_STUB(5, CreateInMemoryFontFileLoader)
 FACTORY_STUB(5, CreateHttpFontFileLoader)
 FACTORY_STUB(5, UnpackFontFile)
-FACTORY_STUB(6, CreateFontFaceReference)
-FACTORY_STUB(6, CreateFontResource)
-FACTORY_STUB(6, GetSystemFontCollection)
 FACTORY_STUB(6, CreateFontCollectionFromFontSet)
 FACTORY_STUB(6, CreateFontSetBuilder)
-FACTORY_STUB(6, CreateTextFormat)
-FACTORY_STUB(7, GetSystemFontCollection)
 #undef FACTORY_STUB
 
 /* The table holds every factory version's methods: the first are those of the earlier interfaces, the rest report themselves unimplemented. */
@@ -4375,6 +4936,9 @@ static HRESULT create_factory(REFIID iid, IUnknown **out)
 		Factory_table_[IDWriteFactory2_GetSystemFontFallback] = (void *)factory2_fallback;
 		Factory_table_[IDWriteFactory2_CreateFontFallbackBuilder] = (void *)factory2_fallback_builder;
 		Factory_table_[IDWriteFactory3_GetSystemFontSet] = (void *)factory3_system_set;
+		Factory_table_[IDWriteFactory3_GetFontDownloadQueue] = (void *)factory3_download_queue;
+		Factory_table_[IDWriteFactory3_CreateFontFaceReference_] = (void *)factory3_file_face_reference;
+		Factory_table_[IDWriteFactory3_CreateFontFaceReference] = (void *)factory3_path_face_reference;
 		Factory_table_[IDWriteFactory3_IDWriteFactory3_GetSystemFontCollection] = (void *)factory3_system_collection;
 		Factory_table_[IDWriteFactory2_TranslateColorGlyphRun] = (void *)factory2_color_run;
 		Factory_table_[IDWriteFactory2_IDWriteFactory2_CreateCustomRenderingParams] = (void *)factory2_custom_params;
