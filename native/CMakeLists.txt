@@ -8819,6 +8819,20 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                         $<TARGET_FILE:raven> ${core_window_swap_chain_client} ${RAVEN_DXVK_PE64_DIR} ${CMAKE_CURRENT_BINARY_DIR}/core-window-swap-chain)
                     set_tests_properties(native_core_window_swap_chain PROPERTIES TIMEOUT 180 RESOURCE_LOCK raven_compositor
                         PASS_REGULAR_EXPRESSION "Native entry returned 0 " ENVIRONMENT "${RAVEN_VULKAN_ICD};${RAVEN_LSAN}")
+                    if(RAVEN_MINGW32 AND RAVEN_DXVK_PE32_DIR AND EXISTS ${RAVEN_DXVK_PE32_DIR}/d3d11.dll)
+                        set(core_window_swap_chain_client32 ${CMAKE_CURRENT_BINARY_DIR}/core-window-swap-chain32.exe)
+                        add_custom_command(OUTPUT ${core_window_swap_chain_client32}
+                            COMMAND ${RAVEN_MINGW32} -nostdlib -O1 -fno-builtin -fno-stack-protector -DSWAP_CHAIN
+                                -Wl,--entry,_raven_entry,--no-insert-timestamp
+                                -o ${core_window_swap_chain_client32} ${PROJECT_SOURCE_DIR}/testdata/native_loader/core_window_client.c
+                                -lruntimeobject -luser32 -lkernel32 -lgcc
+                            DEPENDS ${PROJECT_SOURCE_DIR}/testdata/native_loader/core_window_client.c VERBATIM)
+                        add_custom_target(core_window_swap_chain_fixture32 ALL DEPENDS ${core_window_swap_chain_client32} twinapi_component)
+                        add_test(NAME native_core_window_swap_chain_x32 COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/native-wayland-run.py
+                            $<TARGET_FILE:raven> ${core_window_swap_chain_client32} ${RAVEN_DXVK_PE32_DIR} ${CMAKE_CURRENT_BINARY_DIR}/core-window-swap-chain32)
+                        set_tests_properties(native_core_window_swap_chain_x32 PROPERTIES TIMEOUT 180 RESOURCE_LOCK raven_compositor
+                            PASS_REGULAR_EXPRESSION "Native entry returned 0 " ENVIRONMENT "${RAVEN_VULKAN_ICD};${RAVEN_LSAN}")
+                    endif()
                 endif()
                 add_test(NAME native_d3d11_deferred COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/native-d3d11.py
                     $<TARGET_FILE:raven> ${RAVEN_TESTDATA_DIR}/d3d11/deferred.exe ${RAVEN_DXVK_PE64_DIR}
