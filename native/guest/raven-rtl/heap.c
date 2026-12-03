@@ -16,8 +16,8 @@
 #define SEGMENT_MINIMUM ((SIZE_T)1024 * 1024)
 #define SEGMENT_MAXIMUM ((SIZE_T)64 * 1024 * 1024)
 #define COMMIT_STEP ((SIZE_T)64 * 1024)
-/* Blocks from this size up are mapped on their own and return to the system when freed. */
-#define LARGE_MINIMUM ((SIZE_T)512 * 1024)
+/* The classic x64 NT heap uses a dedicated mapping once a block reaches this size. */
+#define LARGE_MINIMUM ((SIZE_T)0xfe000)
 
 enum chunk_state { state_free = 0x5a, state_busy = 0xb5, state_large = 0xc3 };
 
@@ -96,10 +96,11 @@ static void bin_insert(heap *owner, chunk *block)
 {
 	unsigned bin = bin_of(block->units);
 	free_links *head = &owner->bins[bin], *links = (free_links *)(block + 1);
-	links->next = head->next;
-	links->previous = head;
-	head->next->previous = links;
-	head->next = links;
+	/* Reuse the oldest free chunk among blocks in the bin. */
+	links->previous = head->previous;
+	links->next = head;
+	head->previous->next = links;
+	head->previous = links;
 	owner->bin_bits[bin / 64] |= 1ull << (bin % 64);
 }
 

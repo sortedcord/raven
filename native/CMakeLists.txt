@@ -4268,6 +4268,25 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
             add_test(NAME native_task_memory COMMAND raven --run-process --execution=native --stdio=inherit ${TASK_MEMORY_CLIENT})
             set_tests_properties(native_task_memory PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "task allocator checks passed")
         endif()
+        if(RAVEN_RTL_COMPONENT_PATH AND RAVEN_MINGW32)
+            foreach(width 64 32)
+                set(heap_reuse_compiler ${RAVEN_MINGW64})
+                set(heap_reuse_entry raven_entry)
+                if(width EQUAL 32)
+                    set(heap_reuse_compiler ${RAVEN_MINGW32})
+                    set(heap_reuse_entry _raven_entry)
+                endif()
+                set(heap_reuse_client ${CMAKE_CURRENT_BINARY_DIR}/heap-reuse${width}.exe)
+                add_custom_command(OUTPUT ${heap_reuse_client}
+                    COMMAND ${heap_reuse_compiler} -O1 -nostdlib -fno-builtin -fno-stack-protector
+                        -Wl,--entry,${heap_reuse_entry},--no-insert-timestamp -o ${heap_reuse_client}
+                        ${PROJECT_SOURCE_DIR}/testdata/native_loader/heap_reuse_client.c -lkernel32
+                    DEPENDS ${PROJECT_SOURCE_DIR}/testdata/native_loader/heap_reuse_client.c VERBATIM)
+                add_custom_target(heap_reuse_fixture${width} ALL DEPENDS ${heap_reuse_client})
+                add_test(NAME native_heap_reuse_x${width} COMMAND raven --run-process --execution=native ${heap_reuse_client})
+                set_tests_properties(native_heap_reuse_x${width} PROPERTIES TIMEOUT 20 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+            endforeach()
+        endif()
         if(PNG_FOUND AND RAVEN_WINDRES)
             set(DESKTOP_FIXTURES ${CMAKE_CURRENT_BINARY_DIR}/desktop-fixtures)
             add_custom_command(OUTPUT ${DESKTOP_FIXTURES}/client.exe ${DESKTOP_FIXTURES}/icons.dll

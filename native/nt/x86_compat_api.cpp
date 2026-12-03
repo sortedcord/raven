@@ -24,7 +24,9 @@ constexpr std::array<std::pair<std::string_view, uint32_t>, 34> compat_exports{{
 	{"ExitWindowsEx", 2}, {"RealizePalette", 1},
 }};
 
-constexpr uint64_t process_heap_handle = 0x00150000, executable_heap_handle = 0x00160000, heap_region = 1 << 20, large_block = 256 << 10, header = 16;
+constexpr uint64_t process_heap_handle = 0x00150000, executable_heap_handle = 0x00160000, heap_region = 1 << 20, header = 16;
+// The x86 classic heap uses dedicated mappings from 508 KiB; this is the last 16-byte class in the shared arena.
+constexpr uint32_t large_block = 0x7f000 - 16;
 constexpr size_t slot_bytes = 2048, slot_count = 4;
 
 uint32_t read_word(const std::vector<uint8_t> &bytes, size_t offset)
@@ -157,6 +159,8 @@ uint32_t NativeX86Compat::block_size(uint64_t address) const
 
 uint64_t NativeX86Compat::heap_alloc(uint32_t size, bool zero, bool executable)
 {
+	if (size > UINT32_MAX - 15)
+		return 0;
 	const uint32_t payload = (std::max<uint32_t>(size, 1) + 15) & ~uint32_t(15);
 	const int protection = PROT_READ | PROT_WRITE | (executable ? PROT_EXEC : 0);
 	// The header holds the payload size and the arena the block goes back to.
@@ -173,8 +177,8 @@ uint64_t NativeX86Compat::heap_alloc(uint32_t size, bool zero, bool executable)
 	auto &list = arena.free_blocks[payload];
 	uint64_t address = 0;
 	if (!list.empty()) {
-		address = list.back();
-		list.pop_back();
+		address = list.front();
+		list.pop_front();
 		if (zero)
 			process.write_memory(address, std::vector<uint8_t>(payload));
 		return address;
@@ -339,6 +343,11 @@ bool NativeX86Compat::dispatch(std::string_view name)
 			return true;
 		}
 		const auto fresh = heap_alloc(size, args[1] & 0x8, uint32_t(args[0]) == executable_heap_handle);
+		if (!fresh) {
+			environment.set_last_error(8);
+			process.return_api(0);
+			return true;
+		}
 		process.write_memory(fresh, process.read_memory(args[2], std::min(old_size, size)));
 		if (global)
 			global_release(args[2]);

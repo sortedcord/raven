@@ -4,6 +4,7 @@
 #include "desktop/windows.h"
 #include "environment.h"
 
+#include <deque>
 #include <map>
 #include <vector>
 
@@ -39,7 +40,7 @@ private:
 	// Free blocks by payload size, and the bump region new blocks are cut from: one arena for the process heap and every heap made like
 	// it, one whose memory runs code for the heaps made with HEAP_CREATE_ENABLE_EXECUTE.
 	struct Arena {
-		std::map<uint32_t, std::vector<uint64_t>> free_blocks;
+		std::map<uint32_t, std::deque<uint64_t>> free_blocks;
 		uint64_t region = 0, region_left = 0;
 	};
 	Arena arenas[2];
