@@ -51,6 +51,7 @@ typedef struct mf_object {
 	union {
 		IMFMediaType media_type;
 		IMFSample sample;
+		IMFAttributes attribute_store;
 	};
 	LONG ref;
 	/* Guards the attributes and the sample fields. A temporary object that never leaves one call has none. */
@@ -692,6 +693,30 @@ static HRESULT WINAPI prefix##_CopyAllItems(iface_type *self, IMFAttributes *des
 
 ATTRIBUTE_WRAPPERS(type, IMFMediaType, object_from_type(self))
 ATTRIBUTE_WRAPPERS(sample, IMFSample, object_from_sample(self))
+ATTRIBUTE_WRAPPERS(store, IMFAttributes, (mf_object *)self)
+
+static HRESULT WINAPI store_QueryInterface(IMFAttributes *self, REFIID iid, void **out)
+{
+	if (!out)
+		return E_POINTER;
+	*out = NULL;
+	if (!guid_equal(iid, &IID_IUnknown) && !guid_equal(iid, &IID_IMFAttributes))
+		return E_NOINTERFACE;
+	*out = self;
+	object_addref((mf_object *)self);
+	return S_OK;
+}
+
+static ULONG WINAPI store_AddRef(IMFAttributes *self) { return object_addref((mf_object *)self); }
+static ULONG WINAPI store_Release(IMFAttributes *self) { return object_release((mf_object *)self); }
+
+static IMFAttributesVtbl attribute_store_vtable = {
+	store_QueryInterface, store_AddRef, store_Release,
+	store_GetItem, store_GetItemType, store_CompareItem, store_Compare, store_GetUINT32, store_GetUINT64, store_GetDouble, store_GetGUID,
+	store_GetStringLength, store_GetString, store_GetAllocatedString, store_GetBlobSize, store_GetBlob, store_GetAllocatedBlob, store_GetUnknown,
+	store_SetItem, store_DeleteItem, store_DeleteAllItems, store_SetUINT32, store_SetUINT64, store_SetDouble, store_SetGUID, store_SetString,
+	store_SetBlob, store_SetUnknown, store_LockStore, store_UnlockStore, store_GetCount, store_GetItemByIndex, store_CopyAllItems
+};
 
 static HRESULT WINAPI type_QueryInterface(IMFMediaType *self, REFIID iid, void **out)
 {
@@ -1166,6 +1191,29 @@ static mf_object *create_object(void)
 		InitializeCriticalSection(&object->lock);
 	}
 	return object;
+}
+
+__declspec(dllexport) HRESULT WINAPI MFCreateAttributes(IMFAttributes **attributes, UINT32 capacity)
+{
+	if (!attributes)
+		return E_POINTER;
+	*attributes = NULL;
+	if (capacity > SIZE_MAX / sizeof(attribute))
+		return E_OUTOFMEMORY;
+	mf_object *object = create_object();
+	if (!object)
+		return E_OUTOFMEMORY;
+	if (capacity) {
+		object->attributes = LocalAlloc(LMEM_FIXED, (size_t)capacity * sizeof(attribute));
+		if (!object->attributes) {
+			object_release(object);
+			return E_OUTOFMEMORY;
+		}
+		object->attribute_capacity = capacity;
+	}
+	object->attribute_store.lpVtbl = &attribute_store_vtable;
+	*attributes = &object->attribute_store;
+	return S_OK;
 }
 
 __declspec(dllexport) HRESULT WINAPI MFCreateSample(IMFSample **sample)

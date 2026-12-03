@@ -42,6 +42,19 @@ int raven_entry(void)
 	if (!AvRevertMmThreadCharacteristics(task))
 		return 4;
 
+	IMFAttributes *attributes = NULL, *copy = NULL;
+	UINT32 items = 1, subtype = 0;
+	if (MFCreateAttributes(&attributes, 1) != S_OK || !attributes || MFCreateAttributes(&copy, 0) != S_OK || !copy ||
+		IMFAttributes_GetCount(attributes, &items) != S_OK || items || IMFAttributes_GetCount(copy, &items) != S_OK || items)
+		return 62;
+	if (IMFAttributes_SetUINT32(attributes, &mf_mt_subtype, 42) != S_OK ||
+		IMFAttributes_SetGUID(attributes, &mf_audio_channel_mask, &media_type_audio) != S_OK ||
+		IMFAttributes_CopyAllItems(attributes, copy) != S_OK || IMFAttributes_GetCount(copy, &items) != S_OK || items != 2 ||
+		IMFAttributes_GetUINT32(copy, &mf_mt_subtype, &subtype) != S_OK || subtype != 42)
+		return 63;
+	IMFAttributes_Release(copy);
+	IMFAttributes_Release(attributes);
+
 	IMFSample *sample = NULL;
 	if (FAILED(MFCreateSample(&sample)) || !sample)
 		return 5;
