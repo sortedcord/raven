@@ -51,6 +51,14 @@ FRAMEWORK = """<?xml version="1.0" encoding="utf-8"?>
   </Properties>
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" /></Dependencies>
   <Resources><Resource Language="en-us" /></Resources>
+  <Extensions>
+    <Extension Category="windows.activatableClass.inProcessServer">
+      <InProcessServer>
+        <Path>raven-framework.dll</Path>
+        <ActivatableClass ActivatableClassId="Raven.Test.LocalComponent" ThreadingModel="both" />
+      </InProcessServer>
+    </Extension>
+  </Extensions>
 </Package>
 """
 TYPES = b"""<?xml version="1.0" encoding="utf-8"?>

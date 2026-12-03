@@ -1099,6 +1099,17 @@ static int check_package(void)
 		LoadPackagedLibrary(L"C:\\Windows\\System32\\kernel32.dll", 0) || GetLastError() != ERROR_INVALID_PARAMETER ||
 		LoadPackagedLibrary(L"..\\raven-framework.dll", 0) || GetLastError() != ERROR_INVALID_PARAMETER)
 		return 52;
+	/* The framework's package manifest also declares a WinRT class; no Win32 manifest registers it. */
+	void *class_name = string(L"Raven.Test.LocalComponent"), *class_result = NULL;
+	object *component = NULL;
+	if (RoActivateInstance(class_name, &component) != S_OK || !component)
+		return 54;
+	if (METHOD(component, 4, HRESULT (WINAPI *)(object *, void **))(component, &class_result) != S_OK ||
+		lstrcmpW(WindowsGetStringRawBuffer(class_name, NULL), WindowsGetStringRawBuffer(class_result, NULL)))
+		return 55;
+	WindowsDeleteString(class_result);
+	WindowsDeleteString(class_name);
+	METHOD(component, 2, release_method)(component);
 	/* LocalState under the user's local data, named so, and writable through its path. */
 	object *folder = NULL;
 	length = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);

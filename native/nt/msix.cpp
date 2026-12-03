@@ -617,6 +617,55 @@ std::vector<std::filesystem::path> msix_package_graph(const NativePrefix &prefix
 	return graph;
 }
 
+// Package extensions register WinRT servers independently of a program's Win32 activation context. Search only the
+// current process's package graph, and load a declared DLL from the package that declared it.
+std::optional<std::u16string> msix_winrt_library(const NativePaths &paths, std::string_view name)
+{
+#ifdef RAVEN_OPENSSL
+	for (const auto &folder : paths.package_folders()) {
+		const auto resolved = paths.resolve(folder + u"\\AppxManifest.xml");
+		const auto manifest = resolved && resolved->exists ? read_text_file(resolved->host) : std::nullopt;
+		if (!manifest)
+			continue;
+		std::string_view xml(*manifest);
+		std::vector<std::string_view> parents;
+		bool extension = false;
+		std::u16string library;
+		while (auto tag = next_tag(xml)) {
+			if (tag->closing) {
+				if (parents.empty() || parents.back() != tag->name)
+					break;
+				if (parents.size() == 3)
+					extension = false;
+				if (parents.size() == 4)
+					library.clear();
+				parents.pop_back();
+				continue;
+			}
+			if (parents.size() == 2 && parents[0] == "Package" && parents[1] == "Extensions" && tag->name == "Extension")
+				extension = !tag->empty && attribute(*tag, "Category") == "windows.activatableClass.inProcessServer";
+			if (extension && parents.size() == 4 && parents[2] == "Extension" && parents[3] == "InProcessServer") {
+				if (tag->name == "Path" && !tag->empty) {
+					auto value = xml.substr(0, xml.find('<'));
+					constexpr std::string_view whitespace = " \t\r\n";
+					value.remove_prefix(std::min(value.size(), value.find_first_not_of(whitespace)));
+					value = value.substr(0, value.find_last_not_of(whitespace) + 1);
+					library = from_utf8(unescape_xml(value));
+				} else if (tag->name == "ActivatableClass" && attribute(*tag, "ActivatableClassId") == name) {
+					if (!relative_file(library))
+						return std::u16string();
+					std::replace(library.begin(), library.end(), u'/', u'\\');
+					return folder + u"\\" + library;
+				}
+			}
+			if (!tag->empty)
+				parents.push_back(tag->name);
+		}
+	}
+#endif
+	return std::nullopt;
+}
+
 // What GetCurrentPackageInfo reports of an installed package from its manifest: PACKAGE_PROPERTY_FRAMEWORK, _RESOURCE, or _OPTIONAL
 // for a package that names the main package it belongs to.
 static uint32_t package_properties(const std::filesystem::path &folder)

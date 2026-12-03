@@ -1,4 +1,5 @@
 #include "actctx.h"
+#include "msix.h"
 #include "text.h"
 #include "pe/resources.h"
 
@@ -643,10 +644,13 @@ void register_actctx_api(ApiRegistry &registry, KernelContext &context)
 	contexts.attach(context);
 	context.threads.add_end_listener([&contexts](uint32_t thread) { contexts.clear_thread(thread); });
 	const auto thread = [&context] { return context.threads.current_id(); };
-	registry.add("RavenWinRTClassLibrary", 3, [&contexts, thread](ApiCall &call) {
+	registry.add("RavenWinRTClassLibrary", 3, [&contexts, &context, thread](ApiCall &call) {
 		if (!call[0])
 			return;
-		const auto path = contexts.winrt_library(contexts.current(thread()), to_utf8(call.wide(call[0], 512)));
+		const auto name = to_utf8(call.wide(call[0], 512));
+		auto path = contexts.winrt_library(contexts.current(thread()), name);
+		if (!path)
+			path = msix_winrt_library(context.paths, name);
 		if (!path)
 			return;
 		if (path->empty()) {
