@@ -27,6 +27,152 @@ struct updater {
 	WCHAR aumid[MAX_PATH];
 };
 
+#define MAX_TILE_RECORDS 5
+#define MAX_TILE_BYTES (1024 * 1024)
+
+/* One bounded binary registry value per AUMID: queue settings followed by its oldest-to-newest records. */
+struct tile_header { DWORD enabled, count; };
+struct tile_record { INT64 expires; DWORD xml_bytes, tag_bytes; };
+struct tile_entry { struct tile_record record; const BYTE *data; };
+
+enum tile_operation { TILE_UPDATE, TILE_CLEAR, TILE_QUEUE };
+
+static INT64 current_time(void)
+{
+	FILETIME now;
+	GetSystemTimeAsFileTime(&now);
+	const ULARGE_INTEGER time = {{now.dwLowDateTime, now.dwHighDateTime}};
+	return (INT64)time.QuadPart;
+}
+
+static LONG read_tiles(const WCHAR *aumid, struct tile_header *header, struct tile_entry *entries, BYTE **storage)
+{
+	DWORD bytes = 0;
+	LONG error = RegGetValueW(HKEY_CURRENT_USER, tile_key, aumid, RRF_RT_REG_BINARY, NULL, NULL, &bytes);
+	if (error == ERROR_FILE_NOT_FOUND)
+		return ERROR_SUCCESS;
+	if (error)
+		return error;
+	if (bytes < sizeof *header || bytes > sizeof *header + MAX_TILE_RECORDS * (sizeof(struct tile_record) + MAX_TILE_BYTES))
+		return ERROR_INVALID_DATA;
+	*storage = ALLOC(bytes);
+	if (!*storage)
+		return ERROR_OUTOFMEMORY;
+	error = RegGetValueW(HKEY_CURRENT_USER, tile_key, aumid, RRF_RT_REG_BINARY, NULL, *storage, &bytes);
+	if (error)
+		return error;
+	if (bytes < sizeof *header)
+		return ERROR_INVALID_DATA;
+	CopyMemory(header, *storage, sizeof *header);
+	if (header->enabled > 1 || header->count > (header->enabled ? MAX_TILE_RECORDS : 1))
+		return ERROR_INVALID_DATA;
+	DWORD at = sizeof *header;
+	const INT64 now = current_time();
+	DWORD kept = 0;
+	for (DWORD i = 0; i < header->count; ++i) {
+		struct tile_record record;
+		if (sizeof record > bytes - at)
+			return ERROR_INVALID_DATA;
+		CopyMemory(&record, *storage + at, sizeof record);
+		at += sizeof record;
+		if (record.xml_bytes < sizeof(WCHAR) || ((record.xml_bytes | record.tag_bytes) & 1) ||
+			record.xml_bytes > MAX_TILE_BYTES || record.tag_bytes > MAX_TILE_BYTES - record.xml_bytes ||
+			record.xml_bytes + record.tag_bytes > bytes - at)
+			return ERROR_INVALID_DATA;
+		if (!record.expires || record.expires > now)
+			entries[kept++] = (struct tile_entry){record, *storage + at};
+		at += record.xml_bytes + record.tag_bytes;
+	}
+	header->count = kept;
+	return at == bytes ? ERROR_SUCCESS : ERROR_INVALID_DATA;
+}
+
+static LONG write_tiles(const WCHAR *aumid, struct tile_header header, const struct tile_entry *entries)
+{
+	if (!header.count && !header.enabled) {
+		HKEY key;
+		LONG error = RegOpenKeyExW(HKEY_CURRENT_USER, tile_key, 0, KEY_SET_VALUE, &key);
+		if (!error) {
+			error = RegDeleteValueW(key, aumid);
+			RegCloseKey(key);
+		}
+		return error == ERROR_FILE_NOT_FOUND ? ERROR_SUCCESS : error;
+	}
+	DWORD size = sizeof header;
+	for (DWORD i = 0; i < header.count; ++i)
+		size += sizeof(struct tile_record) + entries[i].record.xml_bytes + entries[i].record.tag_bytes;
+	BYTE *storage = ALLOC(size);
+	if (!storage)
+		return ERROR_OUTOFMEMORY;
+	CopyMemory(storage, &header, sizeof header);
+	BYTE *at = storage + sizeof header;
+	for (DWORD i = 0; i < header.count; ++i) {
+		const struct tile_record record = entries[i].record;
+		const DWORD bytes = record.xml_bytes + record.tag_bytes;
+		CopyMemory(at, &record, sizeof record);
+		CopyMemory(at + sizeof record, entries[i].data, bytes);
+		at += sizeof record + bytes;
+	}
+	const LONG error = RegSetKeyValueW(HKEY_CURRENT_USER, tile_key, aumid, REG_BINARY, storage, size);
+	FREE(storage);
+	return error;
+}
+
+static HRESULT change_tiles(void *iface, enum tile_operation operation, boolean enabled, const struct tile_entry *entry)
+{
+	const struct updater *self = (const struct updater *)owner(iface);
+	WCHAR mutex_name[MAX_PATH + 24] = L"Local\\Raven.Tile.";
+	lstrcatW(mutex_name, self->aumid);
+	HANDLE mutex = CreateMutexW(NULL, FALSE, mutex_name);
+	if (!mutex)
+		return HRESULT_FROM_WIN32(GetLastError());
+	const DWORD wait = WaitForSingleObject(mutex, INFINITE);
+	if (wait != WAIT_OBJECT_0 && wait != WAIT_ABANDONED) {
+		const DWORD error = GetLastError();
+		CloseHandle(mutex);
+		return HRESULT_FROM_WIN32(error);
+	}
+	struct tile_header header = {0};
+	struct tile_entry entries[MAX_TILE_RECORDS];
+	BYTE *storage = NULL;
+	LONG error = read_tiles(self->aumid, &header, entries, &storage);
+	if (!error) {
+		if (operation == TILE_CLEAR) {
+			header.count = 0;
+		} else if (operation == TILE_QUEUE) {
+			header.enabled = !!enabled;
+			if (!header.enabled && header.count > 1) {
+				entries[0] = entries[header.count - 1];
+				header.count = 1;
+			}
+		} else if (!header.enabled) {
+			entries[0] = *entry;
+			header.count = 1;
+		} else {
+			DWORD slot = 0;
+			for (; slot < header.count; ++slot) {
+				const struct tile_entry *prior = &entries[slot];
+				if (entry->record.tag_bytes && prior->record.tag_bytes == entry->record.tag_bytes &&
+					!memcmp(prior->data + prior->record.xml_bytes, entry->data + entry->record.xml_bytes, entry->record.tag_bytes))
+					break;
+			}
+			if (slot == MAX_TILE_RECORDS) {
+				for (DWORD i = 1; i < MAX_TILE_RECORDS; ++i)
+					entries[i - 1] = entries[i];
+				--slot;
+			}
+			entries[slot] = *entry;
+			if (slot == header.count)
+				++header.count;
+		}
+		error = write_tiles(self->aumid, header, entries);
+	}
+	FREE(storage);
+	ReleaseMutex(mutex);
+	CloseHandle(mutex);
+	return HRESULT_FROM_WIN32(error);
+}
+
 static void destroy_tile(struct object *base)
 {
 	struct tile *self = (struct tile *)base;
@@ -126,7 +272,7 @@ static const struct face_iid tile_class_iids[] = {{&iid_factory, 0}, {&iid_tile_
 static const struct kind tile_class_kind = {"TileNotification", L"Windows.UI.Notifications.TileNotification", tile_class_iids, NULL};
 struct object tile_notification_class = {{tile_class_table.slots, tile_factory_table.slots}, &tile_class_kind, 1};
 
-/* Store a snapshot: the expiry as a Windows DateTime (0 means no explicit expiry), then the terminated UTF-16 tile XML. */
+/* Store a snapshot of the tile XML, expiration and optional tag. */
 static HRESULT WINAPI updater_update(void *iface, void *notification)
 {
 	if (!notification || method(notification, 0) != (void *)object_query || owner(notification)->kind != &tile_kind)
@@ -139,13 +285,8 @@ static HRESULT WINAPI updater_update(void *iface, void *notification)
 	release(expiration);
 	if (FAILED(result))
 		return result;
-	if (expires) {
-		FILETIME now;
-		GetSystemTimeAsFileTime(&now);
-		const ULARGE_INTEGER time = {{now.dwLowDateTime, now.dwHighDateTime}};
-		if (expires <= (INT64)time.QuadPart)
-			return S_OK;
-	}
+	if (expires && expires <= current_time())
+		return S_OK;
 	BSTR binding = NULL;
 	UINT32 count = 0;
 	result = xml_selected_texts(tile->content, L"/tile/visual/binding", &binding, 1, &count);
@@ -161,37 +302,40 @@ static HRESULT WINAPI updater_update(void *iface, void *notification)
 	release(serializer);
 	if (FAILED(result))
 		return result;
-	UINT32 length = 0;
+	HSTRING tag = NULL;
+	result = tile_tag(notification, &tag);
+	if (FAILED(result)) {
+		WindowsDeleteString(xml);
+		return result;
+	}
+	UINT32 length = 0, tag_length = 0;
 	const WCHAR *text = WindowsGetStringRawBuffer(xml, &length);
-	if (length > (MAXDWORD - sizeof expires) / sizeof(WCHAR) - 1) {
+	const WCHAR *tag_text = WindowsGetStringRawBuffer(tag, &tag_length);
+	if (length >= MAX_TILE_BYTES / sizeof(WCHAR) || tag_length > MAX_TILE_BYTES / sizeof(WCHAR) - length - 1) {
+		WindowsDeleteString(tag);
 		WindowsDeleteString(xml);
 		return E_INVALIDARG;
 	}
-	const DWORD bytes = (length + 1) * sizeof(WCHAR);
-	BYTE *record = ALLOC(sizeof expires + bytes);
-	if (!record) {
+	const DWORD xml_bytes = (length + 1) * sizeof(WCHAR), tag_bytes = tag_length * sizeof(WCHAR);
+	BYTE *data = ALLOC(xml_bytes + tag_bytes);
+	if (!data) {
+		WindowsDeleteString(tag);
 		WindowsDeleteString(xml);
 		return E_OUTOFMEMORY;
 	}
-	CopyMemory(record, &expires, sizeof expires);
-	CopyMemory(record + sizeof expires, text, bytes);
-	const struct updater *self = (const struct updater *)owner(iface);
-	const LONG error = RegSetKeyValueW(HKEY_CURRENT_USER, tile_key, self->aumid, REG_BINARY, record, sizeof expires + bytes);
-	FREE(record);
+	CopyMemory(data, text, xml_bytes);
+	CopyMemory(data + xml_bytes, tag_text, tag_bytes);
+	const struct tile_entry entry = {{expires, xml_bytes, tag_bytes}, data};
+	result = change_tiles(iface, TILE_UPDATE, FALSE, &entry);
+	FREE(data);
+	WindowsDeleteString(tag);
 	WindowsDeleteString(xml);
-	return HRESULT_FROM_WIN32(error);
+	return result;
 }
 
 static HRESULT WINAPI updater_clear(void *iface)
 {
-	const struct updater *self = (const struct updater *)owner(iface);
-	HKEY key;
-	LONG error = RegOpenKeyExW(HKEY_CURRENT_USER, tile_key, 0, KEY_SET_VALUE, &key);
-	if (!error) {
-		error = RegDeleteValueW(key, self->aumid);
-		RegCloseKey(key);
-	}
-	return error == ERROR_FILE_NOT_FOUND ? S_OK : HRESULT_FROM_WIN32(error);
+	return change_tiles(iface, TILE_CLEAR, FALSE, NULL);
 }
 
 static HRESULT WINAPI updater_setting(void *iface, INT32 *out)
@@ -202,7 +346,7 @@ static HRESULT WINAPI updater_setting(void *iface, INT32 *out)
 	return S_OK;
 }
 
-static HRESULT WINAPI updater_queue(void *iface, boolean enable) { return missing("TileUpdater.EnableNotificationQueue"); }
+static HRESULT WINAPI updater_queue(void *iface, boolean enable) { return change_tiles(iface, TILE_QUEUE, enable, NULL); }
 static HRESULT WINAPI updater_add(void *iface, void *tile) { return missing("TileUpdater.AddToSchedule"); }
 static HRESULT WINAPI updater_remove(void *iface, void *tile) { return missing("TileUpdater.RemoveFromSchedule"); }
 static HRESULT WINAPI updater_scheduled(void *iface, void **out) { if (out) *out = NULL; return missing("TileUpdater.GetScheduledTileNotifications"); }

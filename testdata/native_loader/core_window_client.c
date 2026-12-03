@@ -1131,15 +1131,43 @@ static int check_package(void)
 	WCHAR tile_aumid[ARRAYSIZE(family) + 8];
 	lstrcpyW(tile_aumid, family);
 	lstrcatW(tile_aumid, L"!View");
-	struct { INT64 expires; WCHAR text[256]; } tile_record;
+	struct { DWORD enabled, count; INT64 expires; DWORD xml_bytes, tag_bytes; WCHAR text[1024]; } tile_record;
 	const WCHAR tile_key[] = L"Software\\Raven\\Tiles";
 	DWORD bytes = sizeof tile_record;
 	if (RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, &tile_record, &bytes) != ERROR_SUCCESS ||
-		bytes < sizeof tile_record.expires + 2 * sizeof(WCHAR) || tile_record.expires || !tile_record.text[0])
+		bytes < 26 || tile_record.enabled || tile_record.count != 1 || tile_record.expires || !tile_record.text[0])
 		return 59;
 	if (METHOD(updater, 7, HRESULT (WINAPI *)(object *))(updater) != S_OK || METHOD(updater, 7, HRESULT (WINAPI *)(object *))(updater) != S_OK ||
 		RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, NULL, &bytes) != ERROR_FILE_NOT_FOUND)
 		return 58;
+	if (METHOD(updater, 8, HRESULT (WINAPI *)(object *, BYTE))(updater, TRUE) != S_OK)
+		return 73;
+	for (WCHAR label = L'A'; label <= L'F'; ++label) {
+		WCHAR value[] = {label, 0};
+		void *tag = string(value);
+		if (METHOD(notification, 9, HRESULT (WINAPI *)(object *, void *))(notification, tag) != S_OK ||
+			METHOD(updater, 6, HRESULT (WINAPI *)(object *, object *))(updater, notification) != S_OK)
+			return 74;
+		WindowsDeleteString(tag);
+	}
+	void *tag = string(L"B");
+	if (METHOD(notification, 9, HRESULT (WINAPI *)(object *, void *))(notification, tag) != S_OK ||
+		METHOD(updater, 6, HRESULT (WINAPI *)(object *, object *))(updater, notification) != S_OK)
+		return 75;
+	WindowsDeleteString(tag);
+	bytes = sizeof tile_record;
+	if (RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, &tile_record, &bytes) != ERROR_SUCCESS ||
+		tile_record.enabled != 1 || tile_record.count != 5 || tile_record.tag_bytes != sizeof(WCHAR) ||
+		tile_record.xml_bytes >= sizeof tile_record.text || tile_record.text[tile_record.xml_bytes / sizeof(WCHAR)] != L'B')
+		return 76;
+	bytes = sizeof tile_record;
+	if (METHOD(updater, 7, HRESULT (WINAPI *)(object *))(updater) != S_OK ||
+		RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, &tile_record, &bytes) != ERROR_SUCCESS ||
+		bytes != 2 * sizeof(DWORD) || tile_record.enabled != 1 || tile_record.count)
+		return 77;
+	if (METHOD(updater, 8, HRESULT (WINAPI *)(object *, BYTE))(updater, FALSE) != S_OK ||
+		RegGetValueW(HKEY_CURRENT_USER, tile_key, tile_aumid, RRF_RT_REG_BINARY, NULL, NULL, &bytes) != ERROR_FILE_NOT_FOUND)
+		return 78;
 	for (object **held = (object *[]){notification, xml, updater, notification_factory, manager}, **end = held + 5; held < end; ++held)
 		METHOD(*held, 2, release_method)(*held);
 	/* LocalState under the user's local data, named so, and writable through its path. */
