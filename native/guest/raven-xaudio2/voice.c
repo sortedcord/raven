@@ -43,7 +43,7 @@ static void nearest(DWORD speaker, DWORD *left, DWORD *right)
 
 static void default_matrix(const voice *from, const voice *to, float *matrix)
 {
-	const UINT32 sources = from->channels, targets = to->channels;
+	const UINT32 sources = from->out_channels, targets = to->channels;
 	memset(matrix, 0, sources * targets * sizeof *matrix);
 	for (UINT32 source = 0; source < sources; ++source) {
 		DWORD speaker = 0, left, right;
@@ -108,7 +108,7 @@ HRESULT voice_set_outputs(voice *self, const XAUDIO2_VOICE_SENDS *sends)
 	for (UINT32 index = 0; index < sends->SendCount; ++index) {
 		voice *target = voice_from(sends->pSends[index].pOutputVoice);
 		made[index].target = target;
-		made[index].matrix = HeapAlloc(GetProcessHeap(), 0, self->channels * target->channels * sizeof(float));
+		made[index].matrix = HeapAlloc(GetProcessHeap(), 0, self->out_channels * target->channels * sizeof(float));
 		if (!made[index].matrix) {
 			while (index--)
 				HeapFree(GetProcessHeap(), 0, made[index].matrix);
@@ -154,22 +154,6 @@ static HRESULT WINAPI voice_outputs(IXAudio2Voice *iface, const XAUDIO2_VOICE_SE
 	LOCKED(result = voice_set_outputs(self, sends));
 	return result;
 }
-
-static HRESULT WINAPI voice_effects(IXAudio2Voice *iface, const XAUDIO2_EFFECT_CHAIN *chain)
-{
-	return chain && chain->EffectCount ? E_NOTIMPL : S_OK;
-}
-
-static HRESULT WINAPI voice_enable(IXAudio2Voice *iface, UINT32 index, UINT32 operation_set) { return E_INVALIDARG; }
-static HRESULT WINAPI voice_disable(IXAudio2Voice *iface, UINT32 index, UINT32 operation_set) { return E_INVALIDARG; }
-static void WINAPI voice_effect_state(IXAudio2Voice *iface, UINT32 index, BOOL *enabled) { if (enabled) *enabled = FALSE; }
-
-static HRESULT WINAPI voice_set_effect(IXAudio2Voice *iface, UINT32 index, const void *parameters, UINT32 size, UINT32 operation_set)
-{
-	return E_INVALIDARG;
-}
-
-static HRESULT WINAPI voice_get_effect(IXAudio2Voice *iface, UINT32 index, void *parameters, UINT32 size) { return E_INVALIDARG; }
 
 /* The filter of a voice made without XAUDIO2_VOICE_USEFILTER cannot be set, and reads as the default one. */
 static HRESULT WINAPI voice_set_filter(IXAudio2Voice *iface, const XAUDIO2_FILTER_PARAMETERS *parameters, UINT32 operation_set)
@@ -223,7 +207,7 @@ static void WINAPI voice_get_volume(IXAudio2Voice *iface, float *out)
 static HRESULT WINAPI voice_set_channels(IXAudio2Voice *iface, UINT32 channels, const float *volumes, UINT32 operation_set)
 {
 	SELF;
-	if (channels != self->channels || !volumes)
+	if (channels != self->out_channels || !volumes)
 		return E_INVALIDARG;
 	for (UINT32 index = 0; index < channels; ++index)
 		if (volumes[index] != volumes[index] || volumes[index] < -XAUDIO2_MAX_VOLUME_LEVEL || volumes[index] > XAUDIO2_MAX_VOLUME_LEVEL)
@@ -235,7 +219,7 @@ static HRESULT WINAPI voice_set_channels(IXAudio2Voice *iface, UINT32 channels, 
 static void WINAPI voice_get_channels(IXAudio2Voice *iface, UINT32 channels, float *out)
 {
 	SELF;
-	if (out && channels == self->channels)
+	if (out && channels == self->out_channels)
 		LOCKED(memcpy(out, self->channel_volumes, channels * sizeof *out));
 }
 
@@ -248,7 +232,7 @@ static HRESULT WINAPI voice_set_matrix(IXAudio2Voice *iface, IXAudio2Voice *targ
 		return E_INVALIDARG;
 	EnterCriticalSection(&owner->lock);
 	send *found = send_for(self, target);
-	if (!found || sources != self->channels || targets != found->target->channels)
+	if (!found || sources != self->out_channels || targets != found->target->channels)
 		result = E_INVALIDARG;
 	else
 		memcpy(found->matrix, matrix, sources * targets * sizeof *matrix);
@@ -261,7 +245,7 @@ static void WINAPI voice_get_matrix(IXAudio2Voice *iface, IXAudio2Voice *target,
 	SELF;
 	EnterCriticalSection(&owner->lock);
 	const send *found = send_for(self, target);
-	if (found && matrix && sources == self->channels && targets == found->target->channels)
+	if (found && matrix && sources == self->out_channels && targets == found->target->channels)
 		memcpy(matrix, found->matrix, sources * targets * sizeof *matrix);
 	LeaveCriticalSection(&owner->lock);
 }
@@ -296,8 +280,8 @@ static HRESULT WINAPI mastering_mask(IXAudio2MasteringVoice *iface, DWORD *out)
 	return S_OK;
 }
 
-#define VOICE_METHODS (void *)voice_details, (void *)voice_outputs, (void *)voice_effects, (void *)voice_enable, (void *)voice_disable, \
-	(void *)voice_effect_state, (void *)voice_set_effect, (void *)voice_get_effect, (void *)voice_set_filter, (void *)voice_get_filter, \
+#define VOICE_METHODS (void *)voice_details, (void *)voice_outputs, (void *)effect_chain, (void *)effect_enable, (void *)effect_disable, \
+	(void *)effect_state, (void *)effect_set_parameters, (void *)effect_get_parameters, (void *)voice_set_filter, (void *)voice_get_filter, \
 	(void *)voice_set_output_filter, (void *)voice_get_output_filter, (void *)voice_set_volume, (void *)voice_get_volume, \
 	(void *)voice_set_channels, (void *)voice_get_channels, (void *)voice_set_matrix, (void *)voice_get_matrix, (void *)voice_destroy
 
@@ -306,8 +290,17 @@ static const IXAudio2MasteringVoiceVtbl mastering_vtbl = {VOICE_METHODS, masteri
 const IXAudio2SourceVoiceVtbl source_voice_vtbl = {VOICE_METHODS, source_start, source_stop, source_submit, source_flush,
 	source_discontinuity, source_exit_loop, source_state, source_set_ratio, source_get_ratio, source_set_rate};
 
+UINT32 voice_processing_rate(const voice *self, const XAUDIO2_VOICE_SENDS *sends)
+{
+	if (self->kind != SOURCE_VOICE)
+		return self->rate;
+	if (sends && sends->SendCount && sends->pSends && sends->pSends[0].pOutputVoice)
+		return voice_from(sends->pSends[0].pOutputVoice)->rate;
+	return self->sends ? self->outputs[0].target->rate : self->engine->mastering->rate;
+}
+
 HRESULT voice_create(engine *owner, enum voice_kind kind, UINT32 channels, UINT32 rate, DWORD mask, UINT32 flags, UINT32 stage,
-	const XAUDIO2_VOICE_SENDS *sends, voice **out)
+	const XAUDIO2_VOICE_SENDS *sends, const XAUDIO2_EFFECT_CHAIN *effects, voice **out)
 {
 	static const XAUDIO2_FILTER_PARAMETERS passing = {LowPassFilter, XAUDIO2_MAX_FILTER_FREQUENCY, XAUDIO2_DEFAULT_FILTER_ONEOVERQ};
 	if (!channels || channels > XAUDIO2_MAX_AUDIO_CHANNELS || rate < XAUDIO2_MIN_SAMPLE_RATE || rate > XAUDIO2_MAX_SAMPLE_RATE)
@@ -319,7 +312,7 @@ HRESULT voice_create(engine *owner, enum voice_kind kind, UINT32 channels, UINT3
 		(void *)&mastering_vtbl;
 	self->kind = kind;
 	self->engine = owner;
-	self->channels = channels;
+	self->channels = self->out_channels = channels;
 	self->rate = rate;
 	self->flags = flags;
 	self->stage = stage;
@@ -328,13 +321,18 @@ HRESULT voice_create(engine *owner, enum voice_kind kind, UINT32 channels, UINT3
 	self->filter = passing;
 	/* The frames of one quantum at this voice's rate. */
 	self->input_frames = (rate + XAUDIO2_QUANTUM_DENOMINATOR - 1) / XAUDIO2_QUANTUM_DENOMINATOR;
-	self->channel_volumes = HeapAlloc(GetProcessHeap(), 0, channels * sizeof(float));
+	HRESULT result = effects_set(self, effects, voice_processing_rate(self, sends), TRUE);
+	if (FAILED(result)) {
+		HeapFree(GetProcessHeap(), 0, self);
+		return result;
+	}
+	self->channel_volumes = HeapAlloc(GetProcessHeap(), 0, self->out_channels * sizeof(float));
 	self->filter_state = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, channels * 2 * sizeof(float));
 	self->last = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, channels * 2 * sizeof(float));
 	self->input = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, channels * self->input_frames * sizeof(float));
-	HRESULT result = self->channel_volumes && self->filter_state && self->last && self->input ? S_OK : E_OUTOFMEMORY;
+	result = self->channel_volumes && self->filter_state && self->last && self->input ? S_OK : E_OUTOFMEMORY;
 	if (SUCCEEDED(result)) {
-		for (UINT32 index = 0; index < channels; ++index)
+		for (UINT32 index = 0; index < self->out_channels; ++index)
 			self->channel_volumes[index] = 1;
 		self->next = owner->voices;
 		owner->voices = self;
@@ -357,6 +355,9 @@ void voice_free(voice *self)
 	for (UINT32 index = 0; index < self->sends; ++index)
 		HeapFree(GetProcessHeap(), 0, self->outputs[index].matrix);
 	HeapFree(GetProcessHeap(), 0, self->outputs);
+	effects_free(self);
+	for (UINT32 index = 0; index < self->count; ++index)
+		HeapFree(GetProcessHeap(), 0, self->queue[(self->head + index) % XAUDIO2_MAX_QUEUED_BUFFERS].decoded);
 	HeapFree(GetProcessHeap(), 0, self->channel_volumes);
 	HeapFree(GetProcessHeap(), 0, self->filter_state);
 	HeapFree(GetProcessHeap(), 0, self->last);

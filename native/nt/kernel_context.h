@@ -8,6 +8,7 @@
 #include "paths.h"
 #include "completion_port.h"
 #include "pipe.h"
+#include "session.h"
 #include "threads.h"
 #include "unload_trace.h"
 #include <array>
@@ -90,9 +91,6 @@ struct KernelContext {
 	std::shared_ptr<UnloadTrace> unloads = std::make_shared<UnloadTrace>();
 };
 
-// Guest processes share one interactive session.
-inline constexpr uint32_t native_session_id = 1;
-
 // Windows FILETIME ticks are 100 ns units since 1601-01-01.
 inline constexpr uint64_t filetime_epoch_offset = 11644473600ULL * 10000000ULL;
 // The performance counter in 100 ns units: the host's monotonic clock, as QueryPerformanceCounter reports it.
@@ -130,6 +128,8 @@ void register_schannel_api(ApiRegistry &registry, KernelContext &context);
 void register_child_process_api(ApiRegistry &registry, KernelContext &context);
 void register_winsock_api(ApiRegistry &registry, KernelContext &context);
 void register_alpc_api(ApiRegistry &registry, KernelContext &context);
+// The display driver thunks of gdi32: GPU resources shared between devices by global and NT handles (d3dkmt_api.cpp).
+void register_d3dkmt_api(ApiRegistry &registry, KernelContext &context);
 // WinINet's synchronous HTTP client over host sockets and the host's OpenSSL.
 void register_wininet_api(ApiRegistry &registry, KernelContext &context);
 // SetFileCompletionNotificationModes for a socket handle or an AFD endpoint; false when the handle is neither.
@@ -160,6 +160,7 @@ void register_shader_service(ApiRegistry &registry, KernelContext &context);
 void register_audio_service(ApiRegistry &registry, KernelContext &context);
 // The waits and wakes on the words of the memory the program that started the runtime shares with the Windows program (link.h).
 void register_link_service(ApiRegistry &registry, KernelContext &context);
+void register_wma_service(ApiRegistry &registry);
 // An installed font family as GDI enumerates it: the face closest to regular, and the scripts and code pages its OS/2 table claims.
 struct InstalledFamily {
 	std::u16string name;
@@ -177,7 +178,7 @@ void register_canvas_service(ApiRegistry &registry, KernelContext &context);
 // Starts the program an application name or command line names, looked up the way Windows does; null with the Windows error otherwise.
 std::shared_ptr<class ProcessObject> start_program(KernelContext &context, const std::u16string &application, const std::u16string &line,
 	const std::u16string &directory, const int (&standard)[3], const std::u16string &environment, int *gate, uint32_t &error,
-	std::vector<InheritedHandle> inherited = {}, std::u16string_view app_user_model_id = {});
+	std::vector<InheritedHandle> inherited = {}, std::u16string_view app_user_model_id = {}, std::u16string_view activation_uri = {});
 // Puts a child process into a job; false with the Windows error otherwise.
 bool assign_to_job(KernelContext &context, uint64_t job, const std::shared_ptr<class ProcessObject> &process, uint32_t &error);
 // Runs the user APCs queued to the current thread, oldest first, as an alertable wait does before it ends with WAIT_IO_COMPLETION; true

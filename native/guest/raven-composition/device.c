@@ -24,11 +24,6 @@ static const WCHAR dcomp_device_name[] = L"DirectComposition.Device";
 	static HRESULT STDMETHODCALLTYPE face##_##method(void *self, DWORD a, DWORD b) { return unimplemented(#face, #method); }
 #define STUB3(face, method) \
 	static HRESULT STDMETHODCALLTYPE face##_##method(void *self, DWORD a, DWORD b, DWORD c) { return unimplemented(#face, #method); }
-#define STUB5(face, method) \
-	static HRESULT STDMETHODCALLTYPE face##_##method(void *self, DWORD a, DWORD b, DWORD c, DWORD d, DWORD e) \
-	{ \
-		return unimplemented(#face, #method); \
-	}
 
 struct dcomp_device {
 	struct node node;
@@ -102,11 +97,8 @@ static HRESULT STDMETHODCALLTYPE dcomp_device_CheckDeviceState(void *iface, BOOL
 	return S_OK;
 }
 
-STUB5(dcomp_device, CreateSurface)
-STUB5(dcomp_device, CreateVirtualSurface)
 STUB2(dcomp_device, CreateSurfaceFromHandle)
 STUB2(dcomp_device, CreateSurfaceFromHwnd)
-STUB2(dcomp_device, CreateSurfaceFactory)
 STUB1(dcomp_device, CreateTranslateTransform)
 STUB1(dcomp_device, CreateScaleTransform)
 STUB1(dcomp_device, CreateRotateTransform)
@@ -124,6 +116,11 @@ STUB1(dcomp_device, CreateAnimation)
 
 static HRESULT STDMETHODCALLTYPE dcomp_device_CreateTargetForHwnd(void *iface, HWND window, BOOL topmost, void **out);
 static HRESULT STDMETHODCALLTYPE dcomp_device_CreateVisual(void *iface, void **out);
+static HRESULT STDMETHODCALLTYPE dcomp_device_CreateSurfaceFactory(void *iface, IUnknown *rendering, void **out);
+static HRESULT STDMETHODCALLTYPE dcomp_device_CreateSurface(void *iface, UINT width, UINT height, DXGI_FORMAT format, DXGI_ALPHA_MODE alpha,
+	void **out);
+static HRESULT STDMETHODCALLTYPE dcomp_device_CreateVirtualSurface(void *iface, UINT width, UINT height, DXGI_FORMAT format,
+	DXGI_ALPHA_MODE alpha, void **out);
 
 /* The methods both devices share, from Commit on, then those of the desktop device. */
 static void build_device_tables(void)

@@ -10,7 +10,8 @@
  * - Windows.UI.Core.CoreWindow: a top-level window, hidden until the app activates it, whose messages become the window's events: size,
  *   visibility, activation, keys and characters, the mouse as a pointer, and closing. Bounds and positions are in device-independent
  *   pixels, as the window's DPI makes them. The window's handle is what ICoreWindowInterop gives. The visibility, activation and size
- *   that showing the window in Activate causes are raised once the dispatcher next processes events, after Activate has returned.
+ *   notifications caused by Activate are queued for the dispatcher. Later notifications of these kinds wait behind them until they
+ *   have been delivered.
  * - Windows.UI.Core.CoreDispatcher: the message loop of the window's thread, which runs work posted to it in order with the window's own
  *   messages, and stops when the window is closed; its AcceleratorKeyActivated sees each key message before the window does.
  * - Windows.UI.Core.CoreCursor: a system cursor by its type, which the window shows while the pointer is over it; no cursor hides it.
@@ -56,6 +57,10 @@ static const IID iid_activated = {0xcf651713, 0xcd08, 0x4fd8, {0xb6, 0x97, 0xa2,
 static const IID iid_launch_activated = {0xfbc93e26, 0xa14a, 0x4b4f, {0x82, 0xb0, 0x33, 0xbe, 0xd9, 0x20, 0xaf, 0x52}};
 static const IID iid_prelaunch_activated = {0x0c44717b, 0x19f7, 0x48d6, {0xb0, 0x46, 0xcf, 0x22, 0x82, 0x6e, 0xaa, 0x74}};
 static const IID iid_view_activated = {0x930cef4b, 0xb829, 0x40fc, {0x88, 0xf4, 0x85, 0x13, 0xe8, 0xa6, 0x47, 0x38}};
+static const IID iid_protocol_activated = {0x6095f4dd, 0xb7c0, 0x46ab, {0x81, 0xfe, 0xd9, 0x0f, 0x36, 0xd0, 0x0d, 0x24}};
+
+/* The address the app was started with through a protocol its package declares; 15700 when it was not. */
+__declspec(dllimport) LONG WINAPI RavenActivationUri(UINT32 *length, WCHAR *address);
 static const IID iid_display_statics = {0xc6a02a6c, 0xd452, 0x44dc, {0xba, 0x07, 0x96, 0xf3, 0xc6, 0xad, 0xf9, 0xd1}};
 static const IID iid_display = {0xbed112ae, 0xadc3, 0x4dc9, {0xae, 0x65, 0x85, 0x1f, 0x4d, 0x7d, 0x47, 0x99}};
 static const IID iid_display2 = {0x4dcd0021, 0xfad1, 0x4b8e, {0x8e, 0xdf, 0x77, 0x58, 0x87, 0xb8, 0xbf, 0x19}};
@@ -111,8 +116,7 @@ typedef HRESULT (WINAPI *plain_handler)(void *handler);
 typedef HRESULT (WINAPI *one_argument_handler)(void *handler, void *argument);
 typedef HRESULT (WINAPI *action_handler)(void *handler, void *action, INT32 status);
 
-/* The pixels of the window's DPI in device-independent pixels, of which there are 96 to an inch. */
-static FLOAT dips(HWND window, LONG pixels)
+static UINT window_dpi(HWND window)
 {
 	static UINT (WINAPI *dpi_for_window)(HWND);
 	static BOOL looked;
@@ -121,8 +125,11 @@ static FLOAT dips(HWND window, LONG pixels)
 		looked = TRUE;
 	}
 	const UINT dpi = dpi_for_window && window ? dpi_for_window(window) : 96;
-	return (FLOAT)pixels * 96.0f / (FLOAT)(dpi ? dpi : 96);
+	return dpi ? dpi : 96;
 }
+
+/* The pixels of the window's DPI in device-independent pixels, of which there are 96 to an inch. */
+static FLOAT dips(HWND window, LONG pixels) { return (FLOAT)pixels * 96.0f / (FLOAT)window_dpi(window); }
 
 static UINT32 key_modifiers(void)
 {
@@ -317,8 +324,7 @@ struct window {
 	IUnknown *cursor;
 	INT32 flow_direction;
 	BOOL closed, pointer_inside, activated;
-	/* Inside Activate: the window's events wait for the dispatcher. */
-	UINT32 activating;
+	UINT32 activating, pending_notifications;
 	UINT32 frame;
 	BYTE buttons;
 	struct handlers activated_handlers, automation, character, closed_handlers, input_enabled, key_down, key_up, capture_lost, entered,
@@ -336,7 +342,7 @@ struct view {
 	struct handlers activated, hosted_closing;
 };
 
-static UINT run_message, activate_message, deferred_message;
+static UINT run_message, activate_message, notification_message;
 static DWORD current_thread;
 static struct view *current_view;
 
@@ -489,25 +495,50 @@ static struct arguments *new_arguments(const struct kind *kind, const void *cons
 		2);
 }
 
-/* Raises an event of the window with arguments made for it, and answers whether a handler marked them handled. The events that showing
- * the window causes inside Activate (its visibility, activation and size) wait for the dispatcher to process events, as on Windows,
- * where the app's handlers hear of them once the call that activated the window has returned: they are posted to the window, with
- * their arguments, and raised from there. */
+/* Raises an event of the window with arguments made for it, and answers whether a handler marked them handled. */
 static BOOL raise(struct window *self, struct handlers *list, struct arguments *arguments)
 {
 	if (!arguments)
 		return FALSE;
-	if (self->activating && self->handle && (list == &self->visibility || list == &self->activated_handlers || list == &self->size_changed)) {
-		const WPARAM which = list == &self->visibility ? 0 : list == &self->activated_handlers ? 1 : 2;
-		if (PostMessageW(self->handle, deferred_message, which, (LPARAM)arguments))
-			return FALSE;
-	}
 	reference(face_of(&self->base, 0));
 	handlers_raise(list, face_of(&self->base, 0), face_of(&arguments->base, 0));
 	const BOOL handled = arguments->handled;
 	release(face_of(&arguments->base, 0));
 	release(face_of(&self->base, 0));
 	return handled;
+}
+
+/* Whether sent by user32 or queued by Activate, a notification carries only values. WM_SIZE also carries the DPI at the time of
+ * the resize, so a queued size remains in the same device-independent units even if the window's DPI changes before dispatch. */
+static void raise_window_notification(struct window *self, WPARAM notification, LPARAM value)
+{
+	struct arguments *arguments;
+	switch (LOWORD(notification)) {
+	case WM_SIZE: {
+		const UINT dpi = HIWORD(notification) ? HIWORD(notification) : 96;
+		arguments = new_arguments(&size_kind, size_table.slots);
+		if (arguments) {
+			arguments->size = (struct size){(FLOAT)LOWORD(value) * 96.0f / dpi, (FLOAT)HIWORD(value) * 96.0f / dpi};
+			raise(self, &self->size_changed, arguments);
+		}
+		break;
+	}
+	case WM_SHOWWINDOW:
+		arguments = new_arguments(&visibility_kind, visibility_table.slots);
+		if (arguments) {
+			arguments->visible = value != 0;
+			raise(self, &self->visibility, arguments);
+		}
+		break;
+	case WM_ACTIVATE:
+		arguments = new_arguments(&activation_kind, activation_table.slots);
+		if (arguments) {
+			arguments->activation = LOWORD(value) == WA_INACTIVE ? DEACTIVATED : LOWORD(value) == WA_CLICKACTIVE ? ACTIVATED_BY_POINTER
+				: ACTIVATED_BY_CODE;
+			raise(self, &self->activated_handlers, arguments);
+		}
+		break;
+	}
 }
 
 /* Windows.UI.Input.PointerPoint for the mouse, with its PointerPointProperties at place 1, and the mouse as Windows.Devices.Input.
@@ -808,10 +839,15 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
 		release(face_of(&action->base, 0));
 		return 0;
 	}
-	if (message == deferred_message && deferred_message) {
-		struct handlers *lists[] = {&self->visibility, &self->activated_handlers, &self->size_changed};
-		if (wparam < ARRAYSIZE(lists))
-			raise(self, lists[wparam], (struct arguments *)lparam);
+	if (message == notification_message && notification_message) {
+		if (!self->closed && self->pending_notifications) {
+			/* A handler's own resize must not overtake this notification for the remaining handlers. */
+			IUnknown *window = face_of(&self->base, 0);
+			reference(window);
+			raise_window_notification(self, wparam, lparam);
+			--self->pending_notifications;
+			release(window);
+		}
 		return 0;
 	}
 	if (message == activate_message && activate_message) {
@@ -820,31 +856,19 @@ static LRESULT CALLBACK window_procedure(HWND handle, UINT message, WPARAM wpara
 	}
 	switch (message) {
 	case WM_SIZE:
-		if (wparam != SIZE_MINIMIZED) {
-			struct arguments *arguments = new_arguments(&size_kind, size_table.slots);
-			if (arguments) {
-				arguments->size = (struct size){dips(handle, LOWORD(lparam)), dips(handle, HIWORD(lparam))};
-				raise(self, &self->size_changed, arguments);
-			}
+	case WM_SHOWWINDOW:
+	case WM_ACTIVATE:
+		if (message != WM_SIZE || wparam != SIZE_MINIMIZED) {
+			const WPARAM notification = MAKEWPARAM(message, message == WM_SIZE ? window_dpi(handle) : 0);
+			const LPARAM value = message == WM_SIZE ? lparam : (LPARAM)wparam;
+			if (self->activating || self->pending_notifications) {
+				/* Queue only the values, not event arguments: the window may be destroyed before dispatch. */
+				if (notification_message && PostMessageW(handle, notification_message, notification, value))
+					++self->pending_notifications;
+			} else
+				raise_window_notification(self, notification, value);
 		}
 		break;
-	case WM_SHOWWINDOW: {
-		struct arguments *arguments = new_arguments(&visibility_kind, visibility_table.slots);
-		if (arguments) {
-			arguments->visible = wparam != 0;
-			raise(self, &self->visibility, arguments);
-		}
-		break;
-	}
-	case WM_ACTIVATE: {
-		struct arguments *arguments = new_arguments(&activation_kind, activation_table.slots);
-		if (arguments) {
-			arguments->activation = LOWORD(wparam) == WA_INACTIVE ? DEACTIVATED : LOWORD(wparam) == WA_CLICKACTIVE ? ACTIVATED_BY_POINTER
-				: ACTIVATED_BY_CODE;
-			raise(self, &self->activated_handlers, arguments);
-		}
-		break;
-	}
 	case WM_KEYDOWN:
 	case WM_SYSKEYDOWN:
 		if (raise_accelerator(self, message == WM_KEYDOWN ? 0 : 4, wparam, lparam) || raise_back(wparam) ||
@@ -1312,7 +1336,7 @@ static struct window *new_window(void)
 			return NULL;
 		run_message = RegisterWindowMessageW(L"Raven.CoreDispatcher.Run");
 		activate_message = RegisterWindowMessageW(L"Raven.CoreApplicationView.Activate");
-		deferred_message = RegisterWindowMessageW(L"Raven.CoreWindow.Deferred");
+		notification_message = RegisterWindowMessageW(L"Raven.CoreWindow.Notification");
 	}
 	struct window *self = make(sizeof *self, &window_kind, window_tables, 3);
 	struct dispatcher *dispatcher = self ? make(sizeof *dispatcher, &dispatcher_kind, dispatcher_tables, 3) : NULL;
@@ -1432,6 +1456,63 @@ static const WCHAR *command_tail(void)
 	return line;
 }
 
+/* The arguments of an activation through a protocol: Windows.ApplicationModel.Activation.ProtocolActivatedEventArgs, with the address. */
+struct protocol {
+	struct object base;
+	void *uri;
+};
+
+static void destroy_protocol(struct object *base) { release(((struct protocol *)base)->uri); }
+
+static HRESULT WINAPI protocol_kind(void *iface, INT32 *out)
+{
+	if (!out)
+		return E_POINTER;
+	/* ActivationKind.Protocol */
+	*out = 4;
+	return S_OK;
+}
+
+static HRESULT WINAPI protocol_uri(void *iface, void **out)
+{
+	if (!out)
+		return E_POINTER;
+	reference(*out = ((struct protocol *)owner(iface))->uri);
+	return S_OK;
+}
+
+TABLE(protocol_table, 0, INSPECTABLE, (const void *)protocol_kind, (const void *)launch_previous, (const void *)launch_splash);
+TABLE(protocol_uri_table, 1, INSPECTABLE, (const void *)protocol_uri);
+TABLE(protocol_view_table, 2, INSPECTABLE, (const void *)launch_view);
+static const struct face_iid protocol_iids[] = {{&iid_activated, 0}, {&iid_protocol_activated, 1}, {&iid_view_activated, 2}, {NULL, 0}};
+static const struct kind protocol_kind_of = {"ProtocolActivatedEventArgs", L"Windows.ApplicationModel.Activation.ProtocolActivatedEventArgs",
+	protocol_iids, destroy_protocol};
+
+/* The arguments of this activation: the protocol's when the app was opened through one, otherwise a launch's. */
+static struct object *activation_arguments(void)
+{
+	static const void *const *const launch_tables[] = {launch_table.slots, launch_text_table.slots, launch_prelaunch_table.slots,
+		launch_view_table.slots};
+	static const void *const *const protocol_tables[] = {protocol_table.slots, protocol_uri_table.slots, protocol_view_table.slots};
+	UINT32 length = 0;
+	if (RavenActivationUri(&length, NULL) == ERROR_INSUFFICIENT_BUFFER && length) {
+		WCHAR *address = HeapAlloc(GetProcessHeap(), 0, length * sizeof(WCHAR));
+		struct protocol *protocol = address && !RavenActivationUri(&length, address) ? make(sizeof *protocol, &protocol_kind_of, protocol_tables, 3) : NULL;
+		if (protocol && FAILED(uri_make(address, length - 1, &protocol->uri))) {
+			release(face_of(&protocol->base, 0));
+			protocol = NULL;
+		}
+		HeapFree(GetProcessHeap(), 0, address);
+		return protocol ? &protocol->base : NULL;
+	}
+	struct launch *launch = make(sizeof *launch, &launch_kind_of, launch_tables, 4);
+	if (!launch)
+		return NULL;
+	const WCHAR *tail = command_tail();
+	WindowsCreateString(tail, (UINT32)lstrlenW(tail), &launch->arguments);
+	return &launch->base;
+}
+
 /* Windows.ApplicationModel.Core.CoreApplicationView */
 static struct view *view_of(void *iface) { return (struct view *)owner(iface); }
 
@@ -1498,20 +1579,16 @@ static const struct kind view_kind = {"CoreApplicationView", L"Windows.Applicati
 /* The view's Activated event, raised once from the window's messages so the app sees it while it processes events, as on Windows. */
 static void window_activate_view(struct window *window)
 {
-	static const void *const *const tables[] = {launch_table.slots, launch_text_table.slots, launch_prelaunch_table.slots,
-		launch_view_table.slots};
 	struct view *view = current_view;
 	if (!view || view->window != window || window->activated)
 		return;
 	window->activated = TRUE;
-	struct launch *launch = make(sizeof *launch, &launch_kind_of, tables, 4);
-	if (!launch)
+	struct object *arguments = activation_arguments();
+	if (!arguments)
 		return;
-	const WCHAR *tail = command_tail();
-	WindowsCreateString(tail, (UINT32)lstrlenW(tail), &launch->arguments);
 	reference(face_of(&view->base, 0));
-	handlers_raise(&view->activated, face_of(&view->base, 0), face_of(&launch->base, 0));
-	release(face_of(&launch->base, 0));
+	handlers_raise(&view->activated, face_of(&view->base, 0), face_of(arguments, 0));
+	release(face_of(arguments, 0));
 	release(face_of(&view->base, 0));
 }
 

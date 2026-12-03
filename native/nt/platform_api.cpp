@@ -1411,24 +1411,67 @@ void register_platform_api(ApiRegistry &registry, KernelContext &context)
 		call.ret(0);
 	});
 	// A null string's buffer is an empty string, as on Windows: one per process, made the first time it is asked for.
-	registry.add("WindowsGetStringRawBuffer", 2, [&context, empty = std::make_shared<std::atomic<uint64_t>>(0)](ApiCall &call) {
+	const auto empty_text = [&context, empty = std::make_shared<std::atomic<uint64_t>>(0)] {
+		uint64_t text = empty->load(std::memory_order_acquire);
+		if (!text) {
+			const uint64_t made = context.allocator.allocate(2, true);
+			if (made && !empty->compare_exchange_strong(text, made, std::memory_order_acq_rel))
+				context.allocator.release(made);
+			else
+				text = made;
+		}
+		return text;
+	};
+	registry.add("WindowsGetStringRawBuffer", 2, [empty_text](ApiCall &call) {
 		if (!call[0]) {
 			if (call[1])
 				call.store<uint32_t>(call[1], 0);
-			uint64_t text = empty->load(std::memory_order_acquire);
-			if (!text) {
-				const uint64_t made = context.allocator.allocate(2, true);
-				if (made && !empty->compare_exchange_strong(text, made, std::memory_order_acq_rel))
-					context.allocator.release(made);
-				else
-					text = made;
-			}
-			call.ret(text);
+			call.ret(empty_text());
 			return;
 		}
 		if (call[1])
 			call.store<uint32_t>(call[1], call.load<uint32_t>(call[0] + 4));
 		call.ret(call.load_pointer(call[0] + 16));
+	});
+	// A string built in place: the buffer is a string of its own whose characters the caller fills, then promotes to the string itself
+	// once its terminator is still there. No characters need no buffer.
+	registry.add("WindowsPreallocateStringBuffer", 3, [&context, empty_text](ApiCall &call) {
+		if (!call[1] || !call[2]) {
+			call.ret(0x80004003U);
+			return;
+		}
+		if (!call.u32(0)) {
+			call.store_pointer(call[1], empty_text());
+			call.store_pointer(call[2], 0);
+			call.ret(0);
+			return;
+		}
+		const std::vector<uint8_t> room(size_t(call.u32(0)) * 2);
+		const auto block = new_hstring(call, context, room);
+		if (!block) {
+			call.ret(0x8007000eU);
+			return;
+		}
+		call.store_pointer(call[1], call.load_pointer(block + 16));
+		call.store_pointer(call[2], block);
+		call.ret(0);
+	});
+	registry.add("WindowsPromoteStringBuffer", 2, [](ApiCall &call) {
+		if (!call[1]) {
+			call.ret(0x80004003U);
+			return;
+		}
+		if (call[0] && call.load<uint16_t>(call.load_pointer(call[0] + 16) + uint64_t(call.load<uint32_t>(call[0] + 4)) * 2)) {
+			call.ret(0x80070057U);
+			return;
+		}
+		call.store_pointer(call[1], call[0]);
+		call.ret(0);
+	});
+	registry.add("WindowsDeleteStringBuffer", 1, [&context](ApiCall &call) {
+		if (call[0])
+			context.allocator.release(call[0]);
+		call.ret(0);
 	});
 	registry.add("WindowsGetStringLen", 1, [](ApiCall &call) { call.ret(call[0] ? call.load<uint32_t>(call[0] + 4) : 0); });
 	registry.add("WindowsIsStringEmpty", 1, [](ApiCall &call) { call.ret(!call[0] || !call.load<uint32_t>(call[0] + 4)); });
@@ -1447,22 +1490,77 @@ void register_platform_api(ApiRegistry &registry, KernelContext &context)
 		call.store<uint32_t>(call[1], found);
 		call.ret(0);
 	});
+	// The characters of a string, a null string being the empty one.
+	const auto text = [](ApiCall &call, uint64_t handle) {
+		if (!handle)
+			return std::u16string();
+		const uint32_t length = call.load<uint32_t>(handle + 4);
+		const auto bytes = call.read(call.load_pointer(handle + 16), size_t(length) * 2);
+		std::u16string value(length, u'\0');
+		std::memcpy(value.data(), bytes.data(), bytes.size());
+		return value;
+	};
+	// A string of its own holding the characters, the null string for none.
+	const auto make_text = [&context](ApiCall &call, const std::u16string &value, uint64_t out) -> uint32_t {
+		if (value.empty()) {
+			call.store_pointer(out, 0);
+			return 0;
+		}
+		const auto block = new_hstring(call, context, std::vector<uint8_t>(reinterpret_cast<const uint8_t *>(value.data()),
+			reinterpret_cast<const uint8_t *>(value.data() + value.size())));
+		if (!block)
+			return 0x8007000eU;
+		call.store_pointer(out, block);
+		return 0;
+	};
+	constexpr uint32_t invalid_argument = 0x80070057U, out_of_bounds = 0x8000000bU;
+	registry.add("WindowsConcatString", 3, [text, make_text](ApiCall &call) {
+		call.ret(call[2] ? make_text(call, text(call, call[0]) + text(call, call[1]), call[2]) : invalid_argument);
+	});
+	// The characters from a position to the end, or as many as asked for; a position or length past the end is out of bounds.
+	const auto cut = [text, make_text](ApiCall &call, uint64_t handle, uint32_t start, std::optional<uint32_t> length, uint64_t out) {
+		const auto value = text(call, handle);
+		if (!out)
+			return invalid_argument;
+		if (start > value.size() || (length && uint64_t(start) + *length > value.size()))
+			return out_of_bounds;
+		return make_text(call, value.substr(start, length.value_or(std::u16string::npos)), out);
+	};
+	registry.add("WindowsSubstring", 3, [cut](ApiCall &call) { call.ret(cut(call, call[0], call.u32(1), std::nullopt, call[2])); });
+	registry.add("WindowsSubstringWithSpecifiedLength", 4, [cut](ApiCall &call) {
+		call.ret(cut(call, call[0], call.u32(1), call.u32(2), call[3]));
+	});
+	// The string without the characters of the set at its start or at its end.
+	const auto trim = [text, make_text](ApiCall &call, bool start) {
+		if (!call[1] || !call[2])
+			return call.ret(invalid_argument);
+		auto value = text(call, call[0]);
+		const auto set = text(call, call[1]);
+		if (start)
+			value.erase(0, std::min(value.find_first_not_of(set), value.size()));
+		else
+			value.erase(value.find_last_not_of(set) + 1);
+		call.ret(make_text(call, value, call[2]));
+	};
+	registry.add("WindowsTrimStringStart", 3, [trim](ApiCall &call) { trim(call, true); });
+	registry.add("WindowsTrimStringEnd", 3, [trim](ApiCall &call) { trim(call, false); });
+	// Every occurrence of one string, which may not be empty, replaced by another, from the start on.
+	registry.add("WindowsReplaceString", 4, [text, make_text](ApiCall &call) {
+		const auto from = text(call, call[1]), to = text(call, call[2]);
+		if (from.empty() || !call[3])
+			return call.ret(invalid_argument);
+		auto value = text(call, call[0]);
+		for (size_t at = value.find(from); at != value.npos; at = value.find(from, at + to.size()))
+			value.replace(at, from.size(), to);
+		call.ret(make_text(call, value, call[3]));
+	});
 	// Two strings in code unit order, a null string being the empty one.
-	registry.add("WindowsCompareStringOrdinal", 3, [](ApiCall &call) {
-		const auto text = [&](uint64_t handle) {
-			if (!handle)
-				return std::u16string();
-			const uint32_t length = call.load<uint32_t>(handle + 4);
-			const auto bytes = call.read(call.load_pointer(handle + 16), size_t(length) * 2);
-			std::u16string value(length, u'\0');
-			std::memcpy(value.data(), bytes.data(), bytes.size());
-			return value;
-		};
+	registry.add("WindowsCompareStringOrdinal", 3, [text](ApiCall &call) {
 		if (!call[2]) {
 			call.ret(0x80070057U);
 			return;
 		}
-		const int order = text(call[0]).compare(text(call[1]));
+		const int order = text(call, call[0]).compare(text(call, call[1]));
 		call.store<int32_t>(call[2], order < 0 ? -1 : order > 0 ? 1 : 0);
 		call.ret(0);
 	});

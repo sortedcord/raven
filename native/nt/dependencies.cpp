@@ -18,6 +18,10 @@ std::optional<std::filesystem::path> graphics_component(std::string_view name, b
 		file = "raven-dwrite.dll";
 	else if (name == "d2d1.dll")
 		file = "raven-d2d1.dll";
+	else if (name == "d3d11.dll")
+		file = "raven-d3d11.dll";
+	else if (name == "dxgi.dll")
+		file = "raven-dxgi.dll";
 	else if (is_64 && name == "uianimation.dll")
 		file = "raven-uianimation.dll";
 	else
@@ -28,11 +32,23 @@ std::optional<std::filesystem::path> graphics_component(std::string_view name, b
 	return std::nullopt;
 }
 
+void add_component_fallbacks(ModuleSet &modules)
+{
+	// Raven's d3d11.dll and dxgi.dll serve their creation functions and pass every other name to the library each is given.
+	modules.add_export_fallback("d3d11.dll", "d3d11-backend.dll", "raven-d3d11.dll");
+	modules.add_export_fallback("dxgi.dll", "dxgi-backend.dll", "raven-dxgi.dll");
+}
+
 std::optional<std::filesystem::path> configured_d3d_library(std::string_view name, bool is_64)
 {
 	static constexpr std::string_view libraries[]{"dxgi.dll", "d3d11.dll", "d3d10core.dll", "d3d10_1.dll",
 		"d3d9.dll", "d3d8.dll", "d3d12.dll", "d3d12core.dll"};
-	if (std::find(std::begin(libraries), std::end(libraries), name) == std::end(libraries))
+	// Raven's d3d11.dll and dxgi.dll load the libraries they are given by other names.
+	if (name == "d3d11-backend.dll")
+		name = "d3d11.dll";
+	else if (name == "dxgi-backend.dll")
+		name = "dxgi.dll";
+	else if (std::find(std::begin(libraries), std::end(libraries), name) == std::end(libraries))
 		return std::nullopt;
 	if (const char *directories = std::getenv("RAVEN_D3D_DIRECTORY"))
 		for (std::string_view rest = directories; !rest.empty();) {

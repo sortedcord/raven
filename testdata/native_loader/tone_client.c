@@ -10,11 +10,14 @@
 #include <audioclient.h>
 #include <dsound.h>
 #include <xaudio2.h>
+#include <x3daudio.h>
+#include "xaudio2fx_types.h"
 #include <stddef.h>
 
 /* Plays or records one second of a tone through one audio API, for scripts/check-audio-tones.py, which records what the sound server
  * got and checks its frequency, length and gaps. The mode is the first argument; a recording mode takes the file to write as the second:
- *   wasapi waveout dsound playsound mix xaudio2 cap-wasapi cap-wavein cap-dsound
+ *   wasapi waveout dsound playsound mix xaudio2 xaudio2-adpcm x3daudio xaudio2-fx xaudio2-reverb
+ *   xwma FILE cap-wasapi cap-wavein cap-dsound
  * The exit code is 0, or the step that failed. */
 
 void *memset(void *target, int value, size_t size)
@@ -195,38 +198,208 @@ static int dsound(BOOL mix)
 	return 0;
 }
 
-/* XAudio2 2.9: one source voice of 16-bit stereo at 44100 Hz, 1200 Hz on the left and 1800 Hz on the right, ended by its last buffer. */
-static int xaudio2(void)
+/* Plays a buffer (with its packet table, for xWMA) through one XAudio2 2.9 source voice onto a stereo mastering voice at 48000 Hz, after `setup` has had its say over the
+ * voice, then waits for its end and `tail` milliseconds more; `watch` sees the voice every 5 ms while it plays, and once at the end. */
+typedef int (*voice_step)(IXAudio2SourceVoice *source, HMODULE library);
+typedef int (*voice_watch)(IXAudio2SourceVoice *source, BOOL ended);
+static int xaudio2_play(const WAVEFORMATEX *format, const void *data, UINT32 bytes, const XAUDIO2_BUFFER_WMA *wma, voice_step setup,
+	voice_watch watch, DWORD tail)
 {
-	static short frames[44100 * 2];
 	HMODULE library = LoadLibraryW(L"xaudio2_9.dll");
 	HRESULT (WINAPI *create)(IXAudio2 **, UINT32, XAUDIO2_PROCESSOR) = library ? (void *)GetProcAddress(library, "XAudio2Create") : NULL;
 	IXAudio2 *engine;
 	IXAudio2MasteringVoice *master;
 	IXAudio2SourceVoice *source;
-	const WAVEFORMATEX format = pcm(44100, 2, 16);
-	tone left = tone_of(1200, 44100), right = tone_of(1800, 44100);
-	for (int index = 0; index < 44100; index++) {
-		frames[index * 2] = (short)(next(&left) * 32767.0f);
-		frames[index * 2 + 1] = (short)(next(&right) * 32767.0f);
-	}
+	int failed;
 	if (!create || FAILED(create(&engine, 0, XAUDIO2_DEFAULT_PROCESSOR))) return 80;
 	if (FAILED(IXAudio2_CreateMasteringVoice(engine, &master, 2, 48000, 0, NULL, NULL, AudioCategory_GameEffects))) return 81;
-	if (FAILED(IXAudio2_CreateSourceVoice(engine, &source, &format, 0, 2.0f, NULL, NULL, NULL))) return 82;
-	const XAUDIO2_BUFFER buffer = {XAUDIO2_END_OF_STREAM, sizeof frames, (const BYTE *)frames, 0, 0, 0, 0, 0, NULL};
-	if (FAILED(IXAudio2SourceVoice_SubmitSourceBuffer(source, &buffer, NULL)) || FAILED(IXAudio2SourceVoice_Start(source, 0, 0))) return 83;
+	if (FAILED(IXAudio2_CreateSourceVoice(engine, &source, format, 0, 2.0f, NULL, NULL, NULL))) return 82;
+	if (setup && (failed = setup(source, library))) return failed;
+	const XAUDIO2_BUFFER buffer = {XAUDIO2_END_OF_STREAM, bytes, data, 0, 0, 0, 0, 0, NULL};
+	if (FAILED(IXAudio2SourceVoice_SubmitSourceBuffer(source, &buffer, wma)) || FAILED(IXAudio2SourceVoice_Start(source, 0, 0))) return 83;
 	for (int spins = 0;; spins++) {
 		XAUDIO2_VOICE_STATE state;
 		IXAudio2SourceVoice_GetState(source, &state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
 		if (!state.BuffersQueued) break;
 		if (spins > 1000) return 84;
+		if (watch) watch(source, FALSE);
 		Sleep(5);
 	}
-	Sleep(300);
+	Sleep(tail);
+	if (watch && (failed = watch(source, TRUE))) return failed;
 	IXAudio2SourceVoice_DestroyVoice(source);
 	IXAudio2MasteringVoice_DestroyVoice(master);
 	IXAudio2_Release(engine);
 	return 0;
+}
+
+static short frames[44100 * 2];
+
+/* One second of 16-bit stereo at 44100 Hz, `left` Hz on the left and `right` Hz on the right. */
+static WAVEFORMATEX stereo_tones(float left, float right)
+{
+	tone first = tone_of(left, 44100), second = tone_of(right, 44100);
+	for (int index = 0; index < 44100; index++) {
+		frames[index * 2] = (short)(next(&first) * 32767.0f);
+		frames[index * 2 + 1] = (short)(next(&second) * 32767.0f);
+	}
+	return pcm(44100, 2, 16);
+}
+
+/* XAudio2 2.9: one source voice of 1200 Hz on the left and 1800 Hz on the right, ended by its last buffer. */
+static int xaudio2(void)
+{
+	const WAVEFORMATEX format = stereo_tones(1200, 1800);
+	return xaudio2_play(&format, frames, sizeof frames, NULL, NULL, NULL, 300);
+}
+
+/* MS ADPCM, as XAudio2 takes it: mono blocks of 512 frames, each 262 bytes with its header, with the standard seven coefficient pairs. */
+#pragma pack(push, 1)
+static struct {
+	WAVEFORMATEX format;
+	WORD frames_per_block, coefficient_count;
+	short coefficients[7][2];
+} adpcm_format = {{WAVE_FORMAT_ADPCM, 1, 44100, 44100 * 262 / 512, 262, 4, 32}, 512, 7,
+	{{256, 0}, {512, -256}, {0, 0}, {192, 64}, {240, 0}, {460, -208}, {392, -232}}};
+#pragma pack(pop)
+static BYTE adpcm_blocks[87 * 262];
+
+/* Each block predicts with the second pair from its last two samples and keeps the nibble nearest to what is left. */
+static void adpcm_encode(const short *samples, int count)
+{
+	static const int adapt[16] = {230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230};
+	int delta = 16;
+	for (int block = 0; block * 512 < count; block++) {
+		const short *in = samples + block * 512;
+		BYTE *out = adpcm_blocks + block * 262;
+		int older = in[0], newer = in[1];
+		out[0] = 1, out[1] = (BYTE)delta, out[2] = (BYTE)(delta >> 8);
+		out[3] = (BYTE)newer, out[4] = (BYTE)(newer >> 8), out[5] = (BYTE)older, out[6] = (BYTE)(older >> 8);
+		for (int index = 2; index < 512; index++) {
+			const int wanted = block * 512 + index < count ? in[index] : 0, guess = (newer * 512 - older * 256) / 256;
+			int nibble = (wanted - guess + (wanted >= guess ? delta / 2 : -delta / 2)) / delta;
+			nibble = nibble < -8 ? -8 : nibble > 7 ? 7 : nibble;
+			int value = guess + nibble * delta;
+			value = value < -32768 ? -32768 : value > 32767 ? 32767 : value;
+			out[7 + (index - 2) / 2] |= (BYTE)((nibble & 15) << (index & 1 ? 0 : 4));
+			delta = adapt[nibble & 15] * delta / 256;
+			delta = delta < 16 ? 16 : delta;
+			older = newer, newer = value;
+		}
+	}
+}
+
+/* XAudio2 2.9: a second of 1200 Hz in MS ADPCM. */
+static int xaudio2_adpcm(void)
+{
+	tone wave = tone_of(1200, 44100);
+	fill16(frames, 44100, 1, &wave);
+	adpcm_encode(frames, 44100);
+	return xaudio2_play(&adpcm_format.format, adpcm_blocks, sizeof adpcm_blocks, NULL, NULL, NULL, 300);
+}
+
+/* Pans the voice by X3DAudio, for an emitter a metre to the right of a listener facing ahead. */
+static int place_right(IXAudio2SourceVoice *source, HMODULE library)
+{
+	HRESULT (__cdecl *initialize)(UINT32, float, X3DAUDIO_HANDLE) = (void *)GetProcAddress(library, "X3DAudioInitialize");
+	void (__cdecl *calculate)(const X3DAUDIO_HANDLE, const X3DAUDIO_LISTENER *, const X3DAUDIO_EMITTER *, UINT32, X3DAUDIO_DSP_SETTINGS *) =
+		(void *)GetProcAddress(library, "X3DAudioCalculate");
+	X3DAUDIO_HANDLE handle;
+	float matrix[2];
+	const X3DAUDIO_LISTENER listener = {{0, 0, 1}, {0, 1, 0}, {0, 0, 0}, {0, 0, 0}, NULL};
+	X3DAUDIO_EMITTER emitter = {NULL, {0, 0, 1}, {0, 1, 0}, {1, 0, 0}, {0, 0, 0}, 0, 0, 1};
+	emitter.CurveDistanceScaler = emitter.DopplerScaler = 1;
+	X3DAUDIO_DSP_SETTINGS settings = {matrix, NULL, 1, 2};
+	if (!initialize || !calculate || FAILED(initialize(SPEAKER_STEREO, X3DAUDIO_SPEED_OF_SOUND, handle))) return 85;
+	calculate(handle, &listener, &emitter, X3DAUDIO_CALCULATE_MATRIX, &settings);
+	return FAILED(IXAudio2SourceVoice_SetOutputMatrix(source, NULL, 1, 2, matrix, XAUDIO2_COMMIT_NOW)) ? 86 : 0;
+}
+
+/* XAudio2 2.9 with X3DAudio: a mono voice of 1000 Hz a metre to the right of the listener, so on the right speaker alone. */
+static int x3daudio(void)
+{
+	tone wave = tone_of(1000, 44100);
+	fill16(frames, 44100, 1, &wave);
+	const WAVEFORMATEX format = pcm(44100, 1, 16);
+	return xaudio2_play(&format, frames, 44100 * 2, NULL, place_right, NULL, 300);
+}
+
+/* Puts these effects on the voice, each keeping its two channels, and lets the chain hold them. */
+static int chain_effects(IXAudio2SourceVoice *source, IUnknown **effects, UINT32 count)
+{
+	XAUDIO2_EFFECT_DESCRIPTOR descriptors[2];
+	for (UINT32 index = 0; index < count; index++)
+		descriptors[index] = (XAUDIO2_EFFECT_DESCRIPTOR){effects[index], TRUE, 2};
+	const XAUDIO2_EFFECT_CHAIN chain = {count, descriptors};
+	const HRESULT result = IXAudio2SourceVoice_SetEffectChain(source, &chain);
+	for (UINT32 index = 0; index < count; index++)
+		IUnknown_Release(effects[index]);
+	return FAILED(result) ? 87 : 0;
+}
+
+/* An equaliser that halves 1500 Hz, then a volume meter. */
+static int equalise(IXAudio2SourceVoice *source, HMODULE library)
+{
+	HRESULT (WINAPI *create_fx)(REFCLSID, IUnknown **, const void *, UINT32) = (void *)GetProcAddress(library, "CreateFX");
+	HRESULT (WINAPI *create_meter)(IUnknown **) = (void *)GetProcAddress(library, "CreateAudioVolumeMeter");
+	IUnknown *effects[2];
+	const eq_parameters bands = {{1500, 800, 2000, 10000}, {0.5f, 1, 1, 1}, {1, 1, 1, 1}};
+	if (!create_fx || !create_meter || FAILED(create_fx(&clsid_eq, &effects[0], NULL, 0)) || FAILED(create_meter(&effects[1]))) return 85;
+	const int failed = chain_effects(source, effects, 2);
+	return failed ? failed : FAILED(IXAudio2SourceVoice_SetEffectParameters(source, 0, &bands, sizeof bands, XAUDIO2_COMMIT_NOW)) ? 86 : 0;
+}
+
+/* The loudest peak the meter saw on the left, which the equaliser must have halved from the tone's half of full scale. */
+static int metered(IXAudio2SourceVoice *source, BOOL ended)
+{
+	static float loudest;
+	float peaks[2], rms[2];
+	levels read = {peaks, rms, 2};
+	if (ended) return loudest > 0.2f && loudest < 0.3f ? 0 : 88;
+	if (SUCCEEDED(IXAudio2SourceVoice_GetEffectParameters(source, 1, &read, sizeof read)) && peaks[0] > loudest) loudest = peaks[0];
+	return 0;
+}
+
+/* XAudio2 2.9 with an XAPO chain: 1500 Hz on both channels through CreateFX's equaliser and CreateAudioVolumeMeter. */
+static int xaudio2_fx(void)
+{
+	const WAVEFORMATEX format = stereo_tones(1500, 1500);
+	return xaudio2_play(&format, frames, sizeof frames, NULL, equalise, metered, 300);
+}
+
+/* CreateAudioReverb with its defaults, all wet, which rings on for a while after the voice ends. */
+static int reverberate(IXAudio2SourceVoice *source, HMODULE library)
+{
+	HRESULT (WINAPI *create_reverb)(IUnknown **) = (void *)GetProcAddress(library, "CreateAudioReverb");
+	IUnknown *reverb;
+	return !create_reverb || FAILED(create_reverb(&reverb)) ? 85 : chain_effects(source, &reverb, 1);
+}
+
+/* XAudio2 2.9 with its reverb: 900 Hz on both channels. */
+static int xaudio2_reverb(void)
+{
+	const WAVEFORMATEX format = stereo_tones(900, 900);
+	return xaudio2_play(&format, frames, sizeof frames, NULL, reverberate, NULL, 2500);
+}
+
+/* XAudio2 2.9: the xWMA packets of a second of 1000 Hz in the file `path`, 22 packets of WMA version 2 of 278 bytes at 48 kb/s, each
+ * decoding to 2048 samples; the encoder's codec data follows the format. */
+static int xwma(const WCHAR *path)
+{
+	static BYTE packets[22 * 278];
+	static UINT32 decoded[22];
+	static const struct {
+		WAVEFORMATEX format;
+		BYTE codec[10];
+	} __attribute__((packed)) format = {{WAVE_FORMAT_WMAUDIO2, 1, 44100, 6000, 278, 16, 10}, {0, 0, 0, 0, 1, 0, 0, 0, 0, 0}};
+	HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+	DWORD read = 0;
+	if (file == INVALID_HANDLE_VALUE || !ReadFile(file, packets, sizeof packets, &read, NULL) || read != sizeof packets) return 89;
+	CloseHandle(file);
+	for (int index = 0; index < 22; index++)
+		decoded[index] = (index + 1) * 2048 * 2;
+	const XAUDIO2_BUFFER_WMA table = {decoded, 22};
+	return xaudio2_play(&format.format, packets, sizeof packets, &table, NULL, NULL, 300);
 }
 
 static int playsound(void)
@@ -334,6 +507,11 @@ int raven_entry(void)
 	if (argument(line, L"mix", &rest)) return dsound(TRUE);
 	if (argument(line, L"playsound", &rest)) return playsound();
 	if (argument(line, L"xaudio2", &rest)) return xaudio2();
+	if (argument(line, L"xaudio2-adpcm", &rest)) return xaudio2_adpcm();
+	if (argument(line, L"x3daudio", &rest)) return x3daudio();
+	if (argument(line, L"xaudio2-fx", &rest)) return xaudio2_fx();
+	if (argument(line, L"xaudio2-reverb", &rest)) return xaudio2_reverb();
+	if (argument(line, L"xwma", &rest)) return xwma(rest);
 	if (argument(line, L"cap-wasapi", &rest)) return capture_wasapi(rest);
 	if (argument(line, L"cap-wavein", &rest)) return capture_wavein(rest);
 	if (argument(line, L"cap-dsound", &rest)) return capture_dsound(rest);

@@ -584,7 +584,7 @@ static constexpr std::string_view kernel32_exports[]{
 	"GetDateFormatA","GetDateFormatAWorker","GetDateFormatEx","GetDateFormatW","GetDateFormatWWorker","GetDefaultCommConfigA",
 	"GetDefaultCommConfigW","GetDefaultSortkeySize","GetDevicePowerState","GetDiskFreeSpaceA","GetDiskFreeSpaceExA","GetDiskFreeSpaceExW",
 	"GetDiskFreeSpaceW","GetDiskSpaceInformationA","GetDiskSpaceInformationW","GetDllDirectoryA","GetDllDirectoryW","GetDriveTypeA",
-	"GetDriveTypeW","GetDurationFormat","GetDurationFormatEx","GetDynamicTimeZoneInformation","GetEnabledExtendedFeatures","GetEnabledXStateFeatures",
+	"GetDriveTypeW","GetDurationFormat","GetDurationFormatEx","GetDynamicTimeZoneInformation","GetEffectivePackageStatusForUserSid","GetEnabledExtendedFeatures","GetEnabledXStateFeatures",
 	"GetEncryptedFileVersionExt","GetEnvironmentStrings","GetEnvironmentStringsA","GetEnvironmentStringsW","GetEnvironmentVariableA","GetEnvironmentVariableW",
 	"GetEraNameCountedString","GetErrorMode","GetExitCodeProcess","GetExitCodeThread","GetExpandedNameA","GetExpandedNameW",
 	"GetExtendedContextLength","GetExtendedFeaturesMask","GetFileAttributesA","GetFileAttributesExA","GetFileAttributesExFromAppW","GetFileAttributesExW","GetFileAttributesTransactedA",
@@ -615,7 +615,7 @@ static constexpr std::string_view kernel32_exports[]{
 	"GetShortPathNameA","GetShortPathNameW","GetStagedPackagePathByFullName","GetStartupInfoA","GetStartupInfoW","GetStateFolder",
 	"GetStdHandle","GetStringScripts","GetStringTypeA","GetStringTypeExA","GetStringTypeExW","GetStringTypeW",
 	"GetSystemAppDataKey","GetSystemCpuSetInformation","GetSystemDEPPolicy","GetSystemDefaultLCID","GetSystemDefaultLangID","GetSystemDefaultLocaleName",
-	"GetSystemDefaultUILanguage","GetSystemDirectoryA","GetSystemDirectoryW","GetSystemFileCacheSize","GetSystemFirmwareTable","GetSystemInfo",
+	"GetSystemDefaultUILanguage","GetSystemDirectoryA","GetSystemDirectoryW","GetSystemFileCacheSize","GetSystemFirmwareTable","GetSystemInfo","GetSystemMetadataPathForPackage",
 	"GetSystemPowerStatus","GetSystemPreferredUILanguages","GetSystemRegistryQuota","GetSystemTime","GetSystemTimeAdjustment","GetSystemTimeAsFileTime",
 	"GetSystemTimePreciseAsFileTime","GetSystemTimes","GetSystemWindowsDirectoryA","GetSystemWindowsDirectoryW","GetSystemWow64DirectoryA","GetSystemWow64DirectoryW",
 	"GetTapeParameters","GetTapePosition","GetTapeStatus","GetTempFileNameA","GetTempFileNameW","GetTempPath2A",
@@ -1326,7 +1326,7 @@ static constexpr std::string_view user32_exports[]{
 	"MoveWindow","MsgWaitForMultipleObjects","MsgWaitForMultipleObjectsEx","NotifyOverlayWindow","NotifyWinEvent","OemKeyScan",
 	"OemToCharA","OemToCharBuffA","OemToCharBuffW","OemToCharW","OffsetRect","OpenClipboard",
 	"OpenDesktopA","OpenDesktopW","OpenIcon","OpenInputDesktop","OpenThreadDesktop","OpenWindowStationA",
-	"OpenWindowStationW","Ordinal2503","Ordinal2505","Ordinal2546","Ordinal2561","Ordinal2582","PackDDElParam","PackTouchHitTestingProximityEvaluation","PaintDesktop","PaintMenuBar","PaintMonitor",
+	"OpenWindowStationW","Ordinal2503","Ordinal2505","Ordinal2546","Ordinal2557","Ordinal2561","Ordinal2582","PackDDElParam","PackTouchHitTestingProximityEvaluation","PaintDesktop","PaintMenuBar","PaintMonitor",
 	"PeekMessageA","PeekMessageW","PhysicalToLogicalPoint","PhysicalToLogicalPointForPerMonitorDPI","PostMessageA","PostMessageW",
 	"PostQuitMessage","PostThreadMessageA","PostThreadMessageW","PrintWindow","PrivateExtractIconExA","PrivateExtractIconExW",
 	"PrivateExtractIconsA","PrivateExtractIconsW","PrivateRegisterICSProc","PtInRect","QueryBSDRWindow","QueryDisplayConfig",
@@ -2474,12 +2474,12 @@ static constexpr std::string_view winspool_exports[]{
 	"XcvDataW",
 };
 static constexpr std::string_view ravenhost_exports[]{
-	"RavenAppDiscard","RavenAppList","RavenAudioClose","RavenAudioOpen","RavenAudioReset","RavenAudioSetEvent","RavenAudioStart","RavenAudioStop","RavenCanvasBatch","RavenCanvasBounds","RavenCanvasChanged","RavenCanvasCreate","RavenCanvasDestroy","RavenCanvasDraw",
+	"RavenActivationUri","RavenAppDiscard","RavenAppList","RavenAudioClose","RavenAudioOpen","RavenAudioReset","RavenAudioSetEvent","RavenAudioStart","RavenAudioStop","RavenCanvasBatch","RavenCanvasBounds","RavenCanvasChanged","RavenCanvasCreate","RavenCanvasDestroy","RavenCanvasDraw",
 	"RavenCanvasPixels","RavenCanvasSize","RavenCreateSharedVisual","RavenEmbedWindow","RavenFontClose","RavenFontGlyphs","RavenFontInfo","RavenFontMetrics",
 	"RavenFontName","RavenFontOpen","RavenFontOutline","RavenFontRender","RavenFontScan","RavenFontTable",
 	"RavenGrantPath","RavenHostApps","RavenHostOpen","RavenInputRead","RavenLinkMap","RavenLinkWait","RavenLinkWake","RavenNotify","RavenPathCombine","RavenPathWiden","RavenPublishPackage","RavenSandboxLog",
 	"RavenSandboxRead","RavenSandboxWrite","RavenShaderRelease","RavenShaderRequest","RavenShaderResult","RavenSnapshotDelete",
-	"RavenSnapshotList","RavenSnapshotRestore","RavenSnapshotTake","RavenTrace","RavenVerifyPackageSignature","RavenWinRTClassLibrary",
+	"RavenSnapshotList","RavenSnapshotRestore","RavenSnapshotTake","RavenTrace","RavenVerifyPackageSignature","RavenWinRTClassLibrary","RavenWmaDecode",
 };
 static constexpr std::string_view secur32_exports[]{
 	"AcceptSecurityContext","AcquireCredentialsHandleA","AcquireCredentialsHandleW","AddCredentialsA","AddCredentialsW","AddSecurityPackageA",
@@ -2617,10 +2617,13 @@ static constexpr std::string_view dsound_exports[]{
 static constexpr std::string_view combase_exports[]{
 	"CLSIDFromString","CoCreateFreeThreadedMarshaler","CoCreateGuid","CoCreateInstance","CoDecrementMTAUsage","CoGetApartmentType",
 	"CoGetMalloc","CoIncrementMTAUsage","CoInitializeEx","CoTaskMemAlloc","CoTaskMemFree","CoTaskMemRealloc",
-	"CoUninitialize","GetErrorInfo","RoActivateInstance","RoFailFastWithErrorContext","RoFailFastWithErrorContextInternal2","RoGetActivationFactory",
-	"RoGetParameterizedTypeInstanceIID","RoInitialize","RoOriginateError","RoOriginateErrorW","RoOriginateLanguageException","RoParseTypeName",
-	"RoResolveNamespace","RoUninitialize","SetErrorInfo","StringFromGUID2","WindowsCompareStringOrdinal","WindowsCreateString",
-	"WindowsCreateStringReference","WindowsDeleteString","WindowsDuplicateString","WindowsGetStringLen","WindowsGetStringRawBuffer","WindowsIsStringEmpty",
+	"CoUninitialize","GetErrorInfo","GetRestrictedErrorInfo","RoActivateInstance","RoClearError","RoFailFastWithErrorContext",
+	"RoFailFastWithErrorContextInternal2","RoGetActivationFactory","RoGetErrorReportingFlags","RoGetParameterizedTypeInstanceIID","RoInitialize","RoOriginateError","RoOriginateErrorW",
+	"RoOriginateLanguageException","RoParseTypeName","RoResolveNamespace","RoSetErrorReportingFlags","RoUninitialize","SetErrorInfo","SetRestrictedErrorInfo",
+	"StringFromGUID2","WindowsCompareStringOrdinal","WindowsConcatString","WindowsCreateString","WindowsCreateStringReference","WindowsDeleteString",
+	"WindowsDeleteStringBuffer","WindowsDuplicateString","WindowsGetStringLen","WindowsGetStringRawBuffer","WindowsInspectString","WindowsIsStringEmpty",
+	"WindowsPreallocateStringBuffer","WindowsPromoteStringBuffer","WindowsReplaceString","WindowsStringHasEmbeddedNull","WindowsSubstring","WindowsSubstringWithSpecifiedLength",
+	"WindowsTrimStringEnd","WindowsTrimStringStart",
 };
 static constexpr std::string_view wer_exports[]{
 	"WerAddExcludedApplication","WerFreeString","WerRemoveExcludedApplication","WerReportAddDump","WerReportAddFile","WerReportCloseHandle",

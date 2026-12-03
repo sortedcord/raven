@@ -9,33 +9,9 @@
  * opens it through the program's ID3DInclude (or from disk for D3D_COMPILE_STANDARD_FILE_INCLUDE) and asks again with every file read so
  * far attached. Reflection is read here, from the RDEF, signature and shader chunks of the container. */
 #define INITGUID
-#define CINTERFACE
-#define COBJMACROS
-#define WIN32_LEAN_AND_MEAN
-#define WINVER 0x0A00
-#define _WIN32_WINNT 0x0A00
-#include <windows.h>
-#include <d3dcompiler.h>
-#include <d3d11shader.h>
-#include <stddef.h>
-#include <string.h>
+#include "component.h"
 
-#define ALLOC(size) HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (size))
-#define GROW(block, size) ((block) ? HeapReAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, (block), (size)) : ALLOC(size))
-#define FREE(block) HeapFree(GetProcessHeap(), 0, (block))
-#define EXPORT __declspec(dllexport)
-
-__declspec(dllimport) void WINAPI RavenTrace(const char *text);
-__declspec(dllimport) UINT WINAPI RavenShaderRequest(const void *request, UINT size);
-__declspec(dllimport) UINT WINAPI RavenShaderResult(UINT handle, UINT part, void *buffer, UINT capacity);
-__declspec(dllimport) void WINAPI RavenShaderRelease(UINT handle);
-
-/* The runtime's request modes and answer states (native/nt/shader_service.cpp). */
-enum { MODE_COMPILE, MODE_PREPROCESS, MODE_PART, MODE_STRIP, MODE_SET_PART, MODE_DISASSEMBLE };
-enum { DONE, FAILED, NEEDS_INCLUDE, INVALID };
-enum { PART_CODE, PART_MESSAGES, PART_INCLUDE, PART_STATUS };
-
-static size_t length_of(const char *text)
+size_t length_of(const char *text)
 {
 	size_t length = 0;
 	while (text[length])
@@ -43,14 +19,14 @@ static size_t length_of(const char *text)
 	return length;
 }
 
-static BOOL same_text(const char *a, const char *b)
+BOOL same_text(const char *a, const char *b)
 {
 	while (*a && *a == *b)
 		++a, ++b;
 	return *a == *b;
 }
 
-static HRESULT unimplemented(const char *name)
+HRESULT unimplemented(const char *name)
 {
 	char text[128];
 	size_t at = 0, length;
@@ -121,7 +97,7 @@ static blob *new_blob(SIZE_T size)
 	return object;
 }
 
-static HRESULT blob_of(const void *data, SIZE_T size, ID3DBlob **out)
+HRESULT blob_of(const void *data, SIZE_T size, ID3DBlob **out)
 {
 	blob *object = new_blob(size);
 	*out = NULL;
@@ -134,7 +110,7 @@ static HRESULT blob_of(const void *data, SIZE_T size, ID3DBlob **out)
 }
 
 /* A text blob keeps its terminator inside the size, as the compiler's messages and listings do. */
-static HRESULT text_blob(const char *text, size_t length, ID3DBlob **out)
+HRESULT text_blob(const char *text, size_t length, ID3DBlob **out)
 {
 	blob *object = new_blob(length + 1);
 	*out = NULL;
@@ -156,15 +132,9 @@ EXPORT HRESULT WINAPI D3DCreateBlob(SIZE_T size, ID3DBlob **out)
 	return object ? S_OK : E_OUTOFMEMORY;
 }
 
-/* Requests: 32-bit words and length-prefixed byte strings. */
+/* Requests. */
 
-typedef struct {
-	BYTE *data;
-	size_t size, capacity;
-	BOOL failed;
-} request;
-
-static void put(request *out, const void *bytes, size_t size)
+void put(request *out, const void *bytes, size_t size)
 {
 	if (out->failed)
 		return;
@@ -186,24 +156,24 @@ static void put(request *out, const void *bytes, size_t size)
 	out->size += size;
 }
 
-static void put_word(request *out, UINT value)
+void put_word(request *out, UINT value)
 {
 	put(out, &value, 4);
 }
 
-static void put_bytes(request *out, const void *bytes, size_t size)
+void put_bytes(request *out, const void *bytes, size_t size)
 {
 	put_word(out, (UINT)size);
 	put(out, bytes, size);
 }
 
-static void put_text(request *out, const char *text)
+void put_text(request *out, const char *text)
 {
 	put_bytes(out, text ? text : "", text ? length_of(text) : 0);
 }
 
 /* Sends the request and frees it. Returns the answer's handle, or 0 when the runtime could not read it. */
-static UINT send(request *out, UINT *status, UINT *system)
+UINT send(request *out, UINT *status, UINT *system)
 {
 	UINT words[2] = {INVALID, 0}, handle = 0;
 	if (!out->failed && out->size <= 0xffffffffu)
@@ -219,7 +189,7 @@ static UINT send(request *out, UINT *status, UINT *system)
 }
 
 /* One part of an answer as a blob; an empty part gives no blob. */
-static HRESULT answer_part(UINT handle, UINT part, BOOL text, ID3DBlob **out)
+HRESULT answer_part(UINT handle, UINT part, BOOL text, ID3DBlob **out)
 {
 	const UINT size = RavenShaderResult(handle, part, NULL, 0);
 	blob *object;
@@ -1320,7 +1290,7 @@ EXPORT HRESULT WINAPI D3DReflect(const void *data, SIZE_T size, REFIID riid, voi
 	return S_OK;
 }
 
-/* Parts of the library nothing in Raven compiles for: assembling, shader libraries and linking, compression and traces. */
+/* Parts of the library nothing in Raven compiles for: assembling, library reflection, compression and traces. */
 
 EXPORT HRESULT WINAPI D3DAssemble(const void *data, SIZE_T size, const char *name, const D3D_SHADER_MACRO *defines, ID3DInclude *include,
 	UINT flags, ID3DBlob **shader, ID3DBlob **errors)
@@ -1330,27 +1300,6 @@ EXPORT HRESULT WINAPI D3DAssemble(const void *data, SIZE_T size, const char *nam
 	if (errors)
 		*errors = NULL;
 	return unimplemented("D3DAssemble");
-}
-
-EXPORT HRESULT WINAPI D3DCreateLinker(ID3D11Linker **linker)
-{
-	if (linker)
-		*linker = NULL;
-	return unimplemented("D3DCreateLinker");
-}
-
-EXPORT HRESULT WINAPI D3DLoadModule(const void *data, SIZE_T size, ID3D11Module **module)
-{
-	if (module)
-		*module = NULL;
-	return unimplemented("D3DLoadModule");
-}
-
-EXPORT HRESULT WINAPI D3DCreateFunctionLinkingGraph(UINT flags, ID3D11FunctionLinkingGraph **graph)
-{
-	if (graph)
-		*graph = NULL;
-	return unimplemented("D3DCreateFunctionLinkingGraph");
 }
 
 EXPORT HRESULT WINAPI D3DReflectLibrary(const void *data, SIZE_T size, REFIID riid, void **out)
