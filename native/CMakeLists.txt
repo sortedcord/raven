@@ -216,6 +216,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
     add_test(NAME native_ansi_code_page COMMAND nls_test ${RAVEN_TESTDATA_DIR}/native_loader/cp1252_reference.bin)
     set_tests_properties(native_ansi_code_page PROPERTIES TIMEOUT 15)
     target_sources(raven_cpu PRIVATE desktop/brush.cpp desktop/bitblt.cpp)
+    target_sources(raven_cpu PRIVATE nt/gamepad_service.cpp)
     target_link_libraries(raven_cpu PUBLIC raven_pe raven_pixels raven_shader)
     # The waits on kernel objects (native/waits), in Rust: cargo builds the static library the host links.
     file(GLOB RAVEN_WAITS_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/waits/src/*.rs)
@@ -4080,7 +4081,17 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                         DEPENDS ${PROJECT_SOURCE_DIR}/testdata/native_loader/xinput_uap_client.c VERBATIM)
                     add_custom_target(xinput_uap_fixture${width} ALL DEPENDS ${xinput_uap_client})
                     add_test(NAME native_xinput_uap_x${width} COMMAND raven --run-process --execution=native ${xinput_uap_client})
-                    set_tests_properties(native_xinput_uap_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    set_tests_properties(native_xinput_uap_x${width} PROPERTIES TIMEOUT 30
+                        ENVIRONMENT RAVEN_GAMEPADS=0 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                    set(xinput_devices_client ${CMAKE_CURRENT_BINARY_DIR}/xinput-devices${width}.exe)
+                    add_custom_command(OUTPUT ${xinput_devices_client}
+                        COMMAND ${crt_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector -Wl,--entry,${crt_entry},--no-insert-timestamp
+                            -o ${xinput_devices_client} ${PROJECT_SOURCE_DIR}/testdata/native_loader/xinput_devices_client.c -lkernel32
+                        DEPENDS ${PROJECT_SOURCE_DIR}/testdata/native_loader/xinput_devices_client.c VERBATIM)
+                    add_custom_target(xinput_devices_fixture${width} ALL DEPENDS ${xinput_devices_client})
+                    add_test(NAME native_xinput_devices_x${width} COMMAND raven --run-process --execution=native ${xinput_devices_client})
+                    set_tests_properties(native_xinput_devices_x${width} PROPERTIES TIMEOUT 30
+                        ENVIRONMENT RAVEN_GAMEPADS=1 PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
                     set(shell_info_client ${CMAKE_CURRENT_BINARY_DIR}/shell-info${width}.exe)
                     add_custom_command(OUTPUT ${shell_info_client}
                         COMMAND ${crt_compiler} -nostdlib -O1 -fno-builtin -fno-stack-protector

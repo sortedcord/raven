@@ -380,6 +380,8 @@ static bool hand_out_strings(ApiCall &call, KernelContext &context, const std::v
 	return true;
 }
 
+bool register_gamepad_service(ApiRegistry &registry);
+
 void register_platform_api(ApiRegistry &registry, KernelContext &context)
 {
 	// System file protection: the system's own libraries in the system directories are protected, as Windows protects them, and
@@ -472,11 +474,14 @@ void register_platform_api(ApiRegistry &registry, KernelContext &context)
 	// slot, and any other slot is a bad argument; a keystroke may also be asked of every slot at once (XUSER_INDEX_ANY).
 	constexpr uint32_t not_connected = 1167, bad_arguments = 160;
 	const auto slot = [](uint32_t index, bool any = false) { return index < 4 || (any && index == 0xff) ? not_connected : bad_arguments; };
-	for (const auto &[name, words] : {std::pair{"XInputGetState", 2}, {"XInputSetState", 2}, {"XInputGetCapabilities", 3},
-			 {"XInputGetDSoundAudioDeviceGuids", 3}, {"XInputGetBatteryInformation", 3}, {"XInputGetAudioDeviceIds", 5}})
+	for (const auto &[name, words] : {std::pair{"XInputGetDSoundAudioDeviceGuids", 3}, {"XInputGetBatteryInformation", 3}, {"XInputGetAudioDeviceIds", 5}})
 		registry.add(name, words, [slot](ApiCall &call) { call.ret(slot(call.u32(0))); });
 	registry.add("XInputGetKeystroke", 3, [slot](ApiCall &call) { call.ret(slot(call.u32(0), true)); });
-	registry.add("XInputEnable", 1, [](ApiCall &call) { call.ret(0); });
+	if (!register_gamepad_service(registry)) {
+		for (const auto &[name, words] : {std::pair{"XInputGetState", 2}, {"XInputSetState", 2}, {"XInputGetCapabilities", 3}})
+			registry.add(name, words, [slot](ApiCall &call) { call.ret(slot(call.u32(0))); });
+		registry.add("XInputEnable", 1, [](ApiCall &call) { call.ret(0); });
+	}
 	// The gaming device an app runs on: a PC, of no known vendor and no Xbox model, both reported as zero.
 	registry.add("GetGamingDeviceModelInformation", 1, [](ApiCall &call) {
 		call.store<uint64_t>(call[0], 0);
