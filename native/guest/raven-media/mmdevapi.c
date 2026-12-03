@@ -638,6 +638,7 @@ struct stream {
 	float channel_levels[8];
 	HANDLE event, wave_event, worker;
 	HWAVEOUT wave;
+	MMRESULT (WINAPI *engine_position)(HWAVEOUT, UINT64 *);
 	/* A stream of the microphone: its wave input, the packets of one period it records into, in the order they fill, the one the
 	 * program holds from head, and the frames the program released. */
 	BOOL input;
@@ -683,6 +684,15 @@ static UINT64 stream_taken(struct stream *self)
 	if (self->speaker > self->written)
 		self->speaker = self->written;
 	return self->speaker > self->played ? self->speaker : self->played;
+}
+
+/* The endpoint buffer is free once the backend consumes its frames. IAudioClock still follows the playback position. */
+static UINT32 render_padding(struct stream *self)
+{
+	UINT64 consumed;
+	if (!self->engine_position || self->engine_position(self->wave, &consumed) != MMSYSERR_NOERROR)
+		consumed = stream_taken(self);
+	return consumed < self->written ? (UINT32)(self->written - consumed) : 0;
 }
 
 /* While the stream lives: buffers that played are freed, and a stream driven by an event is told every period that it may write. */
@@ -867,6 +877,8 @@ static HRESULT open_stream(struct stream *self, DWORD flags, REFERENCE_TIME dura
 		self->wave = NULL;
 		return E_UNSUPPORTED_FORMAT;
 	}
+	HMODULE backend = GetModuleHandleW(L"raven-winmm.dll");
+	self->engine_position = backend ? (void *)GetProcAddress(backend, "RavenWaveOutEnginePosition") : NULL;
 	waveOutPause(self->wave);
 	self->worker = CreateThread(NULL, 0, stream_worker, self, 0, NULL);
 	if (!self->worker)
@@ -928,7 +940,7 @@ static HRESULT WINAPI client_padding(IAudioClient3 *iface, UINT32 *padding)
 	if (!self->initialized)
 		return E_NOT_INITIALIZED;
 	EnterCriticalSection(&self->lock);
-	*padding = self->input ? capture_ready(self) : (UINT32)(self->written - stream_taken(self));
+	*padding = self->input ? capture_ready(self) : render_padding(self);
 	LeaveCriticalSection(&self->lock);
 	return S_OK;
 }
@@ -1187,7 +1199,7 @@ static HRESULT WINAPI render_buffer(IAudioRenderClient *iface, UINT32 frames, BY
 	stream_reap(self);
 	if (self->pending)
 		result = E_OUT_OF_ORDER;
-	else if (frames > self->frames - (UINT32)(self->written - stream_taken(self)))
+	else if (frames > self->frames - render_padding(self))
 		result = E_BUFFER_TOO_LARGE;
 	else if (frames) {
 		self->pending = frames;

@@ -646,6 +646,19 @@ EXPORT MMRESULT WINAPI waveOutBreakLoop(HWAVEOUT handle)
 
 EXPORT MMRESULT WINAPI waveOutGetPosition(HWAVEOUT handle, LPMMTIME time, UINT size) { return get_position(handle, time, size, FALSE); }
 
+/* WASAPI needs the audio engine's consumption, not the number of frames that have reached the speaker. */
+EXPORT MMRESULT WINAPI RavenWaveOutEnginePosition(HWAVEOUT handle, UINT64 *frames)
+{
+	if (!frames)
+		return MMSYSERR_INVALPARAM;
+	wave *wave = wave_of(handle, FALSE);
+	if (!wave)
+		return MMSYSERR_INVALHANDLE;
+	*frames = load64(&wave->shared->read_frames);
+	LeaveCriticalSection(&wave->lock);
+	return MMSYSERR_NOERROR;
+}
+
 EXPORT MMRESULT WINAPI waveOutGetVolume(HWAVEOUT handle, LPDWORD volume)
 {
 	wave *wave = wave_of(handle, FALSE);

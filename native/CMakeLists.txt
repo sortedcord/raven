@@ -7839,6 +7839,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                     set_tests_properties(native_memory_exhaustion_x${width} PROPERTIES TIMEOUT 30 PASS_REGULAR_EXPRESSION "exited with status 3221225495")
                 endforeach()
                 # WASAPI capture: the input endpoint, its audio client and IAudioCaptureClient, for each width.
+                option(RAVEN_TEST_LIVE_AUDIO "Run silent integration tests that need a PulseAudio-compatible server" OFF)
                 if(RAVEN_CONTROLS_COMPONENT_DIR)
                     foreach(width 64 32)
                         set(capture_compiler ${RAVEN_MINGW64})
@@ -7856,6 +7857,19 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
                         add_test(NAME native_wasapi_capture_x${width} COMMAND raven --run-process --execution=native ${capture_client})
                         set_tests_properties(native_wasapi_capture_x${width} PROPERTIES TIMEOUT 30 ENVIRONMENT RAVEN_AUDIO=null
                             PASS_REGULAR_EXPRESSION "Native entry returned 0 ")
+                        if(RAVEN_TEST_LIVE_AUDIO)
+                            set(padding_client ${CMAKE_CURRENT_BINARY_DIR}/wasapi-padding${width}.exe)
+                            add_custom_command(OUTPUT ${padding_client}
+                                COMMAND ${capture_compiler} -O1 -nostdlib -fno-stack-protector -fno-builtin
+                                    -Wl,--entry,${capture_entry},--no-insert-timestamp -o ${padding_client}
+                                    ${LOADER_SOURCES}/wasapi_padding_client.c -lole32 -luuid -luser32 -lkernel32 -lgcc
+                                DEPENDS ${LOADER_SOURCES}/wasapi_padding_client.c VERBATIM)
+                            add_custom_target(wasapi_padding_fixture${width} ALL DEPENDS ${padding_client} media_component winmm_component)
+                            add_test(NAME native_wasapi_padding_x${width} COMMAND raven --run-process --execution=native
+                                --stdio=inherit --timeout-ms=15000 ${padding_client})
+                            set_tests_properties(native_wasapi_padding_x${width} PROPERTIES TIMEOUT 25 RESOURCE_LOCK raven_live_audio
+                                ENVIRONMENT RAVEN_AUDIO=pulse)
+                        endif()
                         # WinRT audio: activate the render and capture paths returned by MediaDevice.
                         set(winrt_audio_client ${CMAKE_CURRENT_BINARY_DIR}/winrt-audio${width}.exe)
                         add_custom_command(OUTPUT ${winrt_audio_client}
